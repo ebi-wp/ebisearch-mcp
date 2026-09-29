@@ -1,0 +1,49 @@
+"""Tests for the logging in observability.py."""
+
+import json
+import logging
+
+import pytest
+
+from ebisearch_mcp.observability import VERSION, JsonFormatter, log_tool_call
+
+
+def test_log_lines_are_json_with_environment_and_version() -> None:
+    record = logging.makeLogRecord(
+        {"name": "test", "levelname": "INFO", "msg": "hello", "extra_field": 42}
+    )
+
+    line = json.loads(JsonFormatter("test").format(record))
+
+    assert line["message"] == "hello"
+    assert line["environment"] == "test"
+    assert line["version"] == VERSION
+    assert line["extra_field"] == 42
+
+
+def test_successful_tool_call_is_logged(caplog: pytest.LogCaptureFixture) -> None:
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        with log_tool_call("some_tool", query="brca1") as details:
+            details["result_count"] = 3
+
+    [record] = caplog.records
+    assert record.levelno == logging.INFO
+    assert record.tool == "some_tool"
+    assert record.arguments == {"query": "brca1"}
+    assert record.outcome == "success"
+    assert record.result_count == 3
+    assert record.duration_ms >= 0
+
+
+def test_failed_tool_call_is_logged_and_the_error_still_raised(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        with pytest.raises(TimeoutError):
+            with log_tool_call("some_tool", query="brca1"):
+                raise TimeoutError("EBI Search was too slow")
+
+    [record] = caplog.records
+    assert record.levelno == logging.WARNING
+    assert record.outcome == "error"
+    assert record.error_type == "TimeoutError"

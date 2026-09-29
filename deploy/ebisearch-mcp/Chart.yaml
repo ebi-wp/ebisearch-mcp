@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ebisearch-mcp
+description: The ebi-search MCP server, giving AI agents access to EBI Search.
+type: application
+# Version of this chart. Bump it when the templates change.
+version: 0.1.0

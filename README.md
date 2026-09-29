@@ -1,93 +1,157 @@
 # ebisearch-mcp
 
+An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
+access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
+**Status:** early development. The project foundation is in place; the first tool,
+`ebisearch_global_search`, is next.
 
-## Getting started
+Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
+[MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),
+following the EMBL-EBI MCP Guidelines Working Group recommendations.
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Quick start
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Requires [uv](https://docs.astral.sh/uv/). From the project folder:
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.ebi.ac.uk/ebi-wp/ebisearch-mcp.git
-git branch -M main
-git push -uf origin main
+uv sync                  # install everything into .venv
+uv run ebisearch-mcp     # start the server
 ```
 
-## Integrate with your tools
+The server listens on `http://127.0.0.1:8000`:
 
-* [Set up project integrations](https://gitlab.ebi.ac.uk/ebi-wp/ebisearch-mcp/-/settings/integrations)
+| Path      | Purpose                         |
+|-----------|---------------------------------|
+| `/mcp`    | MCP endpoint for AI clients     |
+| `/health` | Health check (used by Kubernetes) |
 
-## Collaborate with your team
+### Connecting an AI client
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Claude Code, running the server locally over stdio:
 
-## Test and Deploy
+```
+claude mcp add ebi-search -e TRANSPORT=stdio -- uv --directory /path/to/ebisearch-mcp run ebisearch-mcp
+```
 
-Use the built-in continuous integration in GitLab.
+Or, with the server already running over HTTP:
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```
+claude mcp add --transport http ebi-search http://127.0.0.1:8000/mcp
+```
 
-***
+### Running in Docker
 
-# Editing this README
+```
+docker compose up --build
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+This runs the production image locally, with the same security restrictions as on
+Kubernetes (non-root, read-only file system, no extra privileges). If port 8000 is
+already in use on your machine, change the first number in `ports:` in
+`docker-compose.yml`, e.g. `"127.0.0.1:8001:8000"`.
 
-## Suggestions for a good README
+## Configuration
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+All settings are environment variables, validated at startup by
+[`config.py`](src/ebisearch_mcp/config.py); an invalid value stops the server with a
+clear error. For local overrides, copy `.env.example` to `.env` (never committed).
 
-## Name
-Choose a self-explaining name for your project.
+| Setting                   | Default                                     | Meaning                                             |
+|---------------------------|---------------------------------------------|-----------------------------------------------------|
+| `ENVIRONMENT`             | `dev`                                       | `dev`, `test` or `prod`; tags every log line        |
+| `LOG_LEVEL`               | `INFO`                                      | `DEBUG`, `INFO`, `WARNING` or `ERROR`               |
+| `TRANSPORT`               | `streamable-http`                           | `streamable-http` (web) or `stdio` (local clients)  |
+| `HOST`, `PORT`            | `127.0.0.1`, `8000`                         | Where the server listens                            |
+| `PATH_PREFIX`             | *(empty)*                                   | Public path, e.g. `/ebisearch-mcp`                  |
+| `ALLOWED_HOSTS`           | `[]`                                        | JSON list of accepted hostnames (DNS rebinding protection) |
+| `EBISEARCH_BASE_URL`      | `https://www.ebi.ac.uk/ebisearch/ws/rest/`  | EBI Search REST API                                 |
+| `HTTP_TIMEOUT_SECONDS`    | `30`                                        | Timeout for calls to EBI Search                     |
+| `MAX_CONCURRENT_REQUESTS` | `10`                                        | Limit on simultaneous calls to EBI Search           |
+| `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
+| `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
+| `CACHE_TTL_SECONDS`       | `60`                                        | How long identical answers are reused (`0` = off)   |
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+## Project layout
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+```
+src/ebisearch_mcp/
+├── __main__.py        start-up: settings → logging → server (stdio or HTTP)
+├── config.py          all settings, validated
+├── observability.py   JSON logging to stderr; one log line per tool call
+├── server.py          the MCP server, /health, and the HTTP app
+├── client.py          talks to EBI Search (no MCP code, reusable on its own)
+├── exceptions.py      named errors for EBI Search problems
+├── models/            shapes of the data the tools return
+└── tools/             one file per MCP tool
+tests/                 mirrors src/; EBI Search is never called in normal test runs
+deploy/ebisearch-mcp/  Helm chart for dev, test and prod
+gitlab-ci/             CI helper scripts (versioning)
+```
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+`client.py`, `exceptions.py` and `models/` never import MCP code, so the EBI Search
+logic can be tested and reused independently of MCP.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Development
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+```
+uv run pytest               # run the tests
+uv run ruff check           # check the code for problems
+uv run ruff format          # format the code
+uv audit --locked --preview-features audit-command   # check dependencies for known vulnerabilities
+```
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays
+inside this project. Commit `uv.lock` whenever dependencies change.
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+### Branches, commits and versions
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Following the DocBot conventions:
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+- Branch: `SEAR-123_Short_description`
+- Commit: `<type>: SEAR-123: What changed`
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+The type decides the next release version when a merge request reaches `main`:
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+| Type       | Example                                   | Version change      |
+|------------|-------------------------------------------|---------------------|
+| `feat!:`   | `feat!: SEAR-30: Rename tool`             | major (1.4.2 → 2.0.0) |
+| `feat:`    | `feat: SEAR-3: Add global search tool`    | minor (1.4.2 → 1.5.0) |
+| `patch:`   | `patch: SEAR-20: Fix timeout handling`    | patch (1.4.2 → 1.4.3) |
 
-## License
-For open source projects, say how it is licensed.
+## CI/CD
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+Defined in [`.gitlab-ci.yml`](.gitlab-ci.yml).
+
+| When               | Jobs                                                                 |
+|--------------------|----------------------------------------------------------------------|
+| Every push and MR  | lint and format check, tests, dependency audit, secret detection, image build check |
+| Merge to `main`    | work out version → build and push image → scan image (fails on fixable HIGH/CRITICAL issues) → tag release |
+
+Images are published as `dockerhub.ebi.ac.uk/ebi-wp/ebisearch-mcp:<version>` and are
+always referenced by version, never `latest`. Image builds run on runners tagged `dind`.
+
+## Deployment
+
+The Helm chart in [`deploy/ebisearch-mcp`](deploy/ebisearch-mcp) has one values file
+per environment:
+
+| Environment | Namespace            | Public MCP endpoint                              |
+|-------------|----------------------|--------------------------------------------------|
+| dev         | `ebisearch-mcp-dev`  | `https://wwwdev.ebi.ac.uk/ebisearch-mcp/mcp`     |
+| test        | `ebisearch-mcp-test` | `https://wwwint.ebi.ac.uk/ebisearch-mcp/mcp`     |
+| prod        | `ebisearch-mcp-prod` | `https://www.ebi.ac.uk/ebisearch-mcp/mcp`        |
+
+The pods run as non-root with a read-only file system, no extra Linux capabilities,
+CPU and memory limits, and health checks. The chart refuses to deploy without a
+version (`image.tag`).
+
+Automated deployment from CI is not set up yet. To deploy by hand, always name the
+cluster explicitly:
+
+```
+helm upgrade --install ebisearch-mcp deploy/ebisearch-mcp \
+  --kube-context=<cluster> -n ebisearch-mcp-<env> \
+  -f deploy/ebisearch-mcp/values.<env>.yaml \
+  --set image.tag=<version>
+```
