@@ -2,6 +2,7 @@
 
 import pytest
 from pydantic import ValidationError
+from pydantic_settings import SettingsError
 
 from ebisearch_mcp.config import Settings, get_settings
 
@@ -42,6 +43,9 @@ def test_environment_variables_override_defaults(
         ("HTTP_TIMEOUT_SECONDS", "0"),
         ("MAX_CONCURRENT_REQUESTS", "0"),
         ("CACHE_TTL_SECONDS", "-1"),
+        ("PATH_PREFIX", "ebisearch-mcp"),
+        ("PATH_PREFIX", "/ebisearch-mcp/"),
+        ("ALLOWED_HOSTS", "www.ebi.ac.uk"),
     ],
 )
 def test_invalid_values_are_rejected(
@@ -49,8 +53,16 @@ def test_invalid_values_are_rejected(
 ) -> None:
     monkeypatch.setenv(name, value)
 
-    with pytest.raises(ValidationError):
+    with pytest.raises((ValidationError, SettingsError)):
         Settings()
+
+
+def test_allowed_hosts_are_read_as_a_json_list(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ALLOWED_HOSTS", '["wwwdev.ebi.ac.uk", "www.ebi.ac.uk"]')
+
+    assert Settings().allowed_hosts == ["wwwdev.ebi.ac.uk", "www.ebi.ac.uk"]
 
 
 def test_get_settings_loads_once() -> None:

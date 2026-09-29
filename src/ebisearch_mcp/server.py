@@ -5,6 +5,8 @@ EBI Search lives in client.py.
 """
 
 from mcp.server import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
+from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -23,7 +25,9 @@ def create_server(settings: Settings) -> MCPServer:
         log_level=settings.log_level,
     )
 
-    @server.custom_route("/health", methods=["GET"], include_in_schema=False)
+    @server.custom_route(
+        f"{settings.path_prefix}/health", methods=["GET"], include_in_schema=False
+    )
     async def health(request: Request) -> JSONResponse:
         """Tell Kubernetes the server is up."""
         return JSONResponse(
@@ -31,3 +35,22 @@ def create_server(settings: Settings) -> MCPServer:
         )
 
     return server
+
+
+def create_http_app(settings: Settings) -> Starlette:
+    """Build the web app used in HTTP mode, as deployed on Kubernetes."""
+    security = None
+    if settings.allowed_hosts:
+        security = TransportSecuritySettings(
+            enable_dns_rebinding_protection=True,
+            allowed_hosts=settings.allowed_hosts,
+            allowed_origins=[f"https://{host}" for host in settings.allowed_hosts],
+        )
+
+    return create_server(settings).streamable_http_app(
+        streamable_http_path=f"{settings.path_prefix}/mcp",
+        stateless_http=True,
+        json_response=True,
+        transport_security=security,
+        host=settings.host,
+    )

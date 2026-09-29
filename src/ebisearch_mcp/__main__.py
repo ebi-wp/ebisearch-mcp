@@ -7,26 +7,20 @@ import uvicorn
 
 from ebisearch_mcp.config import get_settings
 from ebisearch_mcp.observability import setup_logging
-from ebisearch_mcp.server import create_server
+from ebisearch_mcp.server import create_http_app, create_server
 
 
 def main() -> None:
     settings = get_settings()
     setup_logging(settings)
-    server = create_server(settings)
 
     if settings.transport == "stdio":
-        server.run("stdio")
+        create_server(settings).run("stdio")
         return
 
-    app = server.streamable_http_app(
-        stateless_http=True,
-        json_response=True,
-        host=settings.host,
-    )
     # log_config=None makes uvicorn use our JSON logging instead of its own.
     uvicorn.run(
-        app,
+        create_http_app(settings),
         host=settings.host,
         port=settings.port,
         log_level=settings.log_level.lower(),

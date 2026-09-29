@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     transport: Literal["stdio", "streamable-http"] = "streamable-http"
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
+    # Public path the server lives under, e.g. "/ebisearch-mcp" on www.ebi.ac.uk.
+    path_prefix: str = Field(default="", pattern=r"^(/[a-z0-9-]+)*$")
+    # Hostnames the server may be reached at, e.g. ["www.ebi.ac.uk"]. Protects
+    # against DNS rebinding attacks. Empty means local use only.
+    allowed_hosts: list[str] = []
 
     # EBI Search
     ebisearch_base_url: HttpUrl = HttpUrl("https://www.ebi.ac.uk/ebisearch/ws/rest/")
