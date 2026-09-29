@@ -82,6 +82,10 @@ dependency_audit:
 # ---------- Images: built with rootless BuildKit, as in DocBot ----------
 
 .buildkit:
+  # Image builds need a Docker-in-Docker runner; plain "docker" runners
+  # don't allow BuildKit to create its build sandbox.
+  tags:
+    - dind
   image:
     name: moby/buildkit:v0.33.0-rootless
     entrypoint: [""]
