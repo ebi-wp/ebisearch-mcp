@@ -34,3 +34,7 @@ htmlcov/
 
 # Logs
 *.log
+
+# CI caches
+.uv-cache/
+.trivy-cache/

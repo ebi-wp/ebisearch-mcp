@@ -1,0 +1,188 @@
+# CI/CD pipeline for ebisearch-mcp.
+#
+# Follows the DocBot pipeline (BuildKit image builds, versions from commit
+# messages, release tags), with extra quality and security checks:
+#
+#   Merge requests: lint, tests, dependency audit, secret detection, image build
+#   main branch:    the same checks, then version -> build and push image
+#                   -> scan image -> tag release
+#
+# Deployment to test, dev and prod is added together with the Helm chart.
+
+workflow:
+  auto_cancel:
+    on_job_failure: all
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+    # While a merge request is open, its pipeline covers the branch.
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+stages:
+  - test
+  - pre_release
+  - publish
+  - scan
+  - release
+
+include:
+  - template: Jobs/Secret-Detection.gitlab-ci.yml
+
+variables:
+  FF_SCRIPT_SECTIONS: "true" # Show log output for multi-line scripts
+
+.main_only:
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# ---------- Checks: every pipeline ----------
+
+.uv:
+  image: ghcr.io/astral-sh/uv:0.12.18-python3.14-trixie-slim
+  variables:
+    UV_CACHE_DIR: $CI_PROJECT_DIR/.uv-cache
+    UV_LINK_MODE: copy
+    UV_PYTHON_DOWNLOADS: never
+  cache:
+    key:
+      files:
+        - uv.lock
+    paths:
+      - .uv-cache/
+  before_script:
+    - uv sync --locked
+  after_script:
+    - uv cache prune --ci
+
+lint:
+  extends: .uv
+  stage: test
+  script:
+    - uv run ruff check
+    - uv run ruff format --check
+
+unit_tests:
+  extends: .uv
+  stage: test
+  script:
+    - uv run pytest --junitxml=report.xml
+  artifacts:
+    when: always
+    reports:
+      junit: report.xml
+
+dependency_audit:
+  extends: .uv
+  stage: test
+  script:
+    - uv audit --locked --preview-features audit-command
+
+# ---------- Images: built with rootless BuildKit, as in DocBot ----------
+
+.buildkit:
+  image:
+    name: moby/buildkit:v0.33.0-rootless
+    entrypoint: [""]
+  variables:
+    BUILDKITD_FLAGS: --oci-worker-no-process-sandbox
+  # Log in to the GitLab registry, and to Docker Hub too if a DOCKER_KEY
+  # CI variable is set (avoids Docker Hub download limits).
+  before_script:
+    - |
+      mkdir -p ~/.docker
+      registry_auth=$(printf '%s:%s' "$CI_REGISTRY_USER" "$CI_REGISTRY_PASSWORD" | base64 | tr -d '\n')
+      if [ -n "${DOCKER_KEY:-}" ]; then
+        echo "{\"auths\":{\"$CI_REGISTRY\":{\"auth\":\"$registry_auth\"},\"https://index.docker.io/v1/\":{\"auth\":\"$DOCKER_KEY\"}}}" > ~/.docker/config.json
+      else
+        echo "{\"auths\":{\"$CI_REGISTRY\":{\"auth\":\"$registry_auth\"}}}" > ~/.docker/config.json
+      fi
+
+# Checks the image still builds, without publishing it.
+image_build_check:
+  extends: .buildkit
+  stage: test
+  script:
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context="${CI_PROJECT_DIR}" \
+        --local dockerfile=.
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: never
+    - when: on_success
+
+# ---------- Release: main branch only ----------
+
+# Works out the next version from the commit message (see gitlab-ci/bump-version.sh).
+pre_release:
+  extends: .main_only
+  stage: pre_release
+  image:
+    name: alpine/git:2.54.0
+    entrypoint: [""]
+  script:
+    - . gitlab-ci/bump-version.sh
+    - get_new_version
+  artifacts:
+    reports:
+      dotenv: build.env # Makes APP_VERSION available to later jobs
+
+publish:
+  extends:
+    - .buildkit
+    - .main_only
+  stage: publish
+  dependencies:
+    - pre_release
+  script:
+    - echo "Publishing ${CI_REGISTRY_IMAGE}:${APP_VERSION}"
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context="${CI_PROJECT_DIR}" \
+        --local dockerfile=. \
+        --opt build-arg:APP_VERSION="${APP_VERSION#v}" \
+        --output type=image,name="${CI_REGISTRY_IMAGE}:${APP_VERSION}",push=true
+
+# Fails the pipeline if the published image has fixable HIGH or CRITICAL
+# vulnerabilities, so it is never released or deployed.
+container_scan:
+  extends: .main_only
+  stage: scan
+  image:
+    name: aquasec/trivy:0.74.0
+    entrypoint: [""]
+  dependencies:
+    - pre_release
+  variables:
+    TRIVY_USERNAME: $CI_REGISTRY_USER
+    TRIVY_PASSWORD: $CI_REGISTRY_PASSWORD
+    TRIVY_CACHE_DIR: .trivy-cache
+    TRIVY_NO_PROGRESS: "true"
+  cache:
+    paths:
+      - .trivy-cache/
+  script:
+    - |
+      trivy image \
+        --scanners vuln \
+        --severity HIGH,CRITICAL \
+        --ignore-unfixed \
+        --exit-code 1 \
+        "${CI_REGISTRY_IMAGE}:${APP_VERSION}"
+
+# Tags the release in git, e.g. v0.1.0.
+release:
+  extends: .main_only
+  stage: release
+  image:
+    name: alpine/git:2.54.0
+    entrypoint: [""]
+  dependencies:
+    - pre_release
+  script:
+    - . gitlab-ci/bump-version.sh
+    - bump_version
