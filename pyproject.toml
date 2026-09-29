@@ -1,0 +1,36 @@
+[project]
+name = "ebisearch-mcp"
+version = "0.1.0"
+description = "MCP server giving AI agents access to EBI Search"
+readme = "README.md"
+authors = [
+    { name = "Winifred Esomonu", email = "esomonu@ebi.ac.uk" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "httpx2>=2.13.1,<3",
+    "mcp>=2.2.0,<3",
+    "pydantic-settings>=2,<3",
+    "starlette>=1.7,<2",
+    "uvicorn>=0.53,<1",
+]
+
+[project.scripts]
+ebisearch-mcp = "ebisearch_mcp.__main__:main"
+
+[build-system]
+requires = ["uv_build>=0.12.18,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.1.1",
+    "ruff>=0.16.8",
+]
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "B", "UP", "ASYNC"]
+
+[tool.pytest]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers"]

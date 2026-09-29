@@ -1,0 +1,39 @@
+# Runs the ebi-search MCP server locally in Docker, with the same security
+# restrictions it will have on Kubernetes, so problems show up early.
+#
+#   Start:  docker compose up --build
+#   Stop:   Ctrl+C, then docker compose down
+
+services:
+  ebisearch-mcp:
+    build: .
+    image: ebisearch-mcp:dev
+    ports:
+      - "127.0.0.1:8000:8000"
+    # Values in .env are passed in too, but the container-specific ones
+    # below always win (environment takes precedence over env_file).
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      ENVIRONMENT: dev
+      LOG_LEVEL: DEBUG
+      TRANSPORT: streamable-http
+      HOST: 0.0.0.0
+      PORT: "8000"
+
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

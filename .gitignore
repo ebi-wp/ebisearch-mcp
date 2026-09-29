@@ -1,0 +1,36 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Tool caches
+.ruff_cache/
+.pytest_cache/
+
+# Local settings (may contain secrets)
+.env
+
+# Other local settings files (the example is kept)
+.env.*
+!.env.example
+
+# Test coverage reports
+.coverage
+htmlcov/
+
+# Type checker cache
+.mypy_cache/
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+
+# Logs
+*.log

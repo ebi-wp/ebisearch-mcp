@@ -1,0 +1,39 @@
+"""Settings for the ebisearch-mcp server.
+
+Every setting can be changed with an environment variable of the same name in
+capitals (for example LOG_LEVEL), or locally in a .env file. Invalid values
+stop the server at startup with a clear error.
+"""
+
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import Field, HttpUrl
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    # Deployment
+    environment: Literal["dev", "test", "prod"] = "dev"
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
+
+    # Server
+    transport: Literal["stdio", "streamable-http"] = "streamable-http"
+    host: str = "127.0.0.1"
+    port: int = Field(default=8000, ge=1, le=65535)
+
+    # EBI Search
+    ebisearch_base_url: HttpUrl = HttpUrl("https://www.ebi.ac.uk/ebisearch/ws/rest/")
+    http_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    max_concurrent_requests: int = Field(default=10, ge=1, le=100)
+    max_query_length: int = Field(default=500, ge=1)
+    max_response_bytes: int = Field(default=1_000_000, ge=1)
+    cache_ttl_seconds: int = Field(default=60, ge=0)
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Load the settings once, then reuse them."""
+    return Settings()

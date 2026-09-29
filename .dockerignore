@@ -1,0 +1,9 @@
+# Allow-list: send Docker only what the image needs. Everything else
+# (.env, .git, .venv, tests, caches, editor files) is left out automatically.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+**/__pycache__
+**/*.py[oc]
