@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "ebisearch-mcp.name" . }}
+  labels:
+    {{- include "ebisearch-mcp.labels" . | nindent 4 }}
+data:
+  {{- toYaml .Values.settings | nindent 2 }}
+  TRANSPORT: streamable-http
+  HOST: 0.0.0.0
+  PORT: "8000"
+  PATH_PREFIX: {{ .Values.ingress.pathPrefix | quote }}
+  {{- if .Values.ingress.host }}
+  ALLOWED_HOSTS: {{ list .Values.ingress.host | toJson | quote }}
+  {{- end }}

@@ -1,0 +1,13 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "ebisearch-mcp.name" . }}
+  labels:
+    {{- include "ebisearch-mcp.labels" . | nindent 4 }}
+spec:
+  selector:
+    {{- include "ebisearch-mcp.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http

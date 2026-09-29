@@ -1,0 +1,15 @@
+# Two copies, so the service stays up while one restarts or is replaced.
+replicaCount: 2
+
+imagePullSecrets:
+  - name: regcred
+
+ingress:
+  host: www.ebi.ac.uk
+
+settings:
+  ENVIRONMENT: prod
+  LOG_LEVEL: INFO
+  HTTP_PROXY: http://hh-wwwcache.ebi.ac.uk:3128
+  HTTPS_PROXY: http://hh-wwwcache.ebi.ac.uk:3128
+  NO_PROXY: localhost,127.0.0.1,.cluster.local

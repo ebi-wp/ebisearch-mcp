@@ -1,0 +1,39 @@
+# Defaults shared by every environment. values.<env>.yaml overrides these;
+# CI sets image.tag to the release version (e.g. v0.1.0) when deploying.
+
+replicaCount: 1
+
+image:
+  repository: dockerhub.ebi.ac.uk/ebi-wp/ebisearch-mcp
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+ingress:
+  enabled: true
+  className: nginx
+  host: ""
+  # Public path, e.g. https://www.ebi.ac.uk/ebisearch-mcp/mcp
+  pathPrefix: /ebisearch-mcp
+
+# Server settings, passed to the app as environment variables (see config.py).
+# PATH_PREFIX and ALLOWED_HOSTS are filled in from `ingress` automatically.
+settings:
+  ENVIRONMENT: dev
+  LOG_LEVEL: INFO
+  EBISEARCH_BASE_URL: https://www.ebi.ac.uk/ebisearch/ws/rest/
+  HTTP_TIMEOUT_SECONDS: "30"
+  MAX_CONCURRENT_REQUESTS: "10"
+  MAX_QUERY_LENGTH: "500"
+  MAX_RESPONSE_BYTES: "1000000"
+  CACHE_TTL_SECONDS: "60"
+
+# Measured at about 55 MiB of memory when idle.
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi

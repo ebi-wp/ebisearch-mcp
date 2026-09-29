@@ -1,0 +1,12 @@
+imagePullSecrets:
+  - name: regcred
+
+ingress:
+  host: wwwdev.ebi.ac.uk
+
+settings:
+  ENVIRONMENT: dev
+  LOG_LEVEL: DEBUG
+  HTTP_PROXY: http://hh-wwwcache.ebi.ac.uk:3128
+  HTTPS_PROXY: http://hh-wwwcache.ebi.ac.uk:3128
+  NO_PROXY: localhost,127.0.0.1,.cluster.local
