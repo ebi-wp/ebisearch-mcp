@@ -30,9 +30,13 @@ RUN if [ -n "$APP_VERSION" ]; then uv version "$APP_VERSION" --no-sync; fi \
 # No uv, no build tools, no source tree.
 FROM python:3.14.7-slim-trixie AS runtime
 
-# Remove pip (not needed at runtime, and it bundles its own outdated libraries),
-# then create the non-root user the server runs as.
-RUN python -m pip uninstall --yes --quiet pip \
+# Install the operating system's latest security updates, remove pip (not needed
+# at runtime, and it bundles its own outdated libraries), then create the
+# non-root user the server runs as.
+RUN apt-get update \
+    && apt-get upgrade --yes --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && python -m pip uninstall --yes --quiet pip \
     && groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --no-create-home app
 
