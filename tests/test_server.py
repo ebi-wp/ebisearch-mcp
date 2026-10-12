@@ -85,7 +85,7 @@ async def test_mcp_clients_can_connect() -> None:
         tools = await client.list_tools()
 
     assert server.name == SERVER_NAME
-    assert tools.tools == []
+    assert [tool.name for tool in tools.tools] == ["ebisearch_global_search"]
 
 
 def test_each_call_creates_an_independent_server() -> None:
