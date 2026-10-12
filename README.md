@@ -3,8 +3,14 @@
 An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
-**Status:** early development. The project foundation is in place; the first tool,
-`ebisearch_global_search`, is next.
+**Status:** early development. First tool available: `ebisearch_global_search`.
+
+## Tools
+
+| Tool | What it does |
+|------|--------------|
+| `ebisearch_global_search` | Finds which EBI Search databases have results for a search, and how many. Returns every database with hits (most first, with its category), plus any databases EBI Search could not count at that moment. Read-only. |
+
 
 Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
 [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),

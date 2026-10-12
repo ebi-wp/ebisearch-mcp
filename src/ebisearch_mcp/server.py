@@ -4,25 +4,46 @@ This is the only module that sets up MCP itself. Everything about talking to
 EBI Search lives in client.py.
 """
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.observability import VERSION
+from ebisearch_mcp.tools import register_tools
 
 SERVER_NAME = "ebi-search"
 
 
-def create_server(settings: Settings) -> MCPServer:
-    """Build a new, independent ebi-search server."""
+def create_server(
+    settings: Settings, client: EBISearchClient | None = None
+) -> MCPServer:
+    """Build a new, independent ebi-search server.
+
+    One EBI Search client is shared by all tools for the server's lifetime.
+    Tests can pass in their own client (e.g. one talking to a fake EBI Search).
+    """
+
+    @asynccontextmanager
+    async def lifespan(_: MCPServer) -> AsyncIterator[EBISearchClient]:
+        if client is not None:
+            yield client
+            return
+        async with EBISearchClient(settings) as shared_client:
+            yield shared_client
+
     server = MCPServer(
         SERVER_NAME,
         version=VERSION,
         instructions="Search EMBL-EBI's biological databases through EBI Search.",
         log_level=settings.log_level,
+        lifespan=lifespan,
     )
 
     @server.custom_route(
@@ -34,6 +55,7 @@ def create_server(settings: Settings) -> MCPServer:
             {"status": "ok", "version": VERSION, "environment": settings.environment}
         )
 
+    register_tools(server)
     return server
 
 
