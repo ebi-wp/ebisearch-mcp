@@ -11,7 +11,6 @@ access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 |------|--------------|
 | `ebisearch_global_search` | Finds which EBI Search databases have results for a search, and how many. Returns every database with hits (most first, with its category), plus any databases EBI Search could not count at that moment. Read-only. |
 
-
 Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
 [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),
 following the EMBL-EBI MCP Guidelines Working Group recommendations.
