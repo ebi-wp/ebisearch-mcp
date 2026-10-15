@@ -6,9 +6,9 @@ stop the server at startup with a clear error.
 """
 
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, HttpUrl
+from pydantic import Field, HttpUrl, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +36,26 @@ class Settings(BaseSettings):
     max_query_length: int = Field(default=500, ge=1)
     max_response_bytes: int = Field(default=1_000_000, ge=1)
     cache_ttl_seconds: int = Field(default=60, ge=0)
+
+    # Domain catalogue (names and descriptions of EBI Search domains)
+    catalogue_ttl_seconds: int = Field(default=86_400, ge=0)
+    catalogue_max_bytes: int = Field(default=10_000_000, ge=1)
+
+    # Multi-search
+    multi_search_max_domains: int = Field(default=10, ge=1, le=50)
+    multi_search_default_records: int = Field(default=10, ge=1, le=100)
+    multi_search_max_records: int = Field(default=50, ge=1, le=100)
+    multi_search_max_total_records: int = Field(default=200, ge=1, le=1000)
+    text_max_chars: int = Field(default=300, ge=50)
+
+    @model_validator(mode="after")
+    def _check_record_limits(self) -> Self:
+        if self.multi_search_default_records > self.multi_search_max_records:
+            raise ValueError(
+                "MULTI_SEARCH_DEFAULT_RECORDS cannot be larger than "
+                "MULTI_SEARCH_MAX_RECORDS"
+            )
+        return self
 
 
 @lru_cache

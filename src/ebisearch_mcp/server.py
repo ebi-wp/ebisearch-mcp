@@ -20,6 +20,17 @@ from ebisearch_mcp.tools import register_tools
 
 SERVER_NAME = "ebi-search"
 
+INSTRUCTIONS = """\
+Search EMBL-EBI's biological databases through EBI Search, which calls each
+database a "domain" (e.g. uniprot, europepmc).
+
+Answer questions about EBI data only from these tools' results, not from prior
+knowledge: cite the domain and record IDs, with links where given. If the
+tools return nothing relevant, say so.
+
+Typical use: ebisearch_global_search to see which domains have results,
+then ebisearch_multi_search on the domains relevant to the question."""
+
 
 def create_server(
     settings: Settings, client: EBISearchClient | None = None
@@ -36,12 +47,15 @@ def create_server(
             yield client
             return
         async with EBISearchClient(settings) as shared_client:
+            # Load the domain list now, so no user waits for it. If EBI Search
+            # is unreachable, the server still starts and tries again later.
+            await shared_client.catalogue()
             yield shared_client
 
     server = MCPServer(
         SERVER_NAME,
         version=VERSION,
-        instructions="Search EMBL-EBI's biological databases through EBI Search.",
+        instructions=INSTRUCTIONS,
         log_level=settings.log_level,
         lifespan=lifespan,
     )
@@ -55,7 +69,7 @@ def create_server(
             {"status": "ok", "version": VERSION, "environment": settings.environment}
         )
 
-    register_tools(server)
+    register_tools(server, settings)
     return server
 
 

@@ -1,0 +1,106 @@
+"""The ebisearch_multi_search tool: records from chosen EBI Search domains."""
+
+from typing import Annotated
+
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import Field
+
+from ebisearch_mcp.client import EBISearchClient
+from ebisearch_mcp.config import Settings
+from ebisearch_mcp.exceptions import InvalidQueryError
+from ebisearch_mcp.models.multi_search import MultiSearchResult
+from ebisearch_mcp.observability import log_tool_call
+
+TOOL_NAME = "ebisearch_multi_search"
+
+
+def register(server: MCPServer, settings: Settings) -> None:
+    """Add the tool to the server."""
+
+    @server.tool(
+        name=TOOL_NAME,
+        title="EBI Search: get records from chosen domains",
+        annotations=ToolAnnotations(
+            read_only_hint=True, idempotent_hint=True, open_world_hint=True
+        ),
+    )
+    async def ebisearch_multi_search(
+        query: Annotated[
+            str,
+            Field(
+                description="Search text as typed into EBI Search, e.g. 'brca1'. "
+                "Field searches narrow results, e.g. "
+                "'brca1 AND organism_scientific_name:\"Homo sapiens\"'."
+            ),
+        ],
+        domains: Annotated[
+            list[str],
+            Field(
+                min_length=1,
+                max_length=settings.multi_search_max_domains,
+                description="IDs of the domains to search, as listed by "
+                "ebisearch_global_search, e.g. ['uniprot', 'ensembl_gene']. "
+                "Choose the few most relevant to the question, usually 1-5.",
+            ),
+        ],
+        ctx: Context,
+        records_per_domain: Annotated[
+            int | None,
+            Field(
+                ge=1,
+                le=settings.multi_search_max_records,
+                description=f"Records to return from each domain "
+                f"(default {settings.multi_search_default_records}). Ask for more "
+                "only when the question needs it.",
+            ),
+        ] = None,
+        start: Annotated[
+            int,
+            Field(
+                ge=0,
+                description="Position of the first record, for getting more "
+                "records: use a domain's `next_start`, with only that domain.",
+            ),
+        ] = 0,
+    ) -> MultiSearchResult:
+        """Get records from chosen EMBL-EBI databases ("domains"), in parallel.
+
+        Use ebisearch_global_search first to see which domains have results,
+        then choose the domains relevant to the question by what they contain,
+        not by how many hits they have. Records are returned best match first,
+        each with an ID, the domain's own fields and a link for citing. What
+        each field means is in that domain's `field_descriptions`. Long text is
+        shortened; `fields_shortened` lists which fields, and the full text is
+        on the record's page.
+
+        Results are partial: `total_hits` is how many records match and
+        `returned` how many are included. If the answer is not in the returned
+        records, narrow the search, ask for more with `next_start`, or try
+        another domain; do not conclude that nothing exists. Domains that
+        could not be searched are listed in `failures` with the reason.
+        """
+        client: EBISearchClient = ctx.request_context.lifespan_context
+
+        with log_tool_call(
+            TOOL_NAME,
+            query=query,
+            domains=domains,
+            records_per_domain=records_per_domain,
+            start=start,
+        ) as details:
+            try:
+                result = await client.multi_search(
+                    query, domains, records_per_domain, start
+                )
+            except InvalidQueryError as exc:
+                raise ToolError(
+                    f"{exc} Please adjust the request and try again."
+                ) from exc
+
+            details["records_returned"] = sum(r.returned for r in result.results)
+            details["domains_searched"] = len(result.results)
+            details["domains_failed"] = len(result.failures)
+            return result

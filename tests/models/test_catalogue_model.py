@@ -1,0 +1,123 @@
+"""Tests for the catalogue of EBI Search domains."""
+
+from typing import Any
+
+import pytest
+
+from ebisearch_mcp.exceptions import UnexpectedResponseError
+from ebisearch_mcp.models.catalogue import Catalogue
+
+
+@pytest.fixture
+def catalogue(catalogue_response: Any) -> Catalogue:
+    return Catalogue.from_ebi_response(catalogue_response)
+
+
+def test_domains_have_names_descriptions_and_readable_groups(
+    catalogue: Catalogue,
+) -> None:
+    hgnc = catalogue.get("hgnc")
+
+    assert hgnc is not None
+    assert hgnc.is_searchable
+    assert hgnc.name == "HGNC"
+    assert "Gene Nomenclature" in (hgnc.description or "")
+    assert catalogue.category("uniref100") == "Protein sequences > UniRef"
+
+
+def test_groups_are_not_domains_but_list_what_they_contain(
+    catalogue: Catalogue,
+) -> None:
+    uniref = catalogue.get("uniref")
+
+    assert uniref is not None
+    assert not uniref.is_searchable
+    assert catalogue.domains_in("uniref") == ["uniref100", "uniref90", "uniref50"]
+    assert not catalogue.get("allebi").is_searchable
+
+
+def test_domains_list_their_record_fields_with_descriptions(
+    catalogue: Catalogue,
+) -> None:
+    fields = catalogue.get("uniprot").fields  # type: ignore[union-attr]
+
+    assert fields["descRecName"] == "Recommended name (full and short names)"
+    assert "CHEBI" not in fields  # a cross-reference list
+    assert "$facets" not in fields  # internal to EBI Search
+    assert catalogue.get("uniref").fields == {}  # a group, not a domain
+
+
+def test_only_retrievable_non_reference_fields_are_kept() -> None:
+    def field(field_id: str, retrievable: str, kind: str) -> dict[str, Any]:
+        return {
+            "id": field_id,
+            "name": field_id.title(),
+            "options": [
+                {"name": "retrievable", "value": retrievable},
+                {"name": "type", "value": kind},
+            ],
+        }
+
+    data = {
+        "domains": [
+            {
+                "id": "db",
+                "name": "DB",
+                "fieldInfos": [
+                    field("title", "true", "TEXT"),
+                    field("hidden", "false", "TEXT"),
+                    field("CHEBI", "true", "XREF"),
+                    field("id", "true", "KEYWORD"),
+                    field("domain_source", "true", "KEYWORD"),
+                ],
+            }
+        ]
+    }
+
+    fields = Catalogue.from_ebi_response(data).get("db").fields  # type: ignore[union-attr]
+
+    assert fields == {"title": "Title"}
+
+
+def test_options_without_a_value_are_accepted() -> None:
+    data = {
+        "domains": [
+            {
+                "id": "db",
+                "name": "DB",
+                "fieldInfos": [
+                    {
+                        "id": "title",
+                        "options": [
+                            {"name": "retrievable", "value": "true"},
+                            {"name": "sortable", "value": None},
+                        ],
+                    }
+                ],
+            }
+        ]
+    }
+
+    fields = Catalogue.from_ebi_response(data).get("db").fields  # type: ignore[union-attr]
+
+    assert fields == {"title": "title"}
+
+
+def test_suggests_domains_for_mistyped_names(catalogue: Catalogue) -> None:
+    assert "uniprot" in catalogue.suggest("uniprotkb")
+    assert "europepmc" in catalogue.suggest("EuropePMC")
+
+
+def test_short_description_is_the_first_sentence_within_the_limit(
+    catalogue: Catalogue,
+) -> None:
+    description = catalogue.short_description("uniprot", 40)
+
+    assert description is not None
+    assert len(description) <= 40
+    assert catalogue.short_description("not-a-domain", 40) is None
+
+
+def test_unexpected_catalogue_is_rejected() -> None:
+    with pytest.raises(UnexpectedResponseError):
+        Catalogue.from_ebi_response({"no": "domains"})

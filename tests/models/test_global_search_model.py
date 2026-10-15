@@ -5,9 +5,10 @@ from typing import Any
 import pytest
 
 from ebisearch_mcp.exceptions import UnexpectedResponseError
+from ebisearch_mcp.models.catalogue import Catalogue
 from ebisearch_mcp.models.global_search import GlobalSearchResult
 
-# A small answer in EBI Search's format: folders contain databases, and each
+# A small answer in EBI Search's format: folders contain domains, and each
 # folder's hitCount is the sum of its contents.
 SMALL_RESPONSE = {
     "hitCount": 30,
@@ -43,18 +44,36 @@ SMALL_RESPONSE = {
 }
 
 
-def test_keeps_databases_with_hits_as_a_flat_list_with_categories() -> None:
+def test_keeps_domains_with_hits_as_a_flat_list_with_categories() -> None:
     result = GlobalSearchResult.from_ebi_response("brca1", SMALL_RESPONSE)
 
     assert result.query == "brca1"
     assert result.total_hits == 30
     assert result.domains_with_hits == 3
-    assert [d.model_dump() for d in result.domains] == [
-        {"id": "uniprot", "hit_count": 15, "category": "proteinSequences"},
-        {"id": "uniref100", "hit_count": 10, "category": "proteinSequences > uniref"},
-        {"id": "europepmc", "hit_count": 5, "category": "literature"},
+    assert [(d.id, d.hit_count, d.category) for d in result.domains] == [
+        ("uniprot", 15, "proteinSequences"),
+        ("uniref100", 10, "proteinSequences > uniref"),
+        ("europepmc", 5, "literature"),
     ]
+    # Without the catalogue there are no readable names.
+    assert all(d.name is None and d.description is None for d in result.domains)
     assert result.unavailable_domains == []
+
+
+def test_catalogue_adds_names_descriptions_and_readable_categories(
+    brca1_response: Any, catalogue_response: Any
+) -> None:
+    catalogue = Catalogue.from_ebi_response(catalogue_response)
+
+    result = GlobalSearchResult.from_ebi_response(
+        "brca1", brca1_response, catalogue=catalogue, description_max_chars=60
+    )
+
+    uniref100 = next(d for d in result.domains if d.id == "uniref100")
+    assert uniref100.name == "UniRef100"
+    assert uniref100.category == "Protein sequences > UniRef"
+    assert uniref100.description is not None
+    assert len(uniref100.description) <= 60
 
 
 def test_real_answer_loses_no_hits(brca1_response: Any) -> None:
@@ -63,14 +82,14 @@ def test_real_answer_loses_no_hits(brca1_response: Any) -> None:
     counts = [domain.hit_count for domain in result.domains]
     assert all(count > 0 for count in counts)
     assert counts == sorted(counts, reverse=True)
-    # Folder totals are sums, so the listed databases add up to EBI's total.
+    # Folder totals are sums, so the listed domains add up to EBI's total.
     assert result.total_hits == brca1_response["hitCount"] == sum(counts)
     assert result.unavailable_domains == []
     assert len({domain.id for domain in result.domains}) == len(result.domains)
     assert "allebi" not in {domain.category for domain in result.domains}
 
 
-def test_uncounted_databases_are_listed_as_unavailable() -> None:
+def test_uncounted_domains_are_listed_as_unavailable() -> None:
     partial = {
         "hitCount": -1,
         "domains": [
@@ -93,8 +112,8 @@ def test_uncounted_databases_are_listed_as_unavailable() -> None:
 
     assert result.total_hits == 7
     assert [d.id for d in result.domains] == ["uniprot"]
-    assert [d.model_dump() for d in result.unavailable_domains] == [
-        {"id": "interpro7_family", "category": "proteinFamilies"}
+    assert [(d.id, d.category) for d in result.unavailable_domains] == [
+        ("interpro7_family", "proteinFamilies")
     ]
 
 

@@ -1,6 +1,7 @@
 """Tests for the ebisearch_global_search tool, as an AI client sees it."""
 
 import logging
+from collections.abc import Callable
 from typing import Any
 
 import httpx2
@@ -14,53 +15,51 @@ from ebisearch_mcp.tools.global_search import TOOL_NAME
 
 pytestmark = pytest.mark.anyio
 
+FakeEBI = Callable[..., EBISearchClient]
 
-def server_with_fake_ebi(response: httpx2.Response) -> Any:
-    """A server whose EBI Search client always gets `response`."""
-    settings = Settings()
-    http = httpx2.AsyncClient(
-        base_url=str(settings.ebisearch_base_url),
-        transport=httpx2.MockTransport(lambda request: response),
-    )
-    return create_server(settings, client=EBISearchClient(settings, http=http))
+
+def answering(response: httpx2.Response) -> Callable[[httpx2.Request], Any]:
+    return lambda request: response
 
 
 async def test_tool_is_listed_as_read_only_with_typed_output(
-    brca1_response: Any,
+    fake_ebi: FakeEBI,
 ) -> None:
-    server = server_with_fake_ebi(httpx2.Response(200, json=brca1_response))
+    async with Client(create_server(Settings(), client=fake_ebi())) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
 
-    async with Client(server) as client:
-        [tool] = (await client.list_tools()).tools
-
-    assert tool.name == TOOL_NAME
+    tool = tools[TOOL_NAME]
     assert tool.annotations.read_only_hint is True
     assert "not listed have no results" in tool.description
     assert tool.input_schema["required"] == ["query"]
     assert "domains" in tool.output_schema["properties"]
 
 
-async def test_returns_databases_with_hits(brca1_response: Any) -> None:
-    server = server_with_fake_ebi(httpx2.Response(200, json=brca1_response))
-
-    async with Client(server) as client:
+async def test_returns_domains_with_hits_and_their_names(fake_ebi: FakeEBI) -> None:
+    async with Client(create_server(Settings(), client=fake_ebi())) as client:
         result = await client.call_tool(TOOL_NAME, {"query": "brca1"})
 
     assert result.is_error is False
     data = result.structured_content
     assert data["query"] == "brca1"
     assert data["domains_with_hits"] == len(data["domains"]) > 0
-    assert set(data["domains"][0]) == {"id", "hit_count", "category"}
+    assert set(data["domains"][0]) == {
+        "id",
+        "name",
+        "description",
+        "hit_count",
+        "category",
+    }
     assert data["unavailable_domains"] == []
 
 
-async def test_reports_databases_ebi_could_not_count(
-    p53_partial_response: Any,
+async def test_reports_domains_ebi_could_not_count(
+    fake_ebi: FakeEBI, p53_partial_response: Any
 ) -> None:
-    server = server_with_fake_ebi(httpx2.Response(200, json=p53_partial_response))
+    client = fake_ebi(answering(httpx2.Response(200, json=p53_partial_response)))
 
-    async with Client(server) as client:
-        result = await client.call_tool(TOOL_NAME, {"query": "p53"})
+    async with Client(create_server(Settings(), client=client)) as mcp_client:
+        result = await mcp_client.call_tool(TOOL_NAME, {"query": "p53"})
 
     data = result.structured_content
     assert data["total_hits"] > 0
@@ -76,24 +75,22 @@ async def test_reports_databases_ebi_could_not_count(
     ],
 )
 async def test_problems_are_explained_to_the_ai(
-    query: str, response: httpx2.Response, message: str
+    fake_ebi: FakeEBI, query: str, response: httpx2.Response, message: str
 ) -> None:
-    server = server_with_fake_ebi(response)
+    client = fake_ebi(answering(response))
 
-    async with Client(server) as client:
-        result = await client.call_tool(TOOL_NAME, {"query": query})
+    async with Client(create_server(Settings(), client=client)) as mcp_client:
+        result = await mcp_client.call_tool(TOOL_NAME, {"query": query})
 
     assert result.is_error is True
     assert message in result.content[0].text
 
 
 async def test_every_call_is_logged(
-    brca1_response: Any, caplog: pytest.LogCaptureFixture
+    fake_ebi: FakeEBI, caplog: pytest.LogCaptureFixture
 ) -> None:
-    server = server_with_fake_ebi(httpx2.Response(200, json=brca1_response))
-
     with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
-        async with Client(server) as client:
+        async with Client(create_server(Settings(), client=fake_ebi())) as client:
             await client.call_tool(TOOL_NAME, {"query": "brca1"})
 
     [record] = [r for r in caplog.records if r.getMessage() == "tool call"]

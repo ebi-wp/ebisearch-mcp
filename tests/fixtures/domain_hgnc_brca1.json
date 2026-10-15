@@ -1,0 +1,364 @@
+{
+ "hitCount": 20,
+ "entries": [
+  {
+   "id": "HGNC:1100",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "RNF53 BRCC1 PPP1R53 FANCS"
+    ],
+    "gd_app_name": [
+     "BRCA1 DNA repair associated"
+    ],
+    "gd_app_sym": [
+     "BRCA1"
+    ],
+    "gd_gene_fam_name": [
+     "Protein phosphatase 1 regulatory subunits|Ring finger proteins|BRCA1 A complex|BRCA1 B complex|BRCA1 C complex|FA complementation groups"
+    ],
+    "gd_locus_type": [
+     "gene with protein product"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "17q21.31"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "1100"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:1099",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "BRAP2 RNF52 IMP"
+    ],
+    "gd_app_name": [
+     "BRCA1 associated protein"
+    ],
+    "gd_app_sym": [
+     "BRAP"
+    ],
+    "gd_gene_fam_name": [
+     "RING finger E3 ubiquitin protein ligases|Ring finger proteins"
+    ],
+    "gd_locus_type": [
+     "gene with protein product"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "12q24.12"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "1099"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:28470",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "LBRCA1 PsiBRCA1 pseudo-BRCA1"
+    ],
+    "gd_app_name": [
+     "BRCA1 pseudogene 1"
+    ],
+    "gd_app_sym": [
+     "BRCA1P1"
+    ],
+    "gd_gene_fam_name": [],
+    "gd_locus_type": [
+     "pseudogene"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "17q21.31"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "28470"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:950",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "hucep-6 KIAA0272 UCHL2"
+    ],
+    "gd_app_name": [
+     "BRCA1 associated deubiquitinase 1"
+    ],
+    "gd_app_sym": [
+     "BAP1"
+    ],
+    "gd_gene_fam_name": [
+     "Ubiquitin C-terminal hydrolases"
+    ],
+    "gd_locus_type": [
+     "gene with protein product"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "3p21.1"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "950"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:58363",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "AC060780.1 lncRP11-242D8.1"
+    ],
+    "gd_app_name": [
+     "BRCA1 overlapping transcript 1"
+    ],
+    "gd_app_sym": [
+     "BRCA1-OT1"
+    ],
+    "gd_gene_fam_name": [
+     "Overlapping transcripts"
+    ],
+    "gd_locus_type": [
+     "RNA, long non-coding"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "17q21.31"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "58363"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:20473",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "OF BACH1 FANCJ"
+    ],
+    "gd_app_name": [
+     "BRCA1 interacting DNA helicase 1"
+    ],
+    "gd_app_sym": [
+     "BRIP1"
+    ],
+    "gd_gene_fam_name": [
+     "FA complementation groups|BRCA1 B complex|DEAH-box helicases"
+    ],
+    "gd_locus_type": [
+     "gene with protein product"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "17q23.2"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "20473"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:952",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [],
+    "gd_app_name": [
+     "BRCA1 associated RING domain 1"
+    ],
+    "gd_app_sym": [
+     "BARD1"
+    ],
+    "gd_gene_fam_name": [
+     "Ankyrin repeat domain containing|BRCA1 B complex|RING finger E3 ubiquitin protein ligases|Ring finger proteins"
+    ],
+    "gd_locus_type": [
+     "gene with protein product"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "2q35"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "952"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:21701",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "MGC22916"
+    ],
+    "gd_app_name": [
+     "BRCA1 associated ATM activator 1"
+    ],
+    "gd_app_sym": [
+     "BRAT1"
+    ],
+    "gd_gene_fam_name": [],
+    "gd_locus_type": [
+     "gene with protein product"
+    ],
+    "gd_prev_sym": [
+     "C7orf27 BAAT1"
+    ],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "7p22.3"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "21701"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:20691",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "NCRNA00192"
+    ],
+    "gd_app_name": [
+     "neighbor of BRCA1 lncRNA 2"
+    ],
+    "gd_app_sym": [
+     "NBR2"
+    ],
+    "gd_gene_fam_name": [
+     "Long non-coding RNAs with non-systematic symbols"
+    ],
+    "gd_locus_type": [
+     "RNA, long non-coding"
+    ],
+    "gd_prev_sym": [],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "17q21.31"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "20691"
+    ],
+    "name": []
+   }
+  },
+  {
+   "id": "HGNC:25829",
+   "source": "hgnc",
+   "fields": {
+    "description": [],
+    "gd_aliases": [
+     "FLJ13614 ABRA1 ABRAXAS"
+    ],
+    "gd_app_name": [
+     "abraxas 1, BRCA1 A complex subunit"
+    ],
+    "gd_app_sym": [
+     "ABRAXAS1"
+    ],
+    "gd_gene_fam_name": [
+     "BRCA1 A complex"
+    ],
+    "gd_locus_type": [
+     "gene with protein product"
+    ],
+    "gd_prev_sym": [
+     "CCDC98 FAM175A"
+    ],
+    "gd_pub_acc_ids": [],
+    "gd_pub_chrom_map": [
+     "4q21.23"
+    ],
+    "gd_pub_refseq_ids": [],
+    "gd_status": [
+     "Approved"
+    ],
+    "genomic_unit": [],
+    "id_without_prefix": [
+     "25829"
+    ],
+    "name": []
+   }
+  }
+ ],
+ "facets": []
+}

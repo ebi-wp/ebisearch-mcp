@@ -1,0 +1,547 @@
+{
+ "hitCount": 24772,
+ "entries": [
+  {
+   "id": "27325824",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Her Joonyoung J",
+     "Soo Lee Nam N",
+     "Kim Yonghwan Y",
+     "Kim Hongtae H"
+    ],
+    "content_type": [
+     "ALL_REVIEWS"
+    ],
+    "description": [
+     "Sustaining genomic integrity is essential for preventing onset of cancers. Therefore, human cells evolve to have refined biological pathways to defend genetic materials from various genomic insults. DNA damage response and DNA repair pathways essential for genome maintenance are accomplished by cooperative executions of multiple factors including breast cancer type 1 susceptibility protein (BRCA1). BRCA1 is initially identified as an altered gene in the hereditary breast cancer patients. Since then, tremendous efforts to understand the functions of BRAC1 reveal that BRCA1 is found in distinct complexes, including BRCA1-A, BRCA1-B, BRCA1-C, and the BRCA1/PALB2/BRCA2 complex, and plays diverse roles in a context-dependent manner. Among the complexes, BRCA1-A is critical for BRCA1 recruitment to the sites of DNA damage. Factors comprising the BRCA1-A include RAP80, CCDC98/Abraxas, BRCC36, BRCC45, BARD1, BRCA1, and MERIT40, a RAP80-associated factor. In this review, we summarize recent findings of the factors that form the BRCA1-A complex."
+    ],
+    "display_author": [
+     "Her J",
+     "Soo Lee N",
+     "Kim Y",
+     "Kim H"
+    ],
+    "issue": [
+     "7"
+    ],
+    "journal": [
+     "Acta biochimica et biophysica Sinica"
+    ],
+    "name": [
+     "Factors forming the BRCA1-A complex orchestrate BRCA1 recruitment to the sites of DNA damage."
+    ],
+    "pagination": [
+     "658-664"
+    ],
+    "pmcid": [],
+    "publication_date": [
+     "20160620"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "48"
+    ]
+   }
+  },
+  {
+   "id": "34421362",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Yang Jing J",
+     "Qi Leilei L",
+     "Chiang Huai-Chin HC",
+     "Yuan Bin B",
+     "Li Rong R",
+     "Hu Yanfen Y"
+    ],
+    "content_type": [
+     "FULL_TEXT",
+     "OPEN_ACCESS"
+    ],
+    "description": [
+     "<i>Breast cancer susceptibility gene 1</i> (<i>BRCA1</i>) encodes a tumor suppressor that is frequently mutated in familial breast and ovarian cancer patients. BRCA1 functions in multiple important cellular processes including DNA damage repair, cell cycle checkpoint activation, protein ubiquitination, chromatin remodeling, transcriptional regulation, as well as R-loop formation and apoptosis. A large number of BRCA1 antibodies have been generated and become commercially available over the past three decades, however, many commercial antibodies are poorly characterized and, when widely used, led to unreliable data. In search of reliable and specific BRCA1 antibodies (Abs), particularly antibodies recognizing mouse BRCA1, we performed a rigorous validation of a number of commercially available anti-BRCA1 antibodies, using proper controls in a panel of validation applications, including Western blot (WB), immunoprecipitation (IP), immunoprecipitation-mass spectrometry (IP-MS), chromatin immunoprecipitation (ChIP) and immunofluorescence (IF). Furthermore, we assessed the specificity of these antibodies to detect mouse BRCA1 protein through the use of testis tissue and mouse embryonic fibroblasts (MEFs) from Brca1<sup>+/+</sup> and Brca1<sup>Δ11/Δ11</sup> mice. We find that Ab1, D-9, 07-434 (for recognizing human BRCA1) and 287.17, 440621, BR-64 (for recognizing mouse BRCA1) are specific with high quality performance in the indicated assays. We share these results here with the goal of helping the community combat the common challenges associated with anti-BRCA1 antibody specificity and reproducibility and, hopefully, better understanding BRCA1 functions at cellular and tissue levels."
+    ],
+    "display_author": [
+     "Yang J",
+     "Qi L",
+     "Chiang HC",
+     "Yuan B",
+     "Li R",
+     "Hu Y"
+    ],
+    "issue": [
+     "12"
+    ],
+    "journal": [
+     "International journal of biological sciences"
+    ],
+    "name": [
+     "BRCA1 Antibodies Matter."
+    ],
+    "pagination": [
+     "3239-3254"
+    ],
+    "pmcid": [
+     "PMC8375228"
+    ],
+    "publication_date": [
+     "20210725"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "17"
+    ]
+   }
+  },
+  {
+   "id": "36112334",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "de Jong Vincent M T VMT",
+     "Pruntel Roelof R",
+     "Steenbruggen Tessa G TG",
+     "Bleeker Fonnet E FE",
+     "Nederlof Petra P",
+     "Hogervorst Frans B L FBL",
+     "Linn Sabine C SC"
+    ],
+    "content_type": [
+     "FULL_TEXT",
+     "OPEN_ACCESS"
+    ],
+    "description": [
+     "An inherited single nucleotide variant (SNV) in the 5'UTR of the BRCA1 gene c.-107A > T was identified to be related to BRCA1 promoter hypermethylation and a hereditary breast and ovarian cancer phenotype in two UK families. We investigated whether this BRCA1 variant was also present in a Dutch cohort of breast and ovarian cancer patients with tumor BRCA1 promoter hypermethylation. We selected all breast and ovarian cancer cases that tested positive for tumor BRCA1 promoter hypermethylation at the Netherlands Cancer Institute and Sanger sequenced the specific mutation in the tumor DNA. In total, we identified 193 tumors with BRCA1 promoter hypermethylation in 178 unique patients. The wild-type allele was identified in 100% (193/193) of sequenced tumor samples. In a large cohort of 178 patients, none had tumors harboring the previously identified c.-107A > T SNV in BRCA1. We therefore can conclude that the germline SNV is not pervasive in patients with tumor BRCA1 promoter hypermethylation."
+    ],
+    "display_author": [
+     "de Jong VMT",
+     "Pruntel R",
+     "Steenbruggen TG",
+     "Bleeker FE",
+     "Nederlof P",
+     "Hogervorst FBL",
+     "Linn SC"
+    ],
+    "issue": [
+     "2"
+    ],
+    "journal": [
+     "Familial cancer"
+    ],
+    "name": [
+     "Identifying the BRCA1 c.-107A > T variant in Dutch patients with a tumor BRCA1 promoter hypermethylation."
+    ],
+    "pagination": [
+     "151-154"
+    ],
+    "pmcid": [
+     "PMC10020283"
+    ],
+    "publication_date": [
+     "20220916"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "22"
+    ]
+   }
+  },
+  {
+   "id": "42212547",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Schreuder Anne A",
+     "de Lint Klaas K",
+     "Mỹ Phúc Võ Hồ H",
+     "Góis Mariana M MM",
+     "Kampen Rosalie A RA",
+     "San Martin Alonso Marta M",
+     "Nootenboom Ilse I",
+     "Garzero Veronica V",
+     "Wendel Tiemen J TJ",
+     "Wolthuis Rob M F RMF",
+     "Noordermeer Sylvie M SM"
+    ],
+    "content_type": [
+     "FULL_TEXT",
+     "OPEN_ACCESS"
+    ],
+    "description": [
+     "With the recent rise in CRISPR/Cas9-mediated genome-wide synthetic lethality screens, many new synthetic lethal targets have been identified for diseases with underlying genetic causes such as tumours with BRCA1 mutations. Such screens often use full deficiency of a protein to identify novel vulnerabilities. However, patient-derived mutations not only result in full loss of the protein but often also concern missense mutations with hypomorphic phenotypes. Here, we study the genetic vulnerabilities of two previously described hypomorphic BRCA1 missense mutations and compare these to a BRCA1-depleted setting to study whether this affects screening for synthetic lethal interactions. Our research showed that BRCA1<sup>I26A</sup> mutated cells have very similar vulnerabilities to BRCA1 wild-type cells, confirming its low tumorigenic effect. In contrast, the BRCA1<sup>R1699Q</sup> mutation induced a more similar phenotype to BRCA1-deficient cells. For this mutation, we also unveiled a unique vulnerability to the loss of NDE1. Specifically in BRCA1<sup>R1699Q</sup> mutated cells, and not BRCA1-proficient or -deficient cells, NDE1 loss leads to increased genomic instability. Altogether, our findings highlight the importance to differentiate between patient-derived mutations when assessing novel treatment targets."
+    ],
+    "display_author": [
+     "Schreuder A",
+     "de Lint K",
+     "Mỹ Phúc Võ H",
+     "Góis MM",
+     "Kampen RA",
+     "San Martin Alonso M",
+     "Nootenboom I",
+     "Garzero V",
+     "Wendel TJ",
+     "Wolthuis RMF",
+     "Noordermeer SM"
+    ],
+    "issue": [],
+    "journal": [
+     "Molecular oncology"
+    ],
+    "name": [
+     "Finding novel vulnerabilities of hypomorphic BRCA1 alleles."
+    ],
+    "pagination": [],
+    "pmcid": [
+     "PMC13399126"
+    ],
+    "publication_date": [
+     "20260529"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": []
+   }
+  },
+  {
+   "id": "31932421",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Vohhodina Jekaterina J",
+     "Toomire Kimberly J KJ",
+     "Petit Sarah A SA",
+     "Micevic Goran G",
+     "Kumari Geeta G",
+     "Botchkarev Vladimir V VV",
+     "Li Zhe Z",
+     "Livingston David M DM",
+     "Hu Yiduo Y"
+    ],
+    "content_type": [
+     "FULL_TEXT",
+     "OPEN_ACCESS"
+    ],
+    "description": [
+     "BRCA1 promotes error-free, homologous recombination-mediated repair (HRR) of DNA double-stranded breaks (DSBs). When excessive and uncontrolled, BRCA1 HRR activity promotes illegitimate recombination and genome disorder. We and others have observed that the BRCA1-associated protein RAP80 recruits BRCA1 to postdamage nuclear foci, and these chromatin structures then restrict the amplitude of BRCA1-driven HRR. What remains unclear is how this process is regulated. Here we report that both BRCA1 poly-ADP ribosylation (PARsylation) and the presence of BRCA1-bound RAP80 are critical for the normal interaction of BRCA1 with some of its partners (e.g., CtIP and BACH1) that are also known components of the aforementioned focal structures. Surprisingly, the simultaneous loss of RAP80 and failure therein of BRCA1 PARsylation results in the dysregulated accumulation in these foci of BRCA1 complexes. This in turn is associated with the intracellular development of a state of hyper-recombination and gross chromosomal disorder. Thus, physiological RAP80-BRCA1 complex formation and BRCA1 PARsylation contribute to the kinetics by which BRCA1 HRR-sustaining complexes normally concentrate in nuclear foci. These events likely contribute to aneuploidy suppression."
+    ],
+    "display_author": [
+     "Vohhodina J",
+     "Toomire KJ",
+     "Petit SA",
+     "Micevic G",
+     "Kumari G",
+     "Botchkarev VV Jr",
+     "Li Z",
+     "Livingston DM",
+     "Hu Y"
+    ],
+    "issue": [
+     "4"
+    ],
+    "journal": [
+     "Proceedings of the National Academy of Sciences of the United States of America"
+    ],
+    "name": [
+     "RAP80 and BRCA1 PARsylation protect chromosome integrity by preventing retention of BRCA1-B/C complexes in DNA repair foci."
+    ],
+    "pagination": [
+     "2084-2091"
+    ],
+    "pmcid": [
+     "PMC6995001"
+    ],
+    "publication_date": [
+     "20200113"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "117"
+    ]
+   }
+  },
+  {
+   "id": "34083286",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Drikos Ioannis I",
+     "Boutou Effrossyni E",
+     "Kastritis Panagiotis L PL",
+     "Vorgias Constantinos E CE"
+    ],
+    "content_type": [],
+    "description": [
+     "<h4>Background/aim</h4>Numerous missense mutations have been determined in the BRCT domain of the BRCA1 gene, affecting localization and interaction of BRCA1 with other proteins.<h4>Materials and methods</h4>We examined whether the M1775K and V1809F mutations in the BRCT domain affect BRCA1 cellular localization. Cells were transfected with pEGFP-C3-BRCA1 and detected by fluorescence microscopy.<h4>Results</h4>Following induction of DNA damage, cytoplasmic mislocalization was observed for both M1775K and V1809F mutants compared to EGFP-BRCA1wt and the less common variant M1652I. These results indicate that M1775K and V1809F mutations may change the function of the protein by affecting BRCA1 localization.<h4>Conclusion</h4>There is a correlation between subcellular localization of BRCA1 and diminished DNA repair observed in breast cancer cells, which may be explained by structural variations and altered binding properties of phosphopeptides."
+    ],
+    "display_author": [
+     "Drikos I",
+     "Boutou E",
+     "Kastritis PL",
+     "Vorgias CE"
+    ],
+    "issue": [
+     "6"
+    ],
+    "journal": [
+     "Anticancer research"
+    ],
+    "name": [
+     "<i>BRCA1-BRCT</i> Mutations Alter the Subcellular Localization of BRCA1 <i>In Vitro</i>."
+    ],
+    "pagination": [
+     "2953-2962"
+    ],
+    "pmcid": [],
+    "publication_date": [
+     "20210601"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "41"
+    ]
+   }
+  },
+  {
+   "id": "30125992",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Akbari Vahid V",
+     "Kallhor Marzieh M",
+     "Akbari Mohammad Taghi MT"
+    ],
+    "content_type": [],
+    "description": [
+     "About 10% of all breast cancer cases are the familial type. Mutations in two highly penetrance breast cancer susceptibility genes, BRCA1 and BRCA2, can only explain 20% to 25% of genetic susceptibility to breast cancer, and most familial breast cancer cases have intact BRCA1 and BRCA2 genes that refer to non-BRCA1/A2 or BRCAX familial breast cancer. Despite extensive studies, more than 50% of genetic susceptibility to breast cancer remained to be disclosed. Finding the differences between these two types of breast cancer (non-BRCA1/A2 and BRCA1/A2) at genomic, transcriptomic, and proteomic levels can help us to elucidate fundamental molecular processes and develope more promising therapeutic targets. Here, we used expression data of 391 patients with familial breast cancer including 195 non-BRCA1/A2 and 196 BRCA1 and/or BRCA2 cases from four independent studies by means of meta-analysis to find differences in gene expression signature between these two types of familial breast cancer. As well as, we applied comprehensive network analysis to find crucial protein complexes and regulators for each condition. Our results revealed significant overexpression of cell cycle processes in BRCA1/A2 patients and significant overexpression of estrogen axis in non-BRCA1/A2 patients. Moreover, we found FOXM1 as the central regulator of cell cycle processes and GATA3, FOXA1, and ESR1 as the main regulators of estrogen axis."
+    ],
+    "display_author": [
+     "Akbari V",
+     "Kallhor M",
+     "Akbari MT"
+    ],
+    "issue": [
+     "1"
+    ],
+    "journal": [
+     "Journal of cellular biochemistry"
+    ],
+    "name": [
+     "Transcriptome mining of non-BRCA1/A2 and BRCA1/A2 familial breast cancer."
+    ],
+    "pagination": [
+     "575-583"
+    ],
+    "pmcid": [],
+    "publication_date": [
+     "20180820"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "120"
+    ]
+   }
+  },
+  {
+   "id": "27534398",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Chehade Rania R",
+     "Pettapiece-Phillips Rachael R",
+     "Salmena Leonardo L",
+     "Kotlyar Max M",
+     "Jurisica Igor I",
+     "Narod Steven A SA",
+     "Akbari Mohammad R MR",
+     "Kotsopoulos Joanne J"
+    ],
+    "content_type": [
+     "FULL_TEXT",
+     "OPEN_ACCESS"
+    ],
+    "description": [
+     "<h4>Background</h4>BRCA1 mutation carriers face a high lifetime risk of developing both breast and ovarian cancer. Haploinsufficiency is thought to predispose these women to cancer by reducing the pool of available BRCA1 transcript and protein, thereby compromising BRCA1 function. Whether or not cancer-free BRCA1 mutation carriers have lower messenger (m)RNA transcript levels in peripheral blood leukocytes has not been evaluated. The primary aim of this study was to characterize an association between BRCA1 mutation status and BRCA1 mRNA leukocyte expression levels among healthy women with a BRCA1 mutation.<h4>Method</h4>RNA was extracted from freshly isolated peripheral blood leukocytes of 58 cancer-free, female participants (22 BRCA1 mutation carriers and 36 non-carriers). The expression levels of 236 cancer-associated genes, including BRCA1, were quantified using the Human Cancer Reference gene panel from the Nanostring Technologies nCounter Analysis System.<h4>Results</h4>Multivariate modeling demonstrated that carrying a BRCA1 mutation was the most significant predictor of BRCA1 mRNA levels. BRCA1 mRNA levels were significantly lower in BRCA1 mutation carriers compared to non-carriers (146.7 counts vs. 175.1 counts; P = 0.002). Samples with BRCA1 mutations within exon 11 had lower BRCA1 mRNA levels than samples with mutations within the 5' and 3' regions of the BRCA1 gene (122.1 counts vs. 138.9 and 168.6 counts, respectively; P = 0.003). Unsupervised hierarchical clustering of gene expression profiles from freshly isolated blood leukocytes revealed that BRCA1 mutation carriers cluster more closely with other BRCA1 mutation carriers than with BRCA1 wild-type samples. Moreover, a set of 17 genes (including BRCA1) previously shown to be involved in carcinogenesis, were differentially expressed between BRCA1 mutation carriers and non-carriers.<h4>Conclusion</h4>Overall, these findings support the concept of BRCA1 haploinsufficiency wherein a specific mutation results in dosage-dependent alteration of BRCA1 at the transcriptional level. This study is the first to show a decrease in BRCA1 mRNA expression in freshly isolated blood leukocytes from healthy, unaffected BRCA1 mutation carriers."
+    ],
+    "display_author": [
+     "Chehade R",
+     "Pettapiece-Phillips R",
+     "Salmena L",
+     "Kotlyar M",
+     "Jurisica I",
+     "Narod SA",
+     "Akbari MR",
+     "Kotsopoulos J"
+    ],
+    "issue": [
+     "1"
+    ],
+    "journal": [
+     "Breast cancer research : BCR"
+    ],
+    "name": [
+     "Reduced BRCA1 transcript levels in freshly isolated blood leukocytes from BRCA1 mutation carriers is mutation specific."
+    ],
+    "pagination": [
+     "87"
+    ],
+    "pmcid": [
+     "PMC4989508"
+    ],
+    "publication_date": [
+     "20160817"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "18"
+    ]
+   }
+  },
+  {
+   "id": "39656422",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Harbi Emirhan E",
+     "Aschner Michael M"
+    ],
+    "content_type": [
+     "FULL_TEXT",
+     "ALL_REVIEWS"
+    ],
+    "description": [
+     "BRCA1 (Breast Cancer 1) is a tumor suppressor gene with a role in DNA repair by Homologous Recombination (HR), and maintenance of genomic stability that is frequently investigated in breast, prostate, and ovarian cancers. BRCA1 mutations or dysregulation in glioblastoma can lead to impaired DNA repair mechanisms, resulting in tumor progression and resistance to standard therapies. Several studies have shown that BRCA1 expression is altered, albeit rarely, in glioblastoma, leading to poor prognosis and increased tumor aggressiveness. In addition, the communication of BRCA1 with other molecular pathways such as p53 and PTEN further complicates its role in glioblastoma pathogenesis. Targeting BRCA1-related pathways in these cases has shown the potential to improve the efficacy of standard treatments, including radiotherapy and chemotherapy. The development of (Poly (ADP-ribose) Polymerase) PARP inhibitors that exploit the lack of HR also offers a therapeutic approach to glioblastoma patients with BRCA1 mutations. Despite these advances, the heterogeneity of glioblastoma and its complex tumor microenvironment make the translation of such approaches into clinical practice still challenging, and there is an \"unmet need\". This review discusses the current mechanisms of etiology and potential treatment of BRCA1-related glioblastoma."
+    ],
+    "display_author": [
+     "Harbi E",
+     "Aschner M"
+    ],
+    "issue": [
+     "6"
+    ],
+    "journal": [
+     "Cellular oncology (Dordrecht, Netherlands)"
+    ],
+    "name": [
+     "Role of BRCA1 in glioblastoma etiology."
+    ],
+    "pagination": [
+     "2091-2098"
+    ],
+    "pmcid": [
+     "PMC12974051"
+    ],
+    "publication_date": [
+     "20241210"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "47"
+    ]
+   }
+  },
+  {
+   "id": "32872764",
+   "source": "europepmc",
+   "fields": {
+    "application_number": [],
+    "author": [
+     "Kalachand Roshni D RD",
+     "O'Riain Ciaran C",
+     "Toomey Sinead S",
+     "Carr Aoife A",
+     "Timms Kirsten M KM",
+     "O'Toole Sharon S",
+     "Madden Stephen S",
+     "Bates Mark M",
+     "O'Leary John J JJ",
+     "Gleeson Noreen N",
+     "O'Donnell Dearbhaile D",
+     "Grogan Liam L",
+     "Breathnach Oscar O",
+     "Farrelly Angela A",
+     "Stordal Britta B",
+     "Hennessy Bryan T BT"
+    ],
+    "content_type": [
+     "FULL_TEXT",
+     "OPEN_ACCESS"
+    ],
+    "description": [
+     "<h4>Objective</h4>The therapeutic benefits of poly(ADP-ribose) polymerase inhibitors highlight the need to evaluate BRCA1/2 defects in tubal/ovarian cancer (OC). We sought to determine the pattern and disease characteristics associated with tumor BRCA1/2 mutations and BRCA1 methylation in women with OC.<h4>Methods</h4>We obtained 111 OC specimens from 2 university hospitals and assessed BRCA1/2 mutations and BRCA1 methylation in tumor DNA. The frequency and pattern of BRCA1/2 defects were examined. Associations between patient/disease characteristics and BRCA1/2 defects were ascertained (Fisher's exact test). Platinum-free interval (PFI), progression-free survival (PFS), and overall survival (OS) based on the underlying BRCA1/2 defect were determined (Kaplan-Meier analysis [log-rank test]).<h4>Results</h4>We observed a BRCA1/2 dysfunction rate of 40% (28/70) in high-grade serous tubal/ovarian cancer (HGSC), including 14.3% BRCA1 methylation (n=10), 7.1% BRCA1 mutation (n=5), and 18.6% BRCA2 mutation (n=13). Defects in BRCA1/2 genes were associated with stage III/IV HGSC (BRCA1 methylation: P=0.005 [stage III/IV] and P=0.004 [HGSC]; BRCA1/2 mutation: P=0.03 [stage III/IV] and P<0.001 [HGSC]). Patients with BRCA1/2-mutated cancers showed improved OS (hazard ratio [HR], 0.65; 95% confidence interval [CI], 0.43-0.99; P=0.045) and a trend toward improved PFI (HR, 0.48; 95% CI, 0.22-1.06; P=0.07) and PFS (HR, 0.72; 95% CI, 0.51-1.03; P=0.07). No survival differences were observed between BRCA1-methylated and BRCA1/2 wild-type non-BRCA1-methylated cancers.<h4>Conclusion</h4>We observed a high tumor BRCA1/2 dysfunction rate in HGSC with a unique predominance of BRCA2 over BRCA1 mutations. While BRCA1/2 mutations conferred survival benefits in OC, no such association was observed with BRCA1 methylation."
+    ],
+    "display_author": [
+     "Kalachand RD",
+     "O'Riain C",
+     "Toomey S",
+     "Carr A",
+     "Timms KM",
+     "O'Toole S",
+     "Madden S",
+     "Bates M",
+     "O'Leary JJ",
+     "Gleeson N",
+     "O'Donnell D",
+     "Grogan L",
+     "Breathnach O",
+     "Farrelly A",
+     "Stordal B",
+     "Hennessy BT"
+    ],
+    "issue": [
+     "5"
+    ],
+    "journal": [
+     "Obstetrics & gynecology science"
+    ],
+    "name": [
+     "Prevalence of tumor BRCA1 and BRCA2 dysfunction in unselected patients with ovarian cancer."
+    ],
+    "pagination": [
+     "643-654"
+    ],
+    "pmcid": [
+     "PMC7494761"
+    ],
+    "publication_date": [
+     "20200902"
+    ],
+    "source": [
+     "MED"
+    ],
+    "volume": [
+     "63"
+    ]
+   }
+  }
+ ],
+ "facets": []
+}
