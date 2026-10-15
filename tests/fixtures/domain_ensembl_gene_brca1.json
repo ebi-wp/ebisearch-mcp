@@ -1,0 +1,988 @@
+{
+ "hitCount": 3257,
+ "entries": [
+  {
+   "id": "ENSSSCG00000022101",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:VGNC Symbol;Acc:VGNC:85869]"
+    ],
+    "exon": [
+     "ENSSSCE00000162264",
+     "ENSSSCE00000166583",
+     "ENSSSCE00000169203",
+     "ENSSSCE00000175558",
+     "ENSSSCE00000180158",
+     "ENSSSCE00000186204",
+     "ENSSSCE00000191602",
+     "ENSSSCE00000193125",
+     "ENSSSCE00000194767",
+     "ENSSSCE00000198433",
+     "ENSSSCE00000222421",
+     "ENSSSCE00000232285",
+     "ENSSSCE00000233101",
+     "ENSSSCE00000244206",
+     "ENSSSCE00000278487",
+     "ENSSSCE00000279483",
+     "ENSSSCE00000280526",
+     "ENSSSCE00000293926",
+     "ENSSSCE00000353579",
+     "ENSSSCE00000382792",
+     "ENSSSCE00000401666",
+     "ENSSSCE00000419190",
+     "ENSSSCE00000430795",
+     "ENSSSCE00000430887",
+     "ENSSSCE00000433094",
+     "ENSSSCE00000433581",
+     "ENSSSCE00000437566",
+     "ENSSSCE00000445002",
+     "ENSSSCE00000449702",
+     "ENSSSCE00000474087",
+     "ENSSSCE00000481459",
+     "ENSSSCE00000489210",
+     "ENSSSCE00000490902",
+     "ENSSSCE00000496106",
+     "ENSSSCE00000496204",
+     "ENSSSCE00000498988",
+     "ENSSSCE00000504405",
+     "ENSSSCE00000504669",
+     "ENSSSCE00000507409",
+     "ENSSSCE00000510458",
+     "ENSSSCE00000512528",
+     "ENSSSCE00000515026",
+     "ENSSSCE00000517466"
+    ],
+    "exon_count": [
+     "43"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSSSCP00000034439",
+     "ENSSSCP00000046543",
+     "ENSSSCP00000062168",
+     "ENSSSCP00000062687",
+     "ENSSSCP00000065183",
+     "ENSSSCP00000067068"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "Pig"
+    ],
+    "system_name": [
+     "sus_scrofa"
+    ],
+    "transcript": [
+     "ENSSSCT00000057335",
+     "ENSSSCT00000065760",
+     "ENSSSCT00000070474",
+     "ENSSSCT00000072693",
+     "ENSSSCT00000077890",
+     "ENSSSCT00000089712"
+    ],
+    "transcript_count": [
+     "6"
+    ]
+   }
+  },
+  {
+   "id": "ENSG00000012048",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:HGNC Symbol;Acc:HGNC:1100]"
+    ],
+    "exon": [
+     "ENSE00001516235",
+     "ENSE00001516237",
+     "ENSE00001601762",
+     "ENSE00001819633",
+     "ENSE00001839986",
+     "ENSE00001847936",
+     "ENSE00001852567",
+     "ENSE00001858912",
+     "ENSE00001864149",
+     "ENSE00001867002",
+     "ENSE00001867485",
+     "ENSE00001869098",
+     "ENSE00001871077",
+     "ENSE00001876698",
+     "ENSE00001878709",
+     "ENSE00001886573",
+     "ENSE00001896310",
+     "ENSE00001917948",
+     "ENSE00001925912",
+     "ENSE00001930573",
+     "ENSE00001936588",
+     "ENSE00001945886",
+     "ENSE00001946433",
+     "ENSE00001954850",
+     "ENSE00002858871",
+     "ENSE00002899558",
+     "ENSE00003472181",
+     "ENSE00003475006",
+     "ENSE00003477699",
+     "ENSE00003487887",
+     "ENSE00003487914",
+     "ENSE00003490535",
+     "ENSE00003510592",
+     "ENSE00003513816",
+     "ENSE00003518965",
+     "ENSE00003530917",
+     "ENSE00003531836",
+     "ENSE00003541068",
+     "ENSE00003559512",
+     "ENSE00003566275",
+     "ENSE00003575366",
+     "ENSE00003579170",
+     "ENSE00003584020",
+     "ENSE00003587596",
+     "ENSE00003591036",
+     "ENSE00003594926",
+     "ENSE00003598175",
+     "ENSE00003616681",
+     "ENSE00003618767",
+     "ENSE00003619905",
+     "ENSE00003620244",
+     "ENSE00003625780",
+     "ENSE00003673367",
+     "ENSE00003681626",
+     "ENSE00003683848",
+     "ENSE00003744732",
+     "ENSE00003753509",
+     "ENSE00003753690",
+     "ENSE00003786858",
+     "ENSE00003790176",
+     "ENSE00003791262",
+     "ENSE00003817389",
+     "ENSE00003823442",
+     "ENSE00003824040",
+     "ENSE00003825651",
+     "ENSE00003841695",
+     "ENSE00003845288",
+     "ENSE00003978786",
+     "ENSE00003978787",
+     "ENSE00003978788",
+     "ENSE00003978789",
+     "ENSE00003978790",
+     "ENSE00003978791",
+     "ENSE00003979058",
+     "ENSE00003979059",
+     "ENSE00003979061",
+     "ENSE00003979062",
+     "ENSE00003979063",
+     "ENSE00003979064",
+     "ENSE00003979065",
+     "ENSE00003979066",
+     "ENSE00003979067",
+     "ENSE00003979068",
+     "ENSE00004011535",
+     "ENSE00004011537",
+     "ENSE00004011539",
+     "ENSE00004011550",
+     "ENSE00004011551",
+     "ENSE00004011552",
+     "ENSE00004011553",
+     "ENSE00004011554",
+     "ENSE00004011555",
+     "ENSE00004011556",
+     "ENSE00004011558",
+     "ENSE00004011559",
+     "ENSE00004011560",
+     "ENSE00004011561",
+     "ENSE00004011562",
+     "ENSE00004011563",
+     "ENSE00004011564",
+     "ENSE00004011565",
+     "ENSE00004011566",
+     "ENSE00004011567",
+     "ENSE00004011568",
+     "ENSE00004020662",
+     "ENSE00004020664",
+     "ENSE00004394009",
+     "ENSE00004394011",
+     "ENSE00004430290",
+     "ENSE00004430292",
+     "ENSE00004558288",
+     "ENSE00004558289",
+     "ENSE00004558290",
+     "ENSE00004688564",
+     "ENSE00004688565",
+     "ENSE00004688566",
+     "ENSE00004688568",
+     "ENSE00004688571",
+     "ENSE00004688572",
+     "ENSE00004688573",
+     "ENSE00004688574",
+     "ENSE00004688576",
+     "ENSE00004789500",
+     "ENSE00004789501",
+     "ENSE00004789502"
+    ],
+    "exon_count": [
+     "125"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSP00000312236",
+     "ENSP00000350283",
+     "ENSP00000417148",
+     "ENSP00000417241",
+     "ENSP00000417554",
+     "ENSP00000417988",
+     "ENSP00000418548",
+     "ENSP00000418775",
+     "ENSP00000418819",
+     "ENSP00000418960",
+     "ENSP00000418986",
+     "ENSP00000419103",
+     "ENSP00000419274",
+     "ENSP00000419481",
+     "ENSP00000419988",
+     "ENSP00000420201",
+     "ENSP00000420253",
+     "ENSP00000420412",
+     "ENSP00000420705",
+     "ENSP00000420781",
+     "ENSP00000465347",
+     "ENSP00000465818",
+     "ENSP00000467329",
+     "ENSP00000478114",
+     "ENSP00000489431",
+     "ENSP00000494614",
+     "ENSP00000495897",
+     "ENSP00000496570",
+     "ENSP00000498906",
+     "ENSP00000514849",
+     "ENSP00000514850",
+     "ENSP00000518978",
+     "ENSP00000570013",
+     "ENSP00000591973",
+     "ENSP00000591974",
+     "ENSP00000591975",
+     "ENSP00000615327",
+     "ENSP00000615328",
+     "ENSP00000680385",
+     "ENSP00000680386",
+     "ENSP00000680387",
+     "ENSP00000746524",
+     "ENSP00000746525",
+     "ENSP00000746526",
+     "ENSP00000746527",
+     "ENSP00000746528",
+     "ENSP00000746529",
+     "ENSP00000746530",
+     "ENSP00000746531",
+     "ENSP00000808586"
+    ],
+    "source": [
+     "ensembl_havana protein_coding"
+    ],
+    "species": [
+     "Human"
+    ],
+    "system_name": [
+     "homo_sapiens"
+    ],
+    "transcript": [
+     "ENST00000352993",
+     "ENST00000354071",
+     "ENST00000357654",
+     "ENST00000461221",
+     "ENST00000461574",
+     "ENST00000461798",
+     "ENST00000468300",
+     "ENST00000470026",
+     "ENST00000471181",
+     "ENST00000472490",
+     "ENST00000473961",
+     "ENST00000476777",
+     "ENST00000477152",
+     "ENST00000478531",
+     "ENST00000484087",
+     "ENST00000489037",
+     "ENST00000491747",
+     "ENST00000492859",
+     "ENST00000493795",
+     "ENST00000493919",
+     "ENST00000494123",
+     "ENST00000497488",
+     "ENST00000586385",
+     "ENST00000591534",
+     "ENST00000591849",
+     "ENST00000618469",
+     "ENST00000621897",
+     "ENST00000634433",
+     "ENST00000642945",
+     "ENST00000644379",
+     "ENST00000644555",
+     "ENST00000652672",
+     "ENST00000700081",
+     "ENST00000700082",
+     "ENST00000700083",
+     "ENST00000700182",
+     "ENST00000700183",
+     "ENST00000700184",
+     "ENST00000700185",
+     "ENST00000700186",
+     "ENST00000713676",
+     "ENST00000899954",
+     "ENST00000921914",
+     "ENST00000921915",
+     "ENST00000921916",
+     "ENST00000945268",
+     "ENST00000945269",
+     "ENST00001010568",
+     "ENST00001010569",
+     "ENST00001010570",
+     "ENST00001076718",
+     "ENST00001076719",
+     "ENST00001076720",
+     "ENST00001076721",
+     "ENST00001076722",
+     "ENST00001076723",
+     "ENST00001076724",
+     "ENST00001076725",
+     "ENST00001136804"
+    ],
+    "transcript_count": [
+     "59"
+    ]
+   }
+  },
+  {
+   "id": "LRG_292",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:HGNC Symbol;Acc:HGNC:1100]"
+    ],
+    "exon": [
+     "LRG_292t1e1",
+     "LRG_292t1e10",
+     "LRG_292t1e11",
+     "LRG_292t1e12",
+     "LRG_292t1e13",
+     "LRG_292t1e14",
+     "LRG_292t1e15",
+     "LRG_292t1e16",
+     "LRG_292t1e17",
+     "LRG_292t1e18",
+     "LRG_292t1e19",
+     "LRG_292t1e2",
+     "LRG_292t1e20",
+     "LRG_292t1e21",
+     "LRG_292t1e22",
+     "LRG_292t1e23",
+     "LRG_292t1e3",
+     "LRG_292t1e4",
+     "LRG_292t1e5",
+     "LRG_292t1e6",
+     "LRG_292t1e7",
+     "LRG_292t1e8",
+     "LRG_292t1e9"
+    ],
+    "exon_count": [
+     "23"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "LRG_292p1"
+    ],
+    "source": [
+     "LRG database LRG_gene"
+    ],
+    "species": [
+     "Human"
+    ],
+    "system_name": [
+     "homo_sapiens"
+    ],
+    "transcript": [
+     "LRG_292t1"
+    ],
+    "transcript_count": [
+     "1"
+    ]
+   }
+  },
+  {
+   "id": "ENSFALG00000000796",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:HGNC Symbol;Acc:HGNC:1100]"
+    ],
+    "exon": [
+     "ENSFALE00000008538",
+     "ENSFALE00000008539",
+     "ENSFALE00000008541",
+     "ENSFALE00000008543",
+     "ENSFALE00000008545",
+     "ENSFALE00000008548",
+     "ENSFALE00000008549",
+     "ENSFALE00000008551",
+     "ENSFALE00000008563",
+     "ENSFALE00000008572",
+     "ENSFALE00000008573",
+     "ENSFALE00000008575",
+     "ENSFALE00000008576",
+     "ENSFALE00000008577",
+     "ENSFALE00000008579",
+     "ENSFALE00000008580",
+     "ENSFALE00000008582",
+     "ENSFALE00000008587",
+     "ENSFALE00000008590",
+     "ENSFALE00000008593",
+     "ENSFALE00000008595",
+     "ENSFALE00000226472"
+    ],
+    "exon_count": [
+     "22"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSFALP00000000828"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "Collared flycatcher"
+    ],
+    "system_name": [
+     "ficedula_albicollis"
+    ],
+    "transcript": [
+     "ENSFALT00000000832"
+    ],
+    "transcript_count": [
+     "1"
+    ]
+   }
+  },
+  {
+   "id": "ENSRNOG00000020701",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1, DNA repair associated [Source:RGD Symbol;Acc:2218]"
+    ],
+    "exon": [
+     "ENSRNOE00000201835",
+     "ENSRNOE00000201838",
+     "ENSRNOE00000201844",
+     "ENSRNOE00000201847",
+     "ENSRNOE00000201851",
+     "ENSRNOE00000201854",
+     "ENSRNOE00000201858",
+     "ENSRNOE00000201862",
+     "ENSRNOE00000201868",
+     "ENSRNOE00000201873",
+     "ENSRNOE00000201880",
+     "ENSRNOE00000201885",
+     "ENSRNOE00000201895",
+     "ENSRNOE00000201904",
+     "ENSRNOE00000201910",
+     "ENSRNOE00000201921",
+     "ENSRNOE00000201926",
+     "ENSRNOE00000201929",
+     "ENSRNOE00000201995",
+     "ENSRNOE00000269265",
+     "ENSRNOE00000568634",
+     "ENSRNOE00000697660",
+     "ENSRNOE00000740754",
+     "ENSRNOE00000749798",
+     "ENSRNOE00000759026",
+     "ENSRNOE00000763161",
+     "ENSRNOE00000819812"
+    ],
+    "exon_count": [
+     "27"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "Brca1"
+    ],
+    "peptide": [
+     "ENSRNOP00000028109",
+     "ENSRNOP00000072366",
+     "ENSRNOP00000099541",
+     "ENSRNOP00000108202"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "Norway rat - BN/NHsdMcwi"
+    ],
+    "system_name": [
+     "rattus_norvegicus"
+    ],
+    "transcript": [
+     "ENSRNOT00000028109",
+     "ENSRNOT00000083111",
+     "ENSRNOT00000140859",
+     "ENSRNOT00000161138"
+    ],
+    "transcript_count": [
+     "4"
+    ]
+   }
+  },
+  {
+   "id": "ENSNVIG00000013868",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:HGNC Symbol;Acc:HGNC:1100]"
+    ],
+    "exon": [
+     "ENSNVIE00000119299",
+     "ENSNVIE00000119300",
+     "ENSNVIE00000119337",
+     "ENSNVIE00000119415",
+     "ENSNVIE00000119502",
+     "ENSNVIE00000119690",
+     "ENSNVIE00000119779",
+     "ENSNVIE00000119847",
+     "ENSNVIE00000119928",
+     "ENSNVIE00000120061",
+     "ENSNVIE00000120124",
+     "ENSNVIE00000120255",
+     "ENSNVIE00000120342",
+     "ENSNVIE00000120422",
+     "ENSNVIE00000120501",
+     "ENSNVIE00000120640",
+     "ENSNVIE00000120750",
+     "ENSNVIE00000120850",
+     "ENSNVIE00000120976",
+     "ENSNVIE00000121168",
+     "ENSNVIE00000121278",
+     "ENSNVIE00000121319",
+     "ENSNVIE00000121406",
+     "ENSNVIE00000121562",
+     "ENSNVIE00000121569",
+     "ENSNVIE00000121580",
+     "ENSNVIE00000121594",
+     "ENSNVIE00000121597",
+     "ENSNVIE00000121641"
+    ],
+    "exon_count": [
+     "29"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSNVIP00000018001",
+     "ENSNVIP00000018040"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "American mink"
+    ],
+    "system_name": [
+     "neovison_vison"
+    ],
+    "transcript": [
+     "ENSNVIT00000020998",
+     "ENSNVIT00000021038"
+    ],
+    "transcript_count": [
+     "2"
+    ]
+   }
+  },
+  {
+   "id": "ENSECAG00000016974",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:VGNC Symbol;Acc:VGNC:15878]"
+    ],
+    "exon": [
+     "ENSECAE00000124283",
+     "ENSECAE00000124675",
+     "ENSECAE00000124999",
+     "ENSECAE00000125658",
+     "ENSECAE00000126081",
+     "ENSECAE00000126569",
+     "ENSECAE00000126967",
+     "ENSECAE00000127407",
+     "ENSECAE00000127785",
+     "ENSECAE00000128138",
+     "ENSECAE00000128520",
+     "ENSECAE00000128876",
+     "ENSECAE00000129258",
+     "ENSECAE00000129596",
+     "ENSECAE00000129931",
+     "ENSECAE00000130267",
+     "ENSECAE00000130696",
+     "ENSECAE00000131089",
+     "ENSECAE00000131446",
+     "ENSECAE00000131824",
+     "ENSECAE00000132202",
+     "ENSECAE00000132542",
+     "ENSECAE00000329963",
+     "ENSECAE00000332793",
+     "ENSECAE00000338460",
+     "ENSECAE00000344940",
+     "ENSECAE00000346547",
+     "ENSECAE00000385033",
+     "ENSECAE00000440838",
+     "ENSECAE00000467300"
+    ],
+    "exon_count": [
+     "30"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSECAP00000015339",
+     "ENSECAP00000035163",
+     "ENSECAP00000054768",
+     "ENSECAP00000070633"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "Horse"
+    ],
+    "system_name": [
+     "equus_caballus"
+    ],
+    "transcript": [
+     "ENSECAT00000018781",
+     "ENSECAT00000063909",
+     "ENSECAT00000065812",
+     "ENSECAT00000106063"
+    ],
+    "transcript_count": [
+     "4"
+    ]
+   }
+  },
+  {
+   "id": "ENSBTAG00000022520",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:VGNC Symbol;Acc:VGNC:55781]"
+    ],
+    "exon": [
+     "ENSBTAE00000094235",
+     "ENSBTAE00000094248",
+     "ENSBTAE00000094252",
+     "ENSBTAE00000094254",
+     "ENSBTAE00000094257",
+     "ENSBTAE00000094259",
+     "ENSBTAE00000094262",
+     "ENSBTAE00000094264",
+     "ENSBTAE00000094266",
+     "ENSBTAE00000094277",
+     "ENSBTAE00000246652",
+     "ENSBTAE00000246653",
+     "ENSBTAE00000303165",
+     "ENSBTAE00000303166",
+     "ENSBTAE00000303167",
+     "ENSBTAE00000315498",
+     "ENSBTAE00000315499",
+     "ENSBTAE00000315500",
+     "ENSBTAE00000315501",
+     "ENSBTAE00000315502",
+     "ENSBTAE00000315505",
+     "ENSBTAE00000500794",
+     "ENSBTAE00000525474",
+     "ENSBTAE00000556024",
+     "ENSBTAE00000581845",
+     "ENSBTAE00000585523",
+     "ENSBTAE00000589223",
+     "ENSBTAE00000601020",
+     "ENSBTAE00000627850",
+     "ENSBTAE00000654844",
+     "ENSBTAE00000696161",
+     "ENSBTAE00000714197",
+     "ENSBTAE00000717851"
+    ],
+    "exon_count": [
+     "33"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSBTAP00000011616",
+     "ENSBTAP00000067686",
+     "ENSBTAP00000070037",
+     "ENSBTAP00000087002",
+     "ENSBTAP00000101267",
+     "ENSBTAP00000106494"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "Cattle"
+    ],
+    "system_name": [
+     "bos_taurus"
+    ],
+    "transcript": [
+     "ENSBTAT00000011616",
+     "ENSBTAT00000067174",
+     "ENSBTAT00000082527",
+     "ENSBTAT00000110697",
+     "ENSBTAT00000129498",
+     "ENSBTAT00000146232"
+    ],
+    "transcript_count": [
+     "6"
+    ]
+   }
+  },
+  {
+   "id": "ENSFCTG00005008200",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:HGNC Symbol;Acc:HGNC:1100]"
+    ],
+    "exon": [
+     "ENSFCTE00005093371",
+     "ENSFCTE00005093372",
+     "ENSFCTE00005093388",
+     "ENSFCTE00005093425",
+     "ENSFCTE00005093435",
+     "ENSFCTE00005093489",
+     "ENSFCTE00005093492",
+     "ENSFCTE00005093496",
+     "ENSFCTE00005093498",
+     "ENSFCTE00005093500",
+     "ENSFCTE00005093502",
+     "ENSFCTE00005093504",
+     "ENSFCTE00005093506",
+     "ENSFCTE00005093507",
+     "ENSFCTE00005093508",
+     "ENSFCTE00005093510",
+     "ENSFCTE00005093511",
+     "ENSFCTE00005093514",
+     "ENSFCTE00005093515",
+     "ENSFCTE00005093518",
+     "ENSFCTE00005093519",
+     "ENSFCTE00005093522",
+     "ENSFCTE00005093523",
+     "ENSFCTE00005093524",
+     "ENSFCTE00005093525",
+     "ENSFCTE00005093526",
+     "ENSFCTE00005093660",
+     "ENSFCTE00005093664",
+     "ENSFCTE00005093666",
+     "ENSFCTE00005093670",
+     "ENSFCTE00005093671",
+     "ENSFCTE00005093673",
+     "ENSFCTE00005093809",
+     "ENSFCTE00005093910"
+    ],
+    "exon_count": [
+     "34"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSFCTP00005014914",
+     "ENSFCTP00005014933",
+     "ENSFCTP00005014958",
+     "ENSFCTP00005014981",
+     "ENSFCTP00005015000"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "Domestic cat"
+    ],
+    "system_name": [
+     "felis_catus"
+    ],
+    "transcript": [
+     "ENSFCTT00005022873",
+     "ENSFCTT00005022901",
+     "ENSFCTT00005022939",
+     "ENSFCTT00005022972",
+     "ENSFCTT00005023004"
+    ],
+    "transcript_count": [
+     "5"
+    ]
+   }
+  },
+  {
+   "id": "ENSFCAG00000013146",
+   "source": "ensembl_gene",
+   "fields": {
+    "description": [
+     "BRCA1 DNA repair associated [Source:VGNC Symbol;Acc:VGNC:60165]"
+    ],
+    "exon": [
+     "ENSFCAE00000133478",
+     "ENSFCAE00000133479",
+     "ENSFCAE00000133480",
+     "ENSFCAE00000133482",
+     "ENSFCAE00000133483",
+     "ENSFCAE00000133484",
+     "ENSFCAE00000133485",
+     "ENSFCAE00000133486",
+     "ENSFCAE00000133496",
+     "ENSFCAE00000133497",
+     "ENSFCAE00000133511",
+     "ENSFCAE00000133512",
+     "ENSFCAE00000133513",
+     "ENSFCAE00000133514",
+     "ENSFCAE00000133516",
+     "ENSFCAE00000256319",
+     "ENSFCAE00000286974",
+     "ENSFCAE00000287852",
+     "ENSFCAE00000306946",
+     "ENSFCAE00000323801",
+     "ENSFCAE00000396890",
+     "ENSFCAE00000426046",
+     "ENSFCAE00000432490",
+     "ENSFCAE00000432656",
+     "ENSFCAE00000442860",
+     "ENSFCAE00000447051",
+     "ENSFCAE00000451094",
+     "ENSFCAE00000474903",
+     "ENSFCAE00000476260",
+     "ENSFCAE00000480004",
+     "ENSFCAE00000491448"
+    ],
+    "exon_count": [
+     "31"
+    ],
+    "featuretype": [
+     "Gene"
+    ],
+    "gene_name": [],
+    "gene_synonym": [],
+    "genomic_unit": [
+     "vertebrates"
+    ],
+    "name": [
+     "BRCA1"
+    ],
+    "peptide": [
+     "ENSFCAP00000012193",
+     "ENSFCAP00000044782",
+     "ENSFCAP00000046845",
+     "ENSFCAP00000059835"
+    ],
+    "source": [
+     "ensembl protein_coding"
+    ],
+    "species": [
+     "Cat - Abyssinian"
+    ],
+    "system_name": [
+     "felis_catus_abyssinian"
+    ],
+    "transcript": [
+     "ENSFCAT00000013150",
+     "ENSFCAT00000053259",
+     "ENSFCAT00000056499",
+     "ENSFCAT00000085800"
+    ],
+    "transcript_count": [
+     "4"
+    ]
+   }
+  }
+ ],
+ "facets": []
+}

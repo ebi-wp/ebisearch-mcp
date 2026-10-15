@@ -1,0 +1,224 @@
+{
+ "hitCount": 224,
+ "entries": [
+  {
+   "acc": "1jm7",
+   "id": "1jm7",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20010717"
+    ],
+    "description": [
+     "ANTITUMOR solution nmr entry at resolution unknown"
+    ],
+    "last_modification_date": [
+     "20240522"
+    ],
+    "name": [
+     "Solution structure of the BRCA1/BARD1 RING-domain heterodimer"
+    ],
+    "resolution": []
+   }
+  },
+  {
+   "acc": "7e8i",
+   "id": "7e8i",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20210301"
+    ],
+    "description": [
+     "NUCLEAR PROTEIN electron microscopy entry at resolution 3.1"
+    ],
+    "last_modification_date": [
+     "20250702"
+    ],
+    "name": [
+     "Structural insight into BRCA1-BARD1 complex recruitment to damaged chromatin"
+    ],
+    "resolution": [
+     "3.1"
+    ]
+   }
+  },
+  {
+   "acc": "6gvw",
+   "id": "6gvw",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20180621"
+    ],
+    "description": [
+     "SIGNALING PROTEIN x-ray diffraction entry at resolution 3.75"
+    ],
+    "last_modification_date": [
+     "20240515"
+    ],
+    "name": [
+     "Crystal structure of the BRCA1-A complex"
+    ],
+    "resolution": [
+     "3.75"
+    ]
+   }
+  },
+  {
+   "acc": "9so9",
+   "id": "9so9",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20250912"
+    ],
+    "description": [
+     "METAL BINDING PROTEIN electron microscopy entry at resolution 3.4"
+    ],
+    "last_modification_date": [
+     "20260819"
+    ],
+    "name": [
+     "BRCA1-A complex bound to K63-oligoUbATA - closed form StateC*"
+    ],
+    "resolution": [
+     "3.4"
+    ]
+   }
+  },
+  {
+   "acc": "9smr",
+   "id": "9smr",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20250909"
+    ],
+    "description": [
+     "METAL BINDING PROTEIN electron microscopy entry at resolution 3.25"
+    ],
+    "last_modification_date": [
+     "20260819"
+    ],
+    "name": [
+     "Structure of apo BRCA1-A complex in presence of K63-oligoUbATA"
+    ],
+    "resolution": [
+     "3.25"
+    ]
+   }
+  },
+  {
+   "acc": "9smn",
+   "id": "9smn",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20250908"
+    ],
+    "description": [
+     "METAL BINDING PROTEIN electron microscopy entry at resolution 3.2"
+    ],
+    "last_modification_date": [
+     "20260819"
+    ],
+    "name": [
+     "BRCA1-A complex bound to K63-polyUbATA - open form StateC StateP"
+    ],
+    "resolution": [
+     "3.2"
+    ]
+   }
+  },
+  {
+   "acc": "9sna",
+   "id": "9sna",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20250910"
+    ],
+    "description": [
+     "METAL BINDING PROTEIN electron microscopy entry at resolution 3.2"
+    ],
+    "last_modification_date": [
+     "20260819"
+    ],
+    "name": [
+     "BRCA1-A complex bound to K63-diUbATA - open form StateC StateP"
+    ],
+    "resolution": [
+     "3.2"
+    ]
+   }
+  },
+  {
+   "acc": "9smp",
+   "id": "9smp",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20250908"
+    ],
+    "description": [
+     "METAL BINDING PROTEIN electron microscopy entry at resolution 3.0"
+    ],
+    "last_modification_date": [
+     "20260819"
+    ],
+    "name": [
+     "BRCA1-A complex bound to K63-polyUbATA - open form double State P"
+    ],
+    "resolution": [
+     "3.0"
+    ]
+   }
+  },
+  {
+   "acc": "4y18",
+   "id": "4y18",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20150206"
+    ],
+    "description": [
+     "ANTITUMOR PROTEIN x-ray diffraction entry at resolution 3.5"
+    ],
+    "last_modification_date": [
+     "20241106"
+    ],
+    "name": [
+     "Structure of BRCA1 BRCT domains in complex with Abraxas double phosphorylated peptide"
+    ],
+    "resolution": [
+     "3.5"
+    ]
+   }
+  },
+  {
+   "acc": "9sms",
+   "id": "9sms",
+   "source": "pdbe",
+   "fields": {
+    "creation_date": [
+     "20250909"
+    ],
+    "description": [
+     "METAL BINDING PROTEIN electron microscopy entry at resolution 3.3"
+    ],
+    "last_modification_date": [
+     "20260819"
+    ],
+    "name": [
+     "BRCA1-A complex: Ubiquitin bound to BRE at the wrist site (focused 3D class)"
+    ],
+    "resolution": [
+     "3.3"
+    ]
+   }
+  }
+ ],
+ "facets": []
+}

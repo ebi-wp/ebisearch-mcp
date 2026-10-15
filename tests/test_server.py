@@ -78,6 +78,13 @@ async def test_requests_for_allowed_hosts_are_accepted() -> None:
     assert response.status_code == 200
 
 
+def test_instructions_ask_for_answers_grounded_in_tool_results() -> None:
+    instructions = create_server(Settings()).instructions or ""
+
+    assert "only from these tools' results" in instructions
+    assert "cite the domain and record IDs" in instructions
+
+
 async def test_mcp_clients_can_connect() -> None:
     server = create_server(Settings())
 
@@ -85,7 +92,10 @@ async def test_mcp_clients_can_connect() -> None:
         tools = await client.list_tools()
 
     assert server.name == SERVER_NAME
-    assert [tool.name for tool in tools.tools] == ["ebisearch_global_search"]
+    assert [tool.name for tool in tools.tools] == [
+        "ebisearch_global_search",
+        "ebisearch_multi_search",
+    ]
 
 
 def test_each_call_creates_an_independent_server() -> None:

@@ -9,6 +9,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from ebisearch_mcp.client import EBISearchClient
+from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import (
     EBISearchUnavailableError,
     InvalidQueryError,
@@ -20,7 +21,7 @@ from ebisearch_mcp.observability import log_tool_call
 TOOL_NAME = "ebisearch_global_search"
 
 
-def register(server: MCPServer) -> None:
+def register(server: MCPServer, settings: Settings) -> None:
     """Add the tool to the server."""
 
     @server.tool(
@@ -40,15 +41,16 @@ def register(server: MCPServer) -> None:
         ],
         ctx: Context,
     ) -> GlobalSearchResult:
-        """Find which EMBL-EBI databases have results for a search, and how many.
+        """Find which EMBL-EBI databases ("domains") have results, and how many.
 
         Use this first, to see where data exists across EMBL-EBI resources
-        (e.g. UniProt, Europe PMC, PDBe, Ensembl) before searching a specific
-        database. It returns hit counts per database, not the records
-        themselves. Databases that are not listed have no results, except those
-        in `unavailable_domains`, which EBI Search could not count this time and
-        may have results. Each database's `id` is the name to use when searching
-        that database.
+        (e.g. UniProt, Europe PMC, PDBe, Ensembl) before searching specific
+        domains with ebisearch_multi_search. It returns hit counts per
+        domain, with each domain's name, description and category, not the
+        records themselves. Domains that are not listed have no results,
+        except those in `unavailable_domains`, which EBI Search could not count
+        this time and may have results. Each domain's `id` is the name to use
+        when searching that domain.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
 

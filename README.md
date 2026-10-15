@@ -3,13 +3,19 @@
 An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
-**Status:** early development. First tool available: `ebisearch_global_search`.
+**Status:** early development. Tools available: `ebisearch_global_search` and
+`ebisearch_multi_search`.
 
 ## Tools
 
 | Tool | What it does |
 |------|--------------|
-| `ebisearch_global_search` | Finds which EBI Search databases have results for a search, and how many. Returns every database with hits (most first, with its category), plus any databases EBI Search could not count at that moment. Read-only. |
+| `ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. |
+| `ebisearch_multi_search` | Gets records from 1–10 chosen domains, searched in parallel: each record has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Supports paging (`start`), more records per domain when needed, and reports domains that could not be searched alongside the results. |
+
+Both are read-only. The usual flow is global search first, then multi-search on
+the domains relevant to the question. The server instructs AI clients to answer
+only from these results and cite record IDs.
 
 Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
 [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),
@@ -76,6 +82,13 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
 | `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
 | `CACHE_TTL_SECONDS`       | `60`                                        | How long identical answers are reused (`0` = off)   |
+| `CATALOGUE_TTL_SECONDS`   | `86400`                                     | How long the list of domains (names, descriptions, fields) is reused |
+| `CATALOGUE_MAX_BYTES`     | `10000000`                                  | Largest domain list accepted (it is several MB)   |
+| `MULTI_SEARCH_MAX_DOMAINS` | `10`                                     | Most domains per multi-search                     |
+| `MULTI_SEARCH_DEFAULT_RECORDS` | `10`                                   | Records per domain when not specified             |
+| `MULTI_SEARCH_MAX_RECORDS` | `50`                                       | Most records per domain                           |
+| `MULTI_SEARCH_MAX_TOTAL_RECORDS` | `200`                                | Most records per multi-search call                  |
+| `TEXT_MAX_CHARS`          | `300`                                       | Long field text (e.g. abstracts) is shortened to this; shortened fields are listed in each record |
 
 ## Project layout
 
@@ -87,15 +100,15 @@ src/ebisearch_mcp/
 ├── server.py          the MCP server, /health, and the HTTP app
 ├── client.py          talks to EBI Search (no MCP code, reusable on its own)
 ├── exceptions.py      named errors for EBI Search problems
-├── models/            shapes of the data the tools return
+├── helpers/           small text helpers (clean HTML, shorten long text)
+├── models/            shapes of the data the tools return, and how EBI answers become them
 └── tools/             one file per MCP tool
 tests/                 mirrors src/; EBI Search is never called in normal test runs
 deploy/ebisearch-mcp/  Helm chart for dev, test and prod
 gitlab-ci/             CI helper scripts (versioning)
 ```
 
-`client.py`, `exceptions.py` and `models/` never import MCP code, so the EBI Search
-logic can be tested and reused independently of MCP.
+`client.py`, `exceptions.py`, `models/` and `helpers/` never import MCP code, so the EBI Search logic can be tested and reused independently of MCP.
 
 ## Development
 

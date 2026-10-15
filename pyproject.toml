@@ -28,6 +28,10 @@ dev = [
     "ruff>=0.16.8",
 ]
 
+[tool.ruff]
+# CI keeps uv's and trivy's caches inside the project; never lint them.
+extend-exclude = [".uv-cache", ".trivy-cache"]
+
 [tool.ruff.lint]
 select = ["E", "W", "F", "I", "B", "UP", "ASYNC"]
 

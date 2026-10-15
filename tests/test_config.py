@@ -65,5 +65,14 @@ def test_allowed_hosts_are_read_as_a_json_list(
     assert Settings().allowed_hosts == ["wwwdev.ebi.ac.uk", "www.ebi.ac.uk"]
 
 
+def test_default_records_cannot_exceed_the_maximum(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MULTI_SEARCH_DEFAULT_RECORDS", "60")
+
+    with pytest.raises(ValidationError, match="cannot be larger"):
+        Settings()
+
+
 def test_get_settings_loads_once() -> None:
     assert get_settings() is get_settings()

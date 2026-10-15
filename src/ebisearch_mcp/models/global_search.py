@@ -1,14 +1,18 @@
 """The result of a global search, and how EBI Search's answer becomes it.
 
-EBI Search answers with a tree: folders of databases, each with a hit count,
+EBI Search answers with a tree: folders of domains, each with a hit count,
 where every folder's count is the sum of what it contains. The result keeps
-every database that has hits, as a flat list sorted by hit count, and records
-each database's folder path as its category. Folder totals and databases with
+every domain that has hits, as a flat list sorted by hit count, and records
+each domain's folder path as its category. Folder totals and domains with
 no hits are left out; no other information is lost.
 
-When EBI Search cannot count a database, it reports -1 for it (and for its
-folders and the overall total). Such databases are listed separately as
+When EBI Search cannot count a domain, it reports -1 for it (and for its
+folders and the overall total). Such domains are listed separately as
 unavailable, because they may still have results.
+
+When the domain catalogue is available, each domain also gets its readable
+name and a short description, and categories use readable group names, so the
+AI can choose domains from EBI Search's own descriptions.
 """
 
 from typing import Any, Self
@@ -16,31 +20,35 @@ from typing import Any, Self
 from pydantic import BaseModel, Field, ValidationError
 
 from ebisearch_mcp.exceptions import UnexpectedResponseError
+from ebisearch_mcp.models.catalogue import Catalogue
 
 
 class DomainHits(BaseModel):
-    """One EBI Search database (domain) that has results."""
+    """One EBI Search domain (domain) that has results."""
 
     id: str = Field(
-        description="Domain ID, the name to use for a search in that database, "
+        description="Domain ID, the name to use for a search in that domain, "
         "e.g. 'uniprot'."
     )
+    name: str | None = Field(description="Readable name, e.g. 'UniProtKB'.")
+    description: str | None = Field(description="What the domain contains.")
     hit_count: int = Field(description="Number of matching entries in this domain.")
     category: str = Field(
         description="Where the domain sits in EBI Search, e.g. "
-        "'proteinSequences > uniref'."
+        "'Protein sequences > UniRef'."
     )
 
 
 class UnavailableDomain(BaseModel):
-    """An EBI Search database that could not be counted this time."""
+    """An EBI Search domain that could not be counted this time."""
 
     id: str = Field(description="Domain ID, e.g. 'interpro7_domain'.")
+    name: str | None = Field(description="Readable name, e.g. 'InterPro domains'.")
     category: str = Field(description="Where the domain sits in EBI Search.")
 
 
 class GlobalSearchResult(BaseModel):
-    """Which EBI Search databases have results for a query, and how many."""
+    """Which EBI Search domains have results for a query, and how many."""
 
     query: str = Field(description="The search text that was used.")
     total_hits: int = Field(
@@ -57,7 +65,13 @@ class GlobalSearchResult(BaseModel):
     )
 
     @classmethod
-    def from_ebi_response(cls, query: str, data: Any) -> Self:
+    def from_ebi_response(
+        cls,
+        query: str,
+        data: Any,
+        catalogue: Catalogue | None = None,
+        description_max_chars: int = 120,
+    ) -> Self:
         """Build the result from EBI Search's raw answer."""
         try:
             response = _EBIResponse.model_validate(data)
@@ -70,6 +84,8 @@ class GlobalSearchResult(BaseModel):
         unavailable: list[UnavailableDomain] = []
         for root in response.domains:
             _collect(root, path=[], domains=domains, unavailable=unavailable)
+        if catalogue is not None:
+            _describe(domains, unavailable, catalogue, description_max_chars)
         domains.sort(key=lambda domain: (-domain.hit_count, domain.id))
         unavailable.sort(key=lambda domain: domain.id)
 
@@ -88,7 +104,7 @@ def _collect(
     domains: list[DomainHits],
     unavailable: list[UnavailableDomain],
 ) -> None:
-    """Walk the tree, sorting databases (leaves) by whether they were counted.
+    """Walk the tree, sorting domains (leaves) by whether they were counted.
 
     The top-level node ("allebi", all of EBI) is not included in categories.
     """
@@ -98,10 +114,40 @@ def _collect(
             _collect(child, child_path, domains, unavailable)
     elif node.hitCount > 0:
         domains.append(
-            DomainHits(id=node.id, hit_count=node.hitCount, category=" > ".join(path))
+            DomainHits(
+                id=node.id,
+                name=None,
+                description=None,
+                hit_count=node.hitCount,
+                category=" > ".join(path),
+            )
         )
     elif node.hitCount < 0:
-        unavailable.append(UnavailableDomain(id=node.id, category=" > ".join(path)))
+        unavailable.append(
+            UnavailableDomain(id=node.id, name=None, category=" > ".join(path))
+        )
+
+
+def _describe(
+    domains: list[DomainHits],
+    unavailable: list[UnavailableDomain],
+    catalogue: Catalogue,
+    description_max_chars: int,
+) -> None:
+    """Add readable names, descriptions and categories from the catalogue."""
+    for domain in domains:
+        info = catalogue.get(domain.id)
+        if info is not None:
+            domain.name = info.name
+            domain.description = catalogue.short_description(
+                domain.id, description_max_chars
+            )
+            domain.category = catalogue.category(domain.id) or domain.category
+    for item in unavailable:
+        info = catalogue.get(item.id)
+        if info is not None:
+            item.name = info.name
+            item.category = catalogue.category(item.id) or item.category
 
 
 class _EBIDomain(BaseModel):

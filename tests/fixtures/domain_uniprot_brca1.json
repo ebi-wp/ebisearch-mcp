@@ -1,0 +1,329 @@
+{
+ "hitCount": 15483,
+ "entries": [
+  {
+   "acc": "P38398",
+   "id": "BRCA1_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "19941001"
+    ],
+    "descAltName": [
+     "RING finger protein 53",
+     "RING-type E3 ubiquitin transferase BRCA1"
+    ],
+    "descRecName": [
+     "Breast cancer type 1 susceptibility protein"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "BRCA1"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "1863"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "Q6UWZ7",
+   "id": "ABRX1_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20070220"
+    ],
+    "descAltName": [
+     "Coiled-coil domain-containing protein 98",
+     "Protein FAM175A"
+    ],
+    "descRecName": [
+     "BRCA1-A complex subunit Abraxas 1"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "ABRAXAS1"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "409"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "O54952",
+   "id": "BRCA1_RAT",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20040202"
+    ],
+    "descAltName": [
+     "RING-type E3 ubiquitin transferase BRCA1"
+    ],
+    "descRecName": [
+     "Breast cancer type 1 susceptibility protein homolog"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "Brca1"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "1817"
+    ],
+    "organism_scientific_name": [
+     "Rattus norvegicus"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "Q99728",
+   "id": "BARD1_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20010221"
+    ],
+    "descAltName": [
+     "RING-type E3 ubiquitin transferase BARD1"
+    ],
+    "descRecName": [
+     "BRCA1-associated RING domain protein 1 BARD-1"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "BARD1"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "777"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "Q9NXR7",
+   "id": "BABA2_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20060221"
+    ],
+    "descAltName": [
+     "BRCA1-A complex subunit BRE",
+     "BRCA1/BRCA2-containing complex subunit 45",
+     "Brain and reproductive organ-expressed protein"
+    ],
+    "descRecName": [
+     "BRISC and BRCA1-A complex member 2"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "BABAM2"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "383"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "P48754",
+   "id": "BRCA1_MOUSE",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "19960201"
+    ],
+    "descAltName": [
+     "RING-type E3 ubiquitin transferase BRCA1"
+    ],
+    "descRecName": [
+     "Breast cancer type 1 susceptibility protein homolog"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "Brca1"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "1812"
+    ],
+    "organism_scientific_name": [
+     "Mus musculus"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "Q96RL1",
+   "id": "UIMC1_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20050301"
+    ],
+    "descAltName": [
+     "Receptor-associated protein 80",
+     "Retinoid X receptor-interacting protein 110",
+     "Ubiquitin interaction motif-containing protein 1"
+    ],
+    "descRecName": [
+     "BRCA1-A complex subunit RAP80"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "UIMC1"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "719"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "Q9NWV8",
+   "id": "BABA1_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20070529"
+    ],
+    "descAltName": [
+     "Mediator of RAP80 interactions and targeting subunit of 40 kDa",
+     "New component of the BRCA1-A complex"
+    ],
+    "descRecName": [
+     "BRISC and BRCA1-A complex member 1"
+    ],
+    "descSubName": [],
+    "gene_primary_name": [
+     "BABAM1"
+    ],
+    "last_modification_date": [
+     "20260610"
+    ],
+    "length": [
+     "329"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Reviewed"
+    ]
+   }
+  },
+  {
+   "acc": "A0A2R4U2D8",
+   "id": "A0A2R4U2D8_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20180620"
+    ],
+    "descAltName": [],
+    "descRecName": [],
+    "descSubName": [
+     "BRCA1 protein"
+    ],
+    "gene_primary_name": [
+     "BRCA1"
+    ],
+    "last_modification_date": [
+     "20250205"
+    ],
+    "length": [
+     "96"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Unreviewed"
+    ]
+   }
+  },
+  {
+   "acc": "A0A2R4U2D7",
+   "id": "A0A2R4U2D7_HUMAN",
+   "source": "uniprot",
+   "fields": {
+    "creation_date": [
+     "20180620"
+    ],
+    "descAltName": [],
+    "descRecName": [],
+    "descSubName": [
+     "BRCA1 protein"
+    ],
+    "gene_primary_name": [
+     "BRCA1"
+    ],
+    "last_modification_date": [
+     "20250205"
+    ],
+    "length": [
+     "96"
+    ],
+    "organism_scientific_name": [
+     "Homo sapiens"
+    ],
+    "status": [
+     "Unreviewed"
+    ]
+   }
+  }
+ ],
+ "facets": []
+}

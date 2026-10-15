@@ -10,6 +10,7 @@ EBI_SIDE = [
     PACKAGE / "client.py",
     PACKAGE / "exceptions.py",
     *sorted((PACKAGE / "models").glob("*.py")),
+    *sorted((PACKAGE / "helpers").glob("*.py")),
 ]
 
 
