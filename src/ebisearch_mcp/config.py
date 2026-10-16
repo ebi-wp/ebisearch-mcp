@@ -32,6 +32,17 @@ class Settings(BaseSettings):
     # EBI Search
     ebisearch_base_url: HttpUrl = HttpUrl("https://www.ebi.ac.uk/ebisearch/ws/rest/")
     http_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    # Global search counts across every domain and can be slow for a word EBI
+    # Search has not seen recently, so it gets longer.
+    global_search_timeout_seconds: float = Field(default=45.0, gt=0, le=300)
+    # Most time one tool call may take, retries included. AI apps commonly stop
+    # waiting after 60 seconds, so the answer must come before that.
+    tool_time_limit_seconds: float = Field(default=50.0, gt=0, le=300)
+    # Retries after a timeout, server error or "too many requests" from EBI
+    # Search. EBI Search keeps working on a request after a timeout, so a
+    # retry is usually quick.
+    http_retries: int = Field(default=1, ge=0, le=3)
+    retry_delay_seconds: float = Field(default=1.0, ge=0, le=30)
     max_concurrent_requests: int = Field(default=10, ge=1, le=100)
     max_query_length: int = Field(default=500, ge=1)
     max_response_bytes: int = Field(default=1_000_000, ge=1)
@@ -43,17 +54,26 @@ class Settings(BaseSettings):
 
     # Multi-search
     multi_search_max_domains: int = Field(default=10, ge=1, le=50)
-    multi_search_default_records: int = Field(default=10, ge=1, le=100)
-    multi_search_max_records: int = Field(default=50, ge=1, le=100)
-    multi_search_max_total_records: int = Field(default=200, ge=1, le=1000)
+    multi_search_default_entries: int = Field(default=10, ge=1, le=100)
+    multi_search_max_entries: int = Field(default=50, ge=1, le=100)
+    multi_search_max_total_entries: int = Field(default=200, ge=1, le=1000)
     text_max_chars: int = Field(default=300, ge=50)
 
+    # Get entries (EBI Search accepts at most 100 IDs per request)
+    get_entries_max_ids: int = Field(default=20, ge=1, le=100)
+    # Most text returned per call; longer text continues in the next call. About
+    # 10,000 tokens, which AI apps accept without truncating or warning.
+    get_entries_max_chars: int = Field(default=40_000, ge=1_000)
+    # Some entries are very large (e.g. OMIM articles), so this answer gets its
+    # own, larger limit; what is returned is limited by GET_ENTRIES_MAX_CHARS.
+    get_entries_max_response_bytes: int = Field(default=10_000_000, ge=1)
+
     @model_validator(mode="after")
-    def _check_record_limits(self) -> Self:
-        if self.multi_search_default_records > self.multi_search_max_records:
+    def _check_entry_limits(self) -> Self:
+        if self.multi_search_default_entries > self.multi_search_max_entries:
             raise ValueError(
-                "MULTI_SEARCH_DEFAULT_RECORDS cannot be larger than "
-                "MULTI_SEARCH_MAX_RECORDS"
+                "MULTI_SEARCH_DEFAULT_ENTRIES cannot be larger than "
+                "MULTI_SEARCH_MAX_ENTRIES"
             )
         return self
 

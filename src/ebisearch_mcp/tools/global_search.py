@@ -47,10 +47,14 @@ def register(server: MCPServer, settings: Settings) -> None:
         (e.g. UniProt, Europe PMC, PDBe, Ensembl) before searching specific
         domains with ebisearch_multi_search. It returns hit counts per
         domain, with each domain's name, description and category, not the
-        records themselves. Domains that are not listed have no results,
+        entries themselves. Domains that are not listed have no results,
         except those in `unavailable_domains`, which EBI Search could not count
         this time and may have results. Each domain's `id` is the name to use
         when searching that domain.
+
+        If EBI Search cannot count hits at all, `counts_available` is false and
+        `unavailable_domains` lists every domain: choose from their
+        descriptions instead.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
 
@@ -73,4 +77,5 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["total_hits"] = result.total_hits
             details["domains_with_hits"] = result.domains_with_hits
             details["unavailable_domains"] = len(result.unavailable_domains)
+            details["counts_available"] = result.counts_available
             return result

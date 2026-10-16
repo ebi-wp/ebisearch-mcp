@@ -3,19 +3,22 @@
 An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
-**Status:** early development. Tools available: `ebisearch_global_search` and
-`ebisearch_multi_search`.
+**Status:** early development. Tools available: `ebisearch_global_search`,
+`ebisearch_multi_search` and `ebisearch_get_entries`.
 
 ## Tools
 
 | Tool | What it does |
 |------|--------------|
-| `ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. |
-| `ebisearch_multi_search` | Gets records from 1–10 chosen domains, searched in parallel: each record has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Supports paging (`start`), more records per domain when needed, and reports domains that could not be searched alongside the results. |
+| `ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
+| `ebisearch_multi_search` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
+| `ebisearch_get_entries` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
 
-Both are read-only. The usual flow is global search first, then multi-search on
-the domains relevant to the question. The server instructs AI clients to answer
-only from these results and cite record IDs.
+All are read-only. The suggested flow is global search, then multi-search on
+the domains relevant to the question, then get-entries for the full text of the
+entries needed to answer. The server instructs AI clients to answer only from
+these results and cite entry IDs. Calls to EBI Search that time out or fail on
+EBI's side are retried automatically.
 
 Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
 [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),
@@ -78,6 +81,10 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `ALLOWED_HOSTS`           | `[]`                                        | JSON list of accepted hostnames (DNS rebinding protection) |
 | `EBISEARCH_BASE_URL`      | `https://www.ebi.ac.uk/ebisearch/ws/rest/`  | EBI Search REST API                                 |
 | `HTTP_TIMEOUT_SECONDS`    | `30`                                        | Timeout for calls to EBI Search                     |
+| `GLOBAL_SEARCH_TIMEOUT_SECONDS` | `45`                                  | Timeout for global search, which can be slow for new words |
+| `TOOL_TIME_LIMIT_SECONDS` | `50`                                        | Most time one tool call may take, retries included; below the 60 s most AI apps wait |
+| `HTTP_RETRIES`            | `1`                                         | Retries after a timeout, server error or "too many requests" |
+| `RETRY_DELAY_SECONDS`     | `1`                                         | Pause before a retry                                |
 | `MAX_CONCURRENT_REQUESTS` | `10`                                        | Limit on simultaneous calls to EBI Search           |
 | `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
 | `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
@@ -85,10 +92,13 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `CATALOGUE_TTL_SECONDS`   | `86400`                                     | How long the list of domains (names, descriptions, fields) is reused |
 | `CATALOGUE_MAX_BYTES`     | `10000000`                                  | Largest domain list accepted (it is several MB)   |
 | `MULTI_SEARCH_MAX_DOMAINS` | `10`                                     | Most domains per multi-search                     |
-| `MULTI_SEARCH_DEFAULT_RECORDS` | `10`                                   | Records per domain when not specified             |
-| `MULTI_SEARCH_MAX_RECORDS` | `50`                                       | Most records per domain                           |
-| `MULTI_SEARCH_MAX_TOTAL_RECORDS` | `200`                                | Most records per multi-search call                  |
-| `TEXT_MAX_CHARS`          | `300`                                       | Long field text (e.g. abstracts) is shortened to this; shortened fields are listed in each record |
+| `MULTI_SEARCH_DEFAULT_ENTRIES` | `10`                                   | Entries per domain when not specified             |
+| `MULTI_SEARCH_MAX_ENTRIES` | `50`                                       | Most entries per domain                           |
+| `MULTI_SEARCH_MAX_TOTAL_ENTRIES` | `200`                                | Most entries per multi-search call                  |
+| `TEXT_MAX_CHARS`          | `300`                                       | Long field text (e.g. abstracts) is shortened to this in multi-search; shortened fields are listed in each entry |
+| `GET_ENTRIES_MAX_IDS`     | `20`                                        | Most entry IDs per get-entries call                |
+| `GET_ENTRIES_MAX_CHARS`   | `40000`                                     | Most text per get-entries call (about 10,000 tokens); the rest comes in further calls |
+| `GET_ENTRIES_MAX_RESPONSE_BYTES` | `10000000`                           | Largest EBI Search answer accepted for get-entries  |
 
 ## Project layout
 

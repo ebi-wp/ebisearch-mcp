@@ -63,13 +63,23 @@ async def test_global_search_includes_domain_names(fake_ebi: FakeEBI) -> None:
 
 
 async def test_global_search_still_works_without_the_catalogue(
-    fake_ebi: FakeEBI,
+    fake_ebi: FakeEBI, brca1_response: Any
 ) -> None:
-    async with fake_ebi(catalogue=False) as client:
+    recorder = Recorder(httpx2.Response(200, json=brca1_response))
+
+    async with fake_ebi(recorder, catalogue=False) as client:
         result = await client.global_search("brca1")
+        await client.global_search("brca1")
 
     assert result.domains_with_hits > 0
     assert all(domain.name is None for domain in result.domains)
+    assert len(recorder.requests) == 2  # not cached without domain names
+
+
+async def test_tests_cannot_reach_the_real_ebi_search() -> None:
+    async with EBISearchClient(Settings()) as client:
+        with pytest.raises(RuntimeError, match="must not call the real network"):
+            await client.global_search("brca1")
 
 
 def test_identifies_itself_to_ebi_search() -> None:
@@ -137,6 +147,142 @@ async def test_timeouts_and_network_failures_become_named_errors(
     async with fake_ebi(unreachable) as client:
         with pytest.raises(EBISearchUnavailableError):
             await client.global_search("brca1")
+
+
+async def test_busy_ebi_search_is_retried_once(
+    fake_ebi: FakeEBI, brca1_response: Any
+) -> None:
+    answers = [httpx2.Response(503), httpx2.Response(200, json=brca1_response)]
+
+    async with fake_ebi(lambda request: answers.pop(0)) as client:
+        result = await client.global_search("brca1")
+
+    assert result.domains_with_hits > 0
+    assert answers == []
+
+
+@pytest.mark.parametrize(
+    "problem",
+    [
+        httpx2.Response(503),
+        httpx2.Response(429),
+        httpx2.ReadTimeout("too slow"),
+    ],
+    ids=["server error", "too many requests", "timeout"],
+)
+async def test_retries_stop_after_the_configured_number(
+    fake_ebi: FakeEBI, problem: Any
+) -> None:
+    calls = 0
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        nonlocal calls
+        calls += 1
+        if isinstance(problem, Exception):
+            raise problem
+        return problem
+
+    async with fake_ebi(answer, http_retries=2) as client:
+        with pytest.raises(EBISearchUnavailableError):
+            await client.global_search("brca1")
+
+    assert calls == 3
+
+
+@pytest.mark.parametrize(
+    "response", [httpx2.Response(400), httpx2.Response(404)], ids=["400", "404"]
+)
+async def test_mistakes_are_not_retried(
+    fake_ebi: FakeEBI, response: httpx2.Response
+) -> None:
+    recorder = Recorder(response)
+
+    async with fake_ebi(recorder) as client:
+        with pytest.raises((InvalidQueryError, UnexpectedResponseError)):
+            await client.global_search("brca1")
+
+    assert len(recorder.requests) == 1
+
+
+async def test_global_search_falls_back_to_the_domain_list_when_ebi_cannot_count(
+    fake_ebi: FakeEBI, brca1_response: Any
+) -> None:
+    recorder = Recorder(httpx2.Response(503))
+
+    async with fake_ebi(recorder) as client:
+        await client.catalogue()
+        first = await client.global_search("brca1")
+        recorder.response = httpx2.Response(200, json=brca1_response)
+        second = await client.global_search("brca1")
+
+    assert first.counts_available is False
+    assert len(first.unavailable_domains) > 100
+    assert "server error" in first.notes[0]
+    assert second.counts_available is True  # the fallback was not cached
+    assert second.domains_with_hits > 0
+
+
+async def test_global_search_waits_longer_than_other_requests(
+    fake_ebi: FakeEBI, brca1_response: Any
+) -> None:
+    recorder = Recorder(httpx2.Response(200, json=brca1_response))
+
+    async with fake_ebi(recorder) as client:
+        await client.global_search("brca1")
+        await client.multi_search("brca1", ["uniprot"])
+
+    global_request, domain_request = recorder.requests
+    assert global_request.extensions["timeout"]["read"] == 45
+    assert domain_request.extensions["timeout"]["read"] == 30
+
+
+async def slow_answer(request: httpx2.Request) -> httpx2.Response:
+    await asyncio.sleep(5)
+    return httpx2.Response(200, json={"hitCount": 0, "entries": []})
+
+
+async def test_every_tool_call_answers_within_the_time_limit(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi(slow_answer, tool_time_limit_seconds=0.2) as client:
+        started = asyncio.get_running_loop().time()
+        with pytest.raises(EBISearchTimeoutError):
+            await client.global_search("brca1")
+        with pytest.raises(EBISearchTimeoutError):
+            await client.get_entries("uniprot", ["P38398"])
+        elapsed = asyncio.get_running_loop().time() - started
+
+    assert elapsed < 1
+
+
+async def test_a_slow_domain_fails_in_time_and_the_others_still_answer(
+    fake_ebi: FakeEBI, domain_responses: dict[str, Any]
+) -> None:
+    async def answer(request: httpx2.Request) -> httpx2.Response:
+        domain = request.url.path.rsplit("/", 1)[-1]
+        if domain == "europepmc":
+            return await slow_answer(request)
+        return httpx2.Response(200, json=domain_responses[domain])
+
+    async with fake_ebi(answer, tool_time_limit_seconds=0.2) as client:
+        result = await client.multi_search("brca1", ["uniprot", "europepmc"])
+
+    assert [r.domain for r in result.results] == ["uniprot"]
+    [failure] = result.failures
+    assert failure.domain == "europepmc"
+    assert "did not answer in time" in failure.reason
+
+
+async def test_no_retry_is_started_without_enough_time_left(
+    fake_ebi: FakeEBI,
+) -> None:
+    recorder = Recorder(httpx2.Response(503))
+
+    async with fake_ebi(recorder, tool_time_limit_seconds=3) as client:
+        with pytest.raises(EBISearchUnavailableError):
+            await client.global_search("brca1")
+
+    assert len(recorder.requests) == 1
 
 
 async def test_oversized_answers_are_refused(
@@ -230,7 +376,7 @@ async def test_unavailable_catalogue_is_not_retried_immediately(
         catalogue_requests += 1
         return httpx2.Response(503)
 
-    settings = Settings()
+    settings = Settings(http_retries=0)
     http = httpx2.AsyncClient(
         base_url=str(settings.ebisearch_base_url),
         transport=httpx2.MockTransport(answer),
@@ -240,6 +386,45 @@ async def test_unavailable_catalogue_is_not_retried_immediately(
         assert await client.catalogue() is None
 
     assert catalogue_requests == 1
+
+
+async def test_a_call_waits_for_the_domain_list_only_within_its_time_limit(
+    fake_ebi: FakeEBI, catalogue_response: Any, domain_responses: dict[str, Any]
+) -> None:
+    catalogue_ready = asyncio.Event()
+
+    async def answer(request: httpx2.Request) -> httpx2.Response:
+        if "query" not in request.url.params:
+            await catalogue_ready.wait()
+            return httpx2.Response(200, json=catalogue_response)
+        return httpx2.Response(200, json=domain_responses["pdbe"])
+
+    settings = Settings(tool_time_limit_seconds=0.2)
+    http = httpx2.AsyncClient(
+        base_url=str(settings.ebisearch_base_url),
+        transport=httpx2.MockTransport(answer),
+    )
+    async with EBISearchClient(settings, http=http) as client:
+        first = await client.multi_search("brca1", ["pdbe"])
+        catalogue_ready.set()
+        await asyncio.sleep(0.05)
+        second = await client.multi_search("brca1", ["pdbe"])
+
+    assert any("only the common fields" in note for note in first.notes)
+    assert first.results[0].domain_name is None
+    assert second.notes == []
+    assert second.results[0].domain_name == "PDBe"
+
+
+async def test_an_out_of_date_domain_list_is_used_while_a_new_one_loads(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi(catalogue_ttl_seconds=0) as client:
+        first = await client.catalogue()
+        second = await client.catalogue()
+
+    assert first is not None
+    assert second is first
 
 
 async def test_catalogue_gets_its_own_size_limit(fake_ebi: FakeEBI) -> None:
@@ -262,9 +447,9 @@ async def test_searches_each_domain_and_keeps_the_requested_order(
 
     assert [r.domain for r in result.results] == ["hgnc", "uniprot", "pdbe"]
     assert result.results[1].domain_name == "UniProtKB"
-    assert result.results[1].records[0].id == "P38398"
+    assert result.results[1].entries[0].id == "P38398"
     assert result.failures == []
-    assert result.records_per_domain == 10
+    assert result.entries_per_domain == 10
 
 
 async def test_asks_each_domain_for_its_own_fields_by_relevance(
@@ -342,7 +527,16 @@ async def test_without_the_catalogue_common_fields_are_requested(
 
     domain_request = next(r for r in requests if r.url.path.endswith("/pdbe"))
     assert domain_request.url.params["fields"] == "name,description"
-    assert result.results[0].records[0].fields["name"]
+    assert result.results[0].entries[0].fields["name"]
+
+
+async def test_without_the_catalogue_multi_search_says_fields_may_be_missing(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi(catalogue=False) as client:
+        result = await client.multi_search("brca1", ["pdbe"])
+
+    assert any("only the common fields" in note for note in result.notes)
 
 
 @pytest.mark.parametrize(
@@ -351,8 +545,8 @@ async def test_without_the_catalogue_common_fields_are_requested(
         ([], {}, "at least one domain"),
         ([" "], {}, "at least one domain"),
         ([f"db{n}" for n in range(11)], {}, "at most 10"),
-        (["uniprot"], {"records_per_domain": 51}, "between 1 and 50"),
-        (["uniprot"], {"records_per_domain": 0}, "between 1 and 50"),
+        (["uniprot"], {"entries_per_domain": 51}, "between 1 and 50"),
+        (["uniprot"], {"entries_per_domain": 0}, "between 1 and 50"),
         (["uniprot"], {"start": -1}, "start must be"),
         (["uniprot"], {"start": 99_995}, "start must be"),
     ],
@@ -376,13 +570,13 @@ async def test_duplicate_domains_are_searched_once(fake_ebi: FakeEBI) -> None:
     assert [r.domain for r in result.results] == ["hgnc"]
 
 
-async def test_total_records_per_call_are_capped(fake_ebi: FakeEBI) -> None:
-    async with fake_ebi(multi_search_max_total_records=30) as client:
+async def test_total_entries_per_call_are_capped(fake_ebi: FakeEBI) -> None:
+    async with fake_ebi(multi_search_max_total_entries=30) as client:
         result = await client.multi_search(
-            "brca1", ["uniprot", "hgnc", "pdbe", "europepmc"], records_per_domain=20
+            "brca1", ["uniprot", "hgnc", "pdbe", "europepmc"], entries_per_domain=20
         )
 
-    assert result.records_per_domain == 7
+    assert result.entries_per_domain == 7
     assert "reduced to 7" in result.notes[0]
 
 
@@ -402,3 +596,155 @@ async def test_domain_searches_are_cached(
         await client.multi_search("brca1", ["uniprot"], start=10)
 
     assert sorted(requests) == ["hgnc", "uniprot", "uniprot"]
+
+
+# ---------- Get entries ----------
+
+
+async def test_get_entries_returns_whole_entries_and_lists_missing_ids(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi() as client:
+        result = await client.get_entries("uniprot", ["P38398", "NOTREAL1"])
+
+    assert result.domain_name == "UniProtKB"
+    assert [entry.id for entry in result.entries] == ["P38398"]
+    assert result.entries[0].fields_continued == {}
+    assert result.not_found == ["NOTREAL1"]
+
+
+async def test_get_entries_asks_for_the_domains_fields_by_id(
+    fake_ebi: FakeEBI,
+) -> None:
+    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+
+    async with fake_ebi(recorder) as client:
+        await client.get_entries("uniprot", [" P38398 ", "P04637", "P38398"])
+
+    [request] = recorder.requests
+    assert request.url.path.endswith("/uniprot/entry/P38398,P04637")
+    assert "descRecName" in request.url.params["fields"].split(",")
+
+
+async def test_get_entries_encodes_ids_safely(fake_ebi: FakeEBI) -> None:
+    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+
+    async with fake_ebi(recorder) as client:
+        await client.get_entries("uniprot", ["A/B", "C,D"])
+
+    [request] = recorder.requests
+    path = request.url.raw_path.decode().split("?")[0]
+    assert path.endswith("/uniprot/entry/A%2FB,C%2CD")
+
+
+@pytest.mark.parametrize(
+    ("domain", "ids", "message"),
+    [
+        (" ", ["P38398"], "Give the domain"),
+        ("uniprot", [], "at least one entry ID"),
+        ("uniprot", [" "], "at least one entry ID"),
+        ("uniprot", [f"P{n}" for n in range(21)], "at most 20"),
+        ("uniprot", ["X" * 101], "at most 100 characters"),
+        ("uniprotkb", ["P38398"], "Did you mean"),
+        ("uniref", ["P38398"], "group of domains"),
+    ],
+)
+async def test_invalid_get_entries_requests_are_rejected_without_calling_ebi(
+    fake_ebi: FakeEBI, domain: str, ids: list[str], message: str
+) -> None:
+    recorder = Recorder(httpx2.Response(200))
+
+    async with fake_ebi(recorder) as client:
+        with pytest.raises(InvalidQueryError, match=message):
+            await client.get_entries(domain, ids)
+
+    assert recorder.requests == []
+
+
+@pytest.mark.parametrize(
+    ("ids", "options", "message"),
+    [
+        (["P38398"], {"start": -1}, "cannot be negative"),
+        (["P38398"], {"start": 10}, "only used together with field"),
+        (["P38398", "P04637"], {"field": "descRecName"}, "exactly one entry ID"),
+        (["P38398"], {"field": "nope"}, "not a field of uniprot"),
+    ],
+)
+async def test_invalid_read_on_requests_are_rejected_without_calling_ebi(
+    fake_ebi: FakeEBI, ids: list[str], options: dict[str, Any], message: str
+) -> None:
+    recorder = Recorder(httpx2.Response(200))
+
+    async with fake_ebi(recorder) as client:
+        with pytest.raises(InvalidQueryError, match=message):
+            await client.get_entries("uniprot", ids, **options)
+
+    assert recorder.requests == []
+
+
+async def test_get_entries_are_cached(fake_ebi: FakeEBI) -> None:
+    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+
+    async with fake_ebi(recorder) as client:
+        await client.get_entries("uniprot", ["P38398"])
+        await client.get_entries("uniprot", ["P38398"])
+
+    assert len(recorder.requests) == 1
+
+
+async def test_reading_on_in_a_long_entry_does_not_download_it_again(
+    fake_ebi: FakeEBI, domain_responses: dict[str, Any]
+) -> None:
+    paper = next(
+        e for e in domain_responses["europepmc"]["entries"] if e["id"] == "27325824"
+    )
+    recorder = Recorder(httpx2.Response(200, json={"entries": [paper]}))
+
+    async with fake_ebi(recorder, get_entries_max_chars=1_000) as client:
+        first = await client.get_entries("europepmc", ["27325824"])
+        parts = [first.entries[0].fields["description"]]
+        start = first.entries[0].fields_continued.get("description")
+        while start is not None:
+            more = await client.get_entries(
+                "europepmc", ["27325824"], field="description", start=start
+            )
+            parts.append(more.entries[0].fields["description"])
+            start = more.entries[0].fields_continued.get("description")
+
+    assert len(parts) > 1
+    assert len(recorder.requests) == 1
+
+
+async def test_reading_on_asks_ebi_for_only_that_field(fake_ebi: FakeEBI) -> None:
+    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+
+    async with fake_ebi(recorder) as client:
+        await client.get_entries("uniprot", ["P38398"], field="descRecName")
+
+    [request] = recorder.requests
+    assert request.url.params["fields"] == "descRecName"
+
+
+async def test_get_entries_accepts_answers_larger_than_search_answers(
+    fake_ebi: FakeEBI, domain_responses: dict[str, Any]
+) -> None:
+    body = json.dumps({"entries": domain_responses["europepmc"]["entries"]})
+
+    async with fake_ebi(
+        Recorder(httpx2.Response(200, content=body.encode())),
+        max_response_bytes=1_000,
+    ) as client:
+        result = await client.get_entries("europepmc", ["27325824"])
+
+    assert [entry.id for entry in result.entries] == ["27325824"]
+
+
+async def test_without_the_catalogue_get_entries_says_fields_may_be_missing(
+    fake_ebi: FakeEBI,
+) -> None:
+    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+
+    async with fake_ebi(recorder, catalogue=False) as client:
+        result = await client.get_entries("pdbe", ["1jm7"])
+
+    assert any("only the common fields" in note for note in result.notes)

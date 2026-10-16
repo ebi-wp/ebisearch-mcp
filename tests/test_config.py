@@ -65,10 +65,10 @@ def test_allowed_hosts_are_read_as_a_json_list(
     assert Settings().allowed_hosts == ["wwwdev.ebi.ac.uk", "www.ebi.ac.uk"]
 
 
-def test_default_records_cannot_exceed_the_maximum(
+def test_default_entries_cannot_exceed_the_maximum(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("MULTI_SEARCH_DEFAULT_RECORDS", "60")
+    monkeypatch.setenv("MULTI_SEARCH_DEFAULT_ENTRIES", "60")
 
     with pytest.raises(ValidationError, match="cannot be larger"):
         Settings()

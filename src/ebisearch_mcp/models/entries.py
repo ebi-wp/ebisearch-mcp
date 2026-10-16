@@ -1,0 +1,88 @@
+"""Entries from EBI Search, as both multi-search and get-entries return them.
+
+An entry carries the fields EBI Search lists for its domain (see the
+catalogue), so nothing here is specific to any one domain.
+"""
+
+from collections.abc import Iterable
+from typing import Any
+from urllib.parse import quote
+
+from pydantic import BaseModel, Field
+
+from ebisearch_mcp.helpers.text import first_text, shorten
+
+
+class Entry(BaseModel):
+    """One entry from an EBI Search domain."""
+
+    id: str = Field(description="Accession or identifier of the entry.")
+    fields: dict[str, str] = Field(
+        description="The entry's information, by field ID. What each field "
+        "means is in the domain's `field_descriptions`."
+    )
+    fields_shortened: list[str] = Field(
+        description="Fields whose text was too long and was cut, ending in '…'. "
+        "ebisearch_get_entries returns the full text."
+    )
+    url: str = Field(description="Link to the entry in EBI Search, for citing.")
+
+
+class EBIEntry(BaseModel):
+    """One entry, exactly as EBI Search sends it."""
+
+    id: str
+    acc: str | None = None
+    fields: dict[str, list[Any]] = {}
+
+
+def build_entry(
+    domain: str, entry: EBIEntry, text_max_chars: int | None = None
+) -> Entry:
+    """One entry with every field EBI Search sent.
+
+    Long text is shortened to `text_max_chars`, or kept whole if it is None. A
+    field whose text is identical to an earlier field's (some domains repeat
+    the same text under two names) is left out, since nothing would be lost.
+    """
+    entry_id = entry.acc or entry.id
+    fields: dict[str, str] = {}
+    shortened: list[str] = []
+    seen: set[str] = set()
+    for name, values in entry.fields.items():
+        text = first_text(values)
+        if text is None or text in seen:
+            continue
+        seen.add(text)
+        if text_max_chars is not None:
+            fields[name] = shorten(text, text_max_chars) or text
+        else:
+            fields[name] = text
+        if fields[name] != text:
+            shortened.append(name)
+    return Entry(
+        id=entry_id,
+        fields=fields,
+        fields_shortened=shortened,
+        url=entry_url(domain, entry_id),
+    )
+
+
+def describe_fields(
+    field_descriptions: dict[str, str], used: Iterable[str]
+) -> dict[str, str]:
+    """Descriptions of only the fields in use."""
+    used = set(used)
+    return {
+        name: description
+        for name, description in field_descriptions.items()
+        if name in used
+    }
+
+
+def entry_url(domain: str, entry_id: str) -> str:
+    """A link to the entry in EBI Search, which works for every domain."""
+    return (
+        "https://www.ebi.ac.uk/ebisearch/search"
+        f"?query={quote(entry_id, safe='')}&db={quote(domain, safe='')}"
+    )

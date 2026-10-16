@@ -86,6 +86,25 @@ async def test_problems_are_explained_to_the_ai(
     assert message in result.content[0].text
 
 
+async def test_the_ai_gets_every_domain_when_ebi_cannot_count(
+    fake_ebi: FakeEBI, caplog: pytest.LogCaptureFixture
+) -> None:
+    client = fake_ebi(answering(httpx2.Response(503)))
+    await client.catalogue()
+
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        async with Client(create_server(Settings(), client=client)) as mcp_client:
+            result = await mcp_client.call_tool(TOOL_NAME, {"query": "brca1"})
+
+    data = result.structured_content
+    assert result.is_error is False
+    assert data["counts_available"] is False
+    assert len(data["unavailable_domains"]) > 100
+    assert "description" in data["unavailable_domains"][0]
+    [record] = [r for r in caplog.records if r.getMessage() == "tool call"]
+    assert record.counts_available is False
+
+
 async def test_every_call_is_logged(
     fake_ebi: FakeEBI, caplog: pytest.LogCaptureFixture
 ) -> None:

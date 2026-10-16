@@ -13,6 +13,10 @@ unavailable, because they may still have results.
 When the domain catalogue is available, each domain also gets its readable
 name and a short description, and categories use readable group names, so the
 AI can choose domains from EBI Search's own descriptions.
+
+When EBI Search cannot count at all (it is too slow or failing), the result
+lists every domain from the catalogue as unavailable instead, with no counts,
+so domains are still chosen from EBI Search's own list.
 """
 
 from typing import Any, Self
@@ -24,7 +28,7 @@ from ebisearch_mcp.models.catalogue import Catalogue
 
 
 class DomainHits(BaseModel):
-    """One EBI Search domain (domain) that has results."""
+    """One EBI Search domain that has results."""
 
     id: str = Field(
         description="Domain ID, the name to use for a search in that domain, "
@@ -44,6 +48,7 @@ class UnavailableDomain(BaseModel):
 
     id: str = Field(description="Domain ID, e.g. 'interpro7_domain'.")
     name: str | None = Field(description="Readable name, e.g. 'InterPro domains'.")
+    description: str | None = Field(description="What the domain contains.")
     category: str = Field(description="Where the domain sits in EBI Search.")
 
 
@@ -63,6 +68,11 @@ class GlobalSearchResult(BaseModel):
         description="Domains EBI Search could not count this time. They may have "
         "results: search them directly or try again later."
     )
+    counts_available: bool = Field(
+        description="False when EBI Search could not count hits at all; then "
+        "`unavailable_domains` lists every domain, to choose from by description."
+    )
+    notes: list[str] = Field(description="Anything else to know about this answer.")
 
     @classmethod
     def from_ebi_response(
@@ -95,6 +105,42 @@ class GlobalSearchResult(BaseModel):
             domains_with_hits=len(domains),
             domains=domains,
             unavailable_domains=unavailable,
+            counts_available=True,
+            notes=[],
+        )
+
+    @classmethod
+    def without_counts(
+        cls,
+        query: str,
+        catalogue: Catalogue,
+        reason: str,
+        description_max_chars: int = 120,
+    ) -> Self:
+        """Every domain in the catalogue, for when EBI Search cannot count hits."""
+        unavailable = [
+            UnavailableDomain(
+                id=info.id,
+                name=info.name,
+                description=catalogue.short_description(info.id, description_max_chars),
+                category=catalogue.category(info.id) or "",
+            )
+            for info in catalogue.entries.values()
+            if info.is_searchable
+        ]
+        unavailable.sort(key=lambda domain: domain.id)
+        return cls(
+            query=query,
+            total_hits=0,
+            domains_with_hits=0,
+            domains=[],
+            unavailable_domains=unavailable,
+            counts_available=False,
+            notes=[
+                f"{reason} Hit counts are unavailable, so every EBI Search domain "
+                "is listed: choose the domains relevant to the question by their "
+                "descriptions and search them with ebisearch_multi_search."
+            ],
         )
 
 
@@ -124,7 +170,9 @@ def _collect(
         )
     elif node.hitCount < 0:
         unavailable.append(
-            UnavailableDomain(id=node.id, name=None, category=" > ".join(path))
+            UnavailableDomain(
+                id=node.id, name=None, description=None, category=" > ".join(path)
+            )
         )
 
 
@@ -147,6 +195,9 @@ def _describe(
         info = catalogue.get(item.id)
         if info is not None:
             item.name = info.name
+            item.description = catalogue.short_description(
+                item.id, description_max_chars
+            )
             item.category = catalogue.category(item.id) or item.category
 
 
