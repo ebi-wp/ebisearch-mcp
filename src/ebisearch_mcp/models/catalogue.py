@@ -2,7 +2,7 @@
 
 EBI Search publishes it as one large document (several megabytes). Only the
 parts needed here are kept, including, for each domain, the fields that hold
-information about a record and EBI Search's own description of each field.
+information about an entry and EBI Search's own description of each field.
 Because this comes from EBI Search itself, it stays correct when domains or
 fields change.
 """
@@ -18,7 +18,7 @@ from ebisearch_mcp.helpers.text import shorten
 # The top of EBI Search's tree ("All results"): never a searchable domain.
 ROOT_ID = "allebi"
 
-# Fields every record already has, or that only matter to EBI Search itself.
+# Fields every entry already has, or that only matter to EBI Search itself.
 _SKIPPED_FIELDS = {"id", "acc", "domain_source"}
 
 
@@ -33,7 +33,7 @@ class DomainInfo(BaseModel):
     children: list[str]
     """IDs of the entries inside it; empty for a domain."""
     fields: dict[str, str]
-    """Fields describing a record, in EBI Search's order: field ID -> description."""
+    """Fields describing an entry, in EBI Search's order: field ID -> description."""
 
     @property
     def is_searchable(self) -> bool:
@@ -66,7 +66,7 @@ class Catalogue(BaseModel):
                 fields={
                     field.id: field.description or field.name or field.id
                     for field in node.fieldInfos
-                    if field.describes_records()
+                    if field.describes_entries()
                 },
             )
             child_path = path if node.id == ROOT_ID else [*path, node.name or node.id]
@@ -132,7 +132,7 @@ class _EBIFieldInfo(BaseModel):
     description: str | None = None
     options: list[_EBIFieldOption] = []
 
-    def describes_records(self) -> bool:
+    def describes_entries(self) -> bool:
         """Retrievable, and not a cross-reference list or an internal field."""
         options = {option.name: option.value for option in self.options}
         return (

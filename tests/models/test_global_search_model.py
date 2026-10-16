@@ -160,3 +160,24 @@ def test_no_hits_gives_an_empty_list() -> None:
 def test_unexpected_answers_are_rejected(bad_answer: Any) -> None:
     with pytest.raises(UnexpectedResponseError):
         GlobalSearchResult.from_ebi_response("brca1", bad_answer)
+
+
+def test_without_counts_every_domain_is_listed_by_description(
+    catalogue_response: Any,
+) -> None:
+    catalogue = Catalogue.from_ebi_response(catalogue_response)
+
+    result = GlobalSearchResult.without_counts(
+        "brca1", catalogue, reason="EBI Search did not answer in time."
+    )
+
+    ids = {domain.id for domain in result.unavailable_domains}
+    assert result.counts_available is False
+    assert result.domains == []
+    assert {"uniprot", "hgnc", "uniref100"} <= ids
+    assert "uniref" not in ids  # a group, not a domain
+    uniprot = next(d for d in result.unavailable_domains if d.id == "uniprot")
+    assert uniprot.name == "UniProtKB"
+    assert uniprot.description
+    assert "did not answer in time" in result.notes[0]
+    assert "Hit counts are unavailable" in result.notes[0]

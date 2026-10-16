@@ -36,20 +36,20 @@ async def test_tool_is_listed_with_its_limits_and_guidance(fake_ebi: FakeEBI) ->
     assert "results" in tool.output_schema["properties"]
 
 
-async def test_returns_records_with_ids_fields_and_links(fake_ebi: FakeEBI) -> None:
+async def test_returns_entries_with_ids_fields_and_links(fake_ebi: FakeEBI) -> None:
     result = await call(
         fake_ebi,
-        {"query": "brca1", "domains": ["uniprot", "hgnc"], "records_per_domain": 3},
+        {"query": "brca1", "domains": ["uniprot", "hgnc"], "entries_per_domain": 3},
     )
 
     assert result.is_error is False
     uniprot, hgnc = result.structured_content["results"]
     assert uniprot["domain_name"] == "UniProtKB"
-    assert uniprot["returned"] == len(uniprot["records"])
-    assert uniprot["records"][0]["url"] == (
+    assert uniprot["returned"] == len(uniprot["entries"])
+    assert uniprot["entries"][0]["url"] == (
         "https://www.ebi.ac.uk/ebisearch/search?query=P38398&db=uniprot"
     )
-    assert hgnc["records"][0]["fields"]["gd_app_sym"] == "BRCA1"
+    assert hgnc["entries"][0]["fields"]["gd_app_sym"] == "BRCA1"
     assert hgnc["field_descriptions"]["gd_app_sym"] == "Approved symbol"
 
 
@@ -69,8 +69,8 @@ async def test_failures_are_reported_alongside_results(fake_ebi: FakeEBI) -> Non
         ({"query": "brca1", "domains": []}, "domains"),
         ({"query": "brca1", "domains": ["uniprot"], "start": -1}, "start"),
         (
-            {"query": "brca1", "domains": ["uniprot"], "records_per_domain": 99},
-            "records_per_domain",
+            {"query": "brca1", "domains": ["uniprot"], "entries_per_domain": 99},
+            "entries_per_domain",
         ),
     ],
 )
@@ -92,5 +92,5 @@ async def test_every_call_is_logged(
     [record] = [r for r in caplog.records if r.getMessage() == "tool call"]
     assert record.tool == TOOL_NAME
     assert record.arguments["domains"] == ["uniprot", "uniref"]
-    assert record.records_returned == 10
+    assert record.entries_returned == 10
     assert record.domains_failed == 1

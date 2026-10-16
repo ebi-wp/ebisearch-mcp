@@ -36,7 +36,7 @@ def test_groups_are_not_domains_but_list_what_they_contain(
     assert not catalogue.get("allebi").is_searchable
 
 
-def test_domains_list_their_record_fields_with_descriptions(
+def test_domains_list_their_entry_fields_with_descriptions(
     catalogue: Catalogue,
 ) -> None:
     fields = catalogue.get("uniprot").fields  # type: ignore[union-attr]

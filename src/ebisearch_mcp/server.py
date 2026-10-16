@@ -25,11 +25,14 @@ Search EMBL-EBI's biological databases through EBI Search, which calls each
 database a "domain" (e.g. uniprot, europepmc).
 
 Answer questions about EBI data only from these tools' results, not from prior
-knowledge: cite the domain and record IDs, with links where given. If the
+knowledge: cite the domain and entry IDs, with links where given. If the
 tools return nothing relevant, say so.
 
 Typical use: ebisearch_global_search to see which domains have results,
-then ebisearch_multi_search on the domains relevant to the question."""
+then ebisearch_multi_search on the domains relevant to the question, then
+ebisearch_get_entries for the full text of the entries needed to answer.
+Choose domains from ebisearch_global_search's results, not from prior
+knowledge."""
 
 
 def create_server(
@@ -47,9 +50,9 @@ def create_server(
             yield client
             return
         async with EBISearchClient(settings) as shared_client:
-            # Load the domain list now, so no user waits for it. If EBI Search
-            # is unreachable, the server still starts and tries again later.
-            await shared_client.catalogue()
+            # Start loading the domain list now, in the background, so the
+            # server is ready at once and the first users rarely wait for it.
+            shared_client.start_loading_catalogue()
             yield shared_client
 
     server = MCPServer(
@@ -73,8 +76,13 @@ def create_server(
     return server
 
 
-def create_http_app(settings: Settings) -> Starlette:
-    """Build the web app used in HTTP mode, as deployed on Kubernetes."""
+def create_http_app(
+    settings: Settings, client: EBISearchClient | None = None
+) -> Starlette:
+    """Build the web app used in HTTP mode, as deployed on Kubernetes.
+
+    Tests can pass in their own client, as for create_server.
+    """
     security = None
     if settings.allowed_hosts:
         security = TransportSecuritySettings(
@@ -83,7 +91,7 @@ def create_http_app(settings: Settings) -> Starlette:
             allowed_origins=[f"https://{host}" for host in settings.allowed_hosts],
         )
 
-    return create_server(settings).streamable_http_app(
+    return create_server(settings, client).streamable_http_app(
         streamable_http_path=f"{settings.path_prefix}/mcp",
         stateless_http=True,
         json_response=True,

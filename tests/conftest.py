@@ -28,11 +28,25 @@ def load_fixture(name: str) -> Any:
 
 @pytest.fixture(autouse=True)
 def clean_settings(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Remove any setting from the environment and ignore the local .env file."""
+    """Remove any setting from the environment and ignore the local .env file.
+
+    Retries happen without a pause, so tests of failures stay fast.
+    """
     for name in Settings.model_fields:
         monkeypatch.delenv(name.upper(), raising=False)
     monkeypatch.setitem(Settings.model_config, "env_file", None)
+    monkeypatch.setenv("RETRY_DELAY_SECONDS", "0")
     get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
+def no_network(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make any attempt to reach the real network fail loudly."""
+
+    async def refuse(self: Any, request: httpx2.Request) -> httpx2.Response:
+        raise RuntimeError(f"Tests must not call the real network: {request.url}")
+
+    monkeypatch.setattr(httpx2.AsyncHTTPTransport, "handle_async_request", refuse)
 
 
 @pytest.fixture
@@ -55,13 +69,13 @@ def p53_partial_response() -> Any:
 
 @pytest.fixture
 def catalogue_response() -> Any:
-    """EBI Search's list of domains (names and descriptions only)."""
+    """EBI Search's list of domains, with field details for the saved domains."""
     return load_fixture("catalogue.json")
 
 
 @pytest.fixture
 def domain_responses() -> dict[str, Any]:
-    """Real answers for "brca1" from single domains, 10 records each."""
+    """Real answers for "brca1" from single domains, 10 entries each."""
     return {
         domain: load_fixture(f"domain_{domain}_brca1.json") for domain in SAVED_DOMAINS
     }
@@ -73,15 +87,31 @@ def fake_ebi(
 ) -> Callable[..., EBISearchClient]:
     """Build a client whose requests go to a fake EBI Search.
 
-    The fake answers the domain list, global searches and single-domain
-    searches from saved real answers. Pass `handler` to answer searches
-    yourself, and `catalogue=False` to make the domain list unavailable.
+    The fake answers the domain list, global searches, single-domain searches
+    and requests for entries by ID from saved real answers. Pass `handler` to
+    answer searches and entry requests yourself, and `catalogue=False` to make
+    the domain list unavailable.
     """
+
+    def saved_entries(request: httpx2.Request) -> httpx2.Response:
+        """Answer an entry request with the matching saved entries, if any."""
+        domain, _, ids = request.url.path.rsplit("/", 3)[-3:]
+        wanted = {entry_id.lower() for entry_id in ids.split(",")}
+        entries = [
+            entry
+            for entry in domain_responses.get(domain, {}).get("entries", [])
+            if {entry["id"].lower(), entry.get("acc", "").lower()} & wanted
+        ]
+        return httpx2.Response(200, json={"entries": entries})
 
     def build(
         handler: Handler | None = None, *, catalogue: bool = True, **settings: Any
     ) -> EBISearchClient:
         def answer(request: httpx2.Request) -> Any:
+            if "/entry/" in request.url.path:
+                if handler is not None:
+                    return handler(request)
+                return saved_entries(request)
             if "query" not in request.url.params:
                 if catalogue:
                     return httpx2.Response(200, json=catalogue_response)
