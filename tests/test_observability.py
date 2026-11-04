@@ -5,7 +5,12 @@ import logging
 
 import pytest
 
-from ebisearch_mcp.observability import VERSION, JsonFormatter, log_tool_call
+from ebisearch_mcp.observability import (
+    VERSION,
+    JsonFormatter,
+    log_tool_call,
+    outcome_of,
+)
 
 
 def test_log_lines_are_json_with_environment_and_version() -> None:
@@ -47,3 +52,25 @@ def test_failed_tool_call_is_logged_and_the_error_still_raised(
     assert record.levelno == logging.WARNING
     assert record.outcome == "error"
     assert record.error_type == "TimeoutError"
+
+
+def test_a_tool_call_where_parts_failed_is_logged_with_its_outcome(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        with log_tool_call("some_tool", query="brca1") as details:
+            details["outcome"] = "partial"
+
+    [record] = caplog.records
+    assert record.levelno == logging.WARNING
+    assert record.outcome == "partial"
+
+
+@pytest.mark.parametrize(
+    ("succeeded", "failed", "outcome"),
+    [(3, 0, "success"), (0, 0, "success"), (2, 1, "partial"), (0, 2, "failed")],
+)
+def test_outcome_of_a_call_made_of_parts(
+    succeeded: int, failed: int, outcome: str
+) -> None:
+    assert outcome_of(succeeded, failed) == outcome

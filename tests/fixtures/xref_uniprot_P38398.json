@@ -1,0 +1,64 @@
+{
+ "domains": [
+  {
+   "id": "alphafold",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "biostudies-other",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "intenz",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "interpro7_conserved-site",
+   "referenceEntryCount": 2
+  },
+  {
+   "id": "interpro7_domain",
+   "referenceEntryCount": 14
+  },
+  {
+   "id": "interpro7_family",
+   "referenceEntryCount": 5
+  },
+  {
+   "id": "interpro7_homologous_superfamily",
+   "referenceEntryCount": 6
+  },
+  {
+   "id": "proteomes",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "taxonomy",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "uniparc",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "uniprot",
+   "referenceEntryCount": 9
+  },
+  {
+   "id": "uniref100",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "uniref50",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "uniref90",
+   "referenceEntryCount": 1
+  },
+  {
+   "id": "varsite",
+   "referenceEntryCount": 1
+  }
+ ]
+}

@@ -4,7 +4,8 @@ An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that g
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
 **Status:** early development. Tools available: `ebisearch_global_search`,
-`ebisearch_multi_search` and `ebisearch_get_entries`.
+`ebisearch_multi_search`, `ebisearch_get_entries` and
+`ebisearch_get_cross_references`.
 
 ## Tools
 
@@ -13,10 +14,12 @@ access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 | `ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
 | `ebisearch_multi_search` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
 | `ebisearch_get_entries` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
+| `ebisearch_get_cross_references` | Follows links from 1–10 entries to related entries in other domains (e.g. a protein's InterPro domains or AlphaFold model). Without a target domain, lists the linked domains with counts; with one, returns the linked entries as previews, with paging. EBI Search stores links one way only, so when an entry has no links to the target domain, entries there that mention its ID are returned separately as `mentioned_in`. Reports IDs that do not exist. |
 
 All are read-only. The suggested flow is global search, then multi-search on
 the domains relevant to the question, then get-entries for the full text of the
-entries needed to answer. The server instructs AI clients to answer only from
+entries needed to answer, and cross-references to follow links between
+entries. The server instructs AI clients to answer only from
 these results and cite entry IDs. Calls to EBI Search that time out or fail on
 EBI's side are retried automatically.
 
@@ -99,6 +102,10 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `GET_ENTRIES_MAX_IDS`     | `20`                                        | Most entry IDs per get-entries call                |
 | `GET_ENTRIES_MAX_CHARS`   | `40000`                                     | Most text per get-entries call (about 10,000 tokens); the rest comes in further calls |
 | `GET_ENTRIES_MAX_RESPONSE_BYTES` | `10000000`                           | Largest EBI Search answer accepted for get-entries  |
+| `CROSS_REFERENCES_MAX_IDS` | `10`                                       | Most entry IDs per cross-references call (fetched in parallel) |
+| `CROSS_REFERENCES_DEFAULT_ENTRIES` | `10`                               | Linked entries per entry when not specified         |
+| `CROSS_REFERENCES_MAX_ENTRIES` | `50`                                   | Most linked entries per entry                       |
+| `CROSS_REFERENCES_MAX_TOTAL_ENTRIES` | `200`                            | Most linked entries per cross-references call       |
 
 ## Project layout
 

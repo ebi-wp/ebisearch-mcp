@@ -74,7 +74,8 @@ def register(server: MCPServer, settings: Settings) -> None:
         continues is listed in the entry's `fields_continued`: to read on, call
         again with that entry's ID only, `field` and `start`. IDs that do not
         exist in the domain are listed in `not_found`. Cross-references to
-        other databases are not included.
+        other databases are not included: ebisearch_get_cross_references
+        follows them.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
 

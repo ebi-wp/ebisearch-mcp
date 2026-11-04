@@ -103,6 +103,7 @@ async def test_mcp_clients_can_connect(fake_ebi: FakeEBI) -> None:
         "ebisearch_global_search",
         "ebisearch_multi_search",
         "ebisearch_get_entries",
+        "ebisearch_get_cross_references",
     ]
 
 

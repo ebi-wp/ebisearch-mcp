@@ -3,7 +3,12 @@
 from mcp.server import MCPServer
 
 from ebisearch_mcp.config import Settings
-from ebisearch_mcp.tools import get_entries, global_search, multi_search
+from ebisearch_mcp.tools import (
+    cross_references,
+    get_entries,
+    global_search,
+    multi_search,
+)
 
 
 def register_tools(server: MCPServer, settings: Settings) -> None:
@@ -11,3 +16,4 @@ def register_tools(server: MCPServer, settings: Settings) -> None:
     global_search.register(server, settings)
     multi_search.register(server, settings)
     get_entries.register(server, settings)
+    cross_references.register(server, settings)

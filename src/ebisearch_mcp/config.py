@@ -68,12 +68,24 @@ class Settings(BaseSettings):
     # own, larger limit; what is returned is limited by GET_ENTRIES_MAX_CHARS.
     get_entries_max_response_bytes: int = Field(default=10_000_000, ge=1)
 
+    # Cross-references (EBI Search answers for one entry ID at a time, so IDs
+    # are fetched in parallel)
+    cross_references_max_ids: int = Field(default=10, ge=1, le=50)
+    cross_references_default_entries: int = Field(default=10, ge=1, le=100)
+    cross_references_max_entries: int = Field(default=50, ge=1, le=100)
+    cross_references_max_total_entries: int = Field(default=200, ge=1, le=1000)
+
     @model_validator(mode="after")
     def _check_entry_limits(self) -> Self:
         if self.multi_search_default_entries > self.multi_search_max_entries:
             raise ValueError(
                 "MULTI_SEARCH_DEFAULT_ENTRIES cannot be larger than "
                 "MULTI_SEARCH_MAX_ENTRIES"
+            )
+        if self.cross_references_default_entries > self.cross_references_max_entries:
+            raise ValueError(
+                "CROSS_REFERENCES_DEFAULT_ENTRIES cannot be larger than "
+                "CROSS_REFERENCES_MAX_ENTRIES"
             )
         return self
 
