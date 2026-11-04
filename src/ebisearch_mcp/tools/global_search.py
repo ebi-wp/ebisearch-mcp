@@ -16,7 +16,7 @@ from ebisearch_mcp.exceptions import (
     UnexpectedResponseError,
 )
 from ebisearch_mcp.models.global_search import GlobalSearchResult
-from ebisearch_mcp.observability import log_tool_call
+from ebisearch_mcp.observability import log_tool_call, outcome_of
 
 TOOL_NAME = "ebisearch_global_search"
 
@@ -78,4 +78,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["domains_with_hits"] = result.domains_with_hits
             details["unavailable_domains"] = len(result.unavailable_domains)
             details["counts_available"] = result.counts_available
+            details["outcome"] = outcome_of(
+                len(result.domains), len(result.unavailable_domains)
+            )
             return result

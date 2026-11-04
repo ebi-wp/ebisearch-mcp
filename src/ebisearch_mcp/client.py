@@ -23,9 +23,20 @@ from ebisearch_mcp.exceptions import (
     EBISearchTimeoutError,
     EBISearchUnavailableError,
     InvalidQueryError,
+    ResponseTooLargeError,
     UnexpectedResponseError,
 )
 from ebisearch_mcp.models.catalogue import Catalogue
+from ebisearch_mcp.models.cross_references import (
+    MENTIONS_NOTE,
+    ONE_WAY_NOTE,
+    CrossReferencesResult,
+    EntryFailure,
+    EntryLinks,
+    linked_domains_from_ebi,
+    target_links_from_ebi,
+)
+from ebisearch_mcp.models.entries import Entry, describe_fields
 from ebisearch_mcp.models.get_entries import GetEntriesResult, entries_result_from_ebi
 from ebisearch_mcp.models.global_search import GlobalSearchResult
 from ebisearch_mcp.models.multi_search import (
@@ -52,6 +63,11 @@ _FALLBACK_NOTE = (
     "fields (name, description) were requested; entries may have more fields. "
     "Try again later for all fields."
 )
+_TOO_LARGE_NOTE = (
+    "EBI Search's answer with every field was too large for {}, so only the "
+    "common fields (name, description) were requested there. "
+    "ebisearch_get_entries returns every field of chosen entries."
+)
 # Longest entry ID accepted; real accessions are far shorter.
 _MAX_ID_LENGTH = 100
 # A retry is only worth starting with at least this much of the time limit left.
@@ -60,6 +76,9 @@ _MIN_RETRY_SECONDS = 5.0
 # memory instead of downloading the whole entry again for every part.
 _LONG_ENTRIES_KEPT = 20
 _LONG_ENTRY_MAX_CHARS = 2_000_000
+# After a domain's answer with every field was too large, ask for the common
+# fields only for this long, so each call needs one request instead of two.
+_TOO_LARGE_REMEMBERED_SECONDS = 3600
 
 
 class EBISearchClient:
@@ -79,6 +98,7 @@ class EBISearchClient:
         self._catalogue_retry_at = 0.0
         self._catalogue_task: asyncio.Task[None] | None = None
         self._long_entries: OrderedDict[Hashable, tuple[float, Any]] = OrderedDict()
+        self._too_large_at: dict[str, float] = {}
 
     async def __aenter__(self) -> Self:
         return self
@@ -225,13 +245,19 @@ class EBISearchClient:
             return_exceptions=True,
         )
         results: list[DomainResult] = []
+        reduced: list[str] = []
         for domain, outcome in zip(valid, outcomes, strict=True):
-            if isinstance(outcome, DomainResult):
-                results.append(outcome)
+            if isinstance(outcome, tuple):
+                result, fields_left_out = outcome
+                results.append(result)
+                if fields_left_out:
+                    reduced.append(domain)
             elif isinstance(outcome, EBISearchError):
                 failures.append(DomainFailure(domain=domain, reason=str(outcome)))
             else:
                 raise outcome
+        if reduced:
+            notes.append(_TOO_LARGE_NOTE.format(", ".join(reduced)))
 
         return MultiSearchResult(
             query=query,
@@ -249,7 +275,8 @@ class EBISearchClient:
         start: int,
         catalogue: Catalogue | None,
         deadline: float,
-    ) -> DomainResult:
+    ) -> tuple[DomainResult, bool]:
+        """One domain's entries, and whether fields were left out of them."""
         key = ("domain", domain, query, size, start)
         cached = self._cache_get(key)
         if cached is not None:
@@ -261,12 +288,13 @@ class EBISearchClient:
             "format": "json",
             "size": str(size),
             "start": str(start),
-            "fields": ",".join(fields),
             # Some domains default to another order (e.g. Europe PMC: newest
             # first); the most relevant entries should always come first.
             "sort": "_relevance",
         }
-        data = await self._get_json(domain, params=params, deadline=deadline)
+        data, fields_left_out = await self._get_with_fields(
+            domain, domain, params, fields, deadline
+        )
 
         result = domain_result_from_ebi(
             domain,
@@ -280,8 +308,49 @@ class EBISearchClient:
         # Answers made without the domain list are not kept, so the next call
         # gets every field once the list is there.
         if catalogue is not None:
-            self._cache_put(key, result)
-        return result
+            self._cache_put(key, (result, fields_left_out))
+        return result, fields_left_out
+
+    async def _get_with_fields(
+        self,
+        domain: str,
+        path: str,
+        params: dict[str, str],
+        fields: dict[str, str],
+        deadline: float,
+    ) -> tuple[Any, bool]:
+        """Entries of a domain with the given fields, and whether fields were
+        left out.
+
+        A few fields hold huge lists (e.g. InterPro's genes: tens of thousands
+        per entry), of which only the first value is shown. If the answer is
+        too large, only the common fields (name, description) are asked for,
+        and for that domain's next calls straight away.
+        """
+        common = {**params, "fields": ",".join(_FALLBACK_FIELDS)}
+        if fields is not _FALLBACK_FIELDS and self._was_too_large(domain):
+            return await self._get_json(path, common, deadline=deadline), True
+        try:
+            data = await self._get_json(
+                path, {**params, "fields": ",".join(fields)}, deadline=deadline
+            )
+            return data, False
+        except ResponseTooLargeError:
+            if fields is _FALLBACK_FIELDS:
+                raise
+            logger.info(
+                "answer too large, asking for the common fields only",
+                extra={"domain": domain},
+            )
+            self._too_large_at[domain] = time.monotonic()
+            return await self._get_json(path, common, deadline=deadline), True
+
+    def _was_too_large(self, domain: str) -> bool:
+        too_large_at = self._too_large_at.get(domain)
+        return (
+            too_large_at is not None
+            and time.monotonic() - too_large_at < _TOO_LARGE_REMEMBERED_SECONDS
+        )
 
     @staticmethod
     def _fields_for(
@@ -409,6 +478,227 @@ class EBISearchClient:
             if len(ids) == 1 and result.entries and result.entries[0].fields_continued:
                 self._long_entry_put(("long entry", domain, ids[0], field), data)
         return result
+
+    # ---------- Cross-references ----------
+
+    async def get_cross_references(
+        self,
+        domain: str,
+        ids: list[str],
+        target_domain: str | None = None,
+        entries_per_page: int | None = None,
+        start: int = 0,
+    ) -> CrossReferencesResult:
+        """Follow entries' links to other domains, one entry ID per request.
+
+        Without a target domain, each entry's linked domains are counted; with
+        one, its linked entries there are returned. An entry with no links to
+        the target domain gets the entries there that mention its ID instead.
+        IDs that do not exist are listed in `not_found`; an entry whose links
+        cannot be fetched is reported in `failures`, and the others are still
+        returned.
+        """
+        settings = self._settings
+        domain = domain.strip()
+        target_domain = target_domain.strip() if target_domain else None
+        ids = list(dict.fromkeys(entry_id.strip() for entry_id in ids))
+        ids = [entry_id for entry_id in ids if entry_id]
+        if not domain:
+            raise InvalidQueryError("Give the domain the entries are in.")
+        if not ids:
+            raise InvalidQueryError("Give at least one entry ID.")
+        if len(ids) > settings.cross_references_max_ids:
+            raise InvalidQueryError(
+                f"Too many IDs ({len(ids)}); ask for at most "
+                f"{settings.cross_references_max_ids} at a time."
+            )
+        if any(len(entry_id) > _MAX_ID_LENGTH for entry_id in ids):
+            raise InvalidQueryError(
+                f"Entry IDs can be at most {_MAX_ID_LENGTH} characters long."
+            )
+        if target_domain is None and (entries_per_page is not None or start):
+            raise InvalidQueryError(
+                "entries_per_page and start are only used together with target_domain."
+            )
+        if start and len(ids) != 1:
+            raise InvalidQueryError(
+                "To get more linked entries, give exactly one entry ID."
+            )
+
+        size = (
+            settings.cross_references_default_entries
+            if entries_per_page is None
+            else entries_per_page
+        )
+        if not 1 <= size <= settings.cross_references_max_entries:
+            raise InvalidQueryError(
+                f"entries_per_page must be between 1 and "
+                f"{settings.cross_references_max_entries}."
+            )
+        if start < 0 or start + size > EBI_MAX_RETRIEVABLE:
+            raise InvalidQueryError(
+                f"start must be between 0 and {EBI_MAX_RETRIEVABLE - size}."
+            )
+
+        notes: list[str] = []
+        total_cap = settings.cross_references_max_total_entries
+        if target_domain is not None and size * len(ids) > total_cap:
+            size = max(1, total_cap // len(ids))
+            notes.append(
+                f"entries_per_page was reduced to {size} to stay within "
+                f"{total_cap} entries per call."
+            )
+
+        deadline = self._deadline()
+        catalogue = await self.catalogue(wait_until=deadline)
+        if problem := self._check_domain(domain, catalogue):
+            raise InvalidQueryError(problem)
+        target_name, fields = None, {}
+        if target_domain is not None:
+            if problem := self._check_domain(target_domain, catalogue):
+                raise InvalidQueryError(f"Target domain: {problem}")
+            target_name, fields = self._fields_for(target_domain, catalogue)
+            if catalogue is None:
+                notes.append(_FALLBACK_NOTE)
+
+        # Each entry must answer within the time limit; a slow one becomes a
+        # failure while the others' links are still returned.
+        outcomes = await asyncio.gather(
+            *(
+                self._within(
+                    deadline,
+                    self._links_of(
+                        domain,
+                        entry_id,
+                        target_domain,
+                        fields,
+                        size,
+                        start,
+                        catalogue,
+                        deadline,
+                    ),
+                )
+                for entry_id in ids
+            ),
+            return_exceptions=True,
+        )
+        results: list[EntryLinks] = []
+        not_found: list[str] = []
+        failures: list[EntryFailure] = []
+        reduced: list[str] = []
+        for entry_id, outcome in zip(ids, outcomes, strict=True):
+            if isinstance(outcome, tuple):
+                links, fields_left_out = outcome
+                results.append(links)
+                if fields_left_out:
+                    reduced.append(entry_id)
+            elif outcome is None:
+                not_found.append(entry_id)
+            elif isinstance(outcome, EBISearchError):
+                failures.append(EntryFailure(id=entry_id, reason=str(outcome)))
+            else:
+                raise outcome
+
+        targets = [r.target for r in results if r.target is not None]
+        if target_domain is None or any(t.total_linked == 0 for t in targets):
+            notes.append(ONE_WAY_NOTE)
+        if any(t.mentioned_in for t in targets):
+            notes.append(MENTIONS_NOTE)
+        if reduced:
+            notes.append(
+                _TOO_LARGE_NOTE.format(f"{target_domain} (from {', '.join(reduced)})")
+            )
+        used = {
+            name
+            for t in targets
+            for entry in (*t.linked_entries, *t.mentioned_in)
+            for name in entry.fields
+        }
+        return CrossReferencesResult(
+            domain=domain,
+            target_domain=target_domain,
+            target_domain_name=target_name,
+            field_descriptions=describe_fields(fields, used),
+            results=results,
+            not_found=not_found,
+            failures=failures,
+            notes=notes,
+        )
+
+    async def _links_of(
+        self,
+        domain: str,
+        entry_id: str,
+        target_domain: str | None,
+        fields: dict[str, str],
+        size: int,
+        start: int,
+        catalogue: Catalogue | None,
+        deadline: float,
+    ) -> tuple[EntryLinks, bool] | None:
+        """One entry's links and whether fields were left out of the linked
+        entries, or None if the entry does not exist."""
+        key = ("links", domain, entry_id, target_domain, size, start)
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+
+        path = f"{quote(domain, safe='')}/entry/{quote(entry_id, safe='')}/xref" + (
+            f"/{quote(target_domain, safe='')}" if target_domain else ""
+        )
+        if target_domain is None:
+            data = await self._get_json(path, {"format": "json"}, deadline=deadline)
+            linked = linked_domains_from_ebi(
+                data, catalogue, _DOMAIN_DESCRIPTION_MAX_CHARS
+            )
+            # EBI Search answers "no links" for IDs that do not exist, too.
+            if not linked and not await self._entry_exists(domain, entry_id, deadline):
+                return None
+            result = EntryLinks(id=entry_id, linked_domains=linked, target=None)
+            fields_left_out = False
+        else:
+            params = {"format": "json", "size": str(size), "start": str(start)}
+            data, fields_left_out = await self._get_with_fields(
+                target_domain, path, params, fields, deadline
+            )
+            target = target_links_from_ebi(
+                target_domain, data, start, size, self._settings.text_max_chars
+            )
+            if target is None:
+                return None
+            if target.total_linked == 0:
+                # Links are stored one way only, so look for the ID instead.
+                mentions, mentions_left_out = await self._search_domain(
+                    target_domain, f'"{entry_id}"', size, 0, catalogue, deadline
+                )
+                fields_left_out = fields_left_out or mentions_left_out
+                # Within the same domain the entry itself mentions its own ID, and
+                # some domains list an entry once per part (e.g. PDBe chains).
+                others: dict[str, Entry] = {}
+                for entry in mentions.entries:
+                    if entry.id != entry_id:
+                        others.setdefault(entry.id, entry)
+                target.mentioned_in = list(others.values())
+                # When every match was fetched, each entry is counted once;
+                # otherwise only EBI Search's count of matches is known.
+                if mentions.returned >= mentions.total_hits:
+                    target.mentions_total = len(others)
+                else:
+                    target.mentions_total = mentions.total_hits - sum(
+                        entry.id == entry_id for entry in mentions.entries
+                    )
+            result = EntryLinks(id=entry_id, linked_domains=[], target=target)
+
+        # Answers made without the domain list are not kept, so the next call
+        # gets names and every field once the list is there.
+        if catalogue is not None:
+            self._cache_put(key, (result, fields_left_out))
+        return result, fields_left_out
+
+    async def _entry_exists(self, domain: str, entry_id: str, deadline: float) -> bool:
+        path = f"{quote(domain, safe='')}/entry/{quote(entry_id, safe='')}"
+        data = await self._get_json(path, {"format": "json"}, deadline=deadline)
+        return bool(isinstance(data, dict) and data.get("entries"))
 
     # ---------- Domain catalogue ----------
 
@@ -593,7 +883,7 @@ class EBISearchClient:
         async for chunk in response.aiter_bytes():
             body.extend(chunk)
             if len(body) > limit:
-                raise UnexpectedResponseError(
+                raise ResponseTooLargeError(
                     f"EBI Search's answer was larger than the {limit}-byte limit."
                 )
         return bytes(body)

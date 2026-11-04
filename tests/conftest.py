@@ -18,6 +18,12 @@ from ebisearch_mcp.config import Settings, get_settings
 
 FIXTURES = Path(__file__).parent / "fixtures"
 SAVED_DOMAINS = ["uniprot", "hgnc", "europepmc", "ensembl_gene", "pdbe"]
+# Saved cross-reference answers: (domain, entry ID, target domain) -> file.
+SAVED_LINKS = {
+    ("uniprot", "p38398", None): "xref_uniprot_P38398.json",
+    ("uniprot", "p38398", "pdbe"): "xref_uniprot_P38398_pdbe.json",
+    ("pdbe", "1jm7", "uniprot"): "xref_pdbe_1jm7_uniprot.json",
+}
 
 Handler = Callable[[httpx2.Request], Any]
 
@@ -82,15 +88,24 @@ def domain_responses() -> dict[str, Any]:
 
 
 @pytest.fixture
+def link_responses() -> dict[str, Any]:
+    """Real cross-reference answers, by file name: BRCA1's linked domains, its
+    (missing) links to PDBe, and PDBe structure 1JM7's links to UniProt."""
+    return {
+        name.removesuffix(".json"): load_fixture(name) for name in SAVED_LINKS.values()
+    }
+
+
+@pytest.fixture
 def fake_ebi(
     catalogue_response: Any, brca1_response: Any, domain_responses: dict[str, Any]
 ) -> Callable[..., EBISearchClient]:
     """Build a client whose requests go to a fake EBI Search.
 
-    The fake answers the domain list, global searches, single-domain searches
-    and requests for entries by ID from saved real answers. Pass `handler` to
-    answer searches and entry requests yourself, and `catalogue=False` to make
-    the domain list unavailable.
+    The fake answers the domain list, global searches, single-domain searches,
+    requests for entries by ID and cross-references from saved real answers.
+    Pass `handler` to answer searches and entry requests yourself, and
+    `catalogue=False` to make the domain list unavailable.
     """
 
     def saved_entries(request: httpx2.Request) -> httpx2.Response:
@@ -104,6 +119,18 @@ def fake_ebi(
         ]
         return httpx2.Response(200, json={"entries": entries})
 
+    def saved_links(request: httpx2.Request) -> httpx2.Response:
+        """Answer a cross-reference request from the saved answers, if any."""
+        before, _, after = request.url.path.partition("/xref")
+        domain, _, entry_id = before.rsplit("/", 3)[-3:]
+        target = after.strip("/") or None
+        name = SAVED_LINKS.get((domain, entry_id.lower(), target))
+        if name is not None:
+            return httpx2.Response(200, json=load_fixture(name))
+        return httpx2.Response(
+            200, json={"domains": []} if target is None else {"entries": []}
+        )
+
     def build(
         handler: Handler | None = None, *, catalogue: bool = True, **settings: Any
     ) -> EBISearchClient:
@@ -111,6 +138,8 @@ def fake_ebi(
             if "/entry/" in request.url.path:
                 if handler is not None:
                     return handler(request)
+                if "/xref" in request.url.path:
+                    return saved_links(request)
                 return saved_entries(request)
             if "query" not in request.url.params:
                 if catalogue:

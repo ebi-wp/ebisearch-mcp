@@ -22,3 +22,7 @@ class EBISearchTimeoutError(EBISearchUnavailableError):
 
 class UnexpectedResponseError(EBISearchError):
     """EBI Search answered, but not in the expected format or size."""
+
+
+class ResponseTooLargeError(UnexpectedResponseError):
+    """EBI Search's answer was larger than allowed."""

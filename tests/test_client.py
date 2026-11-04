@@ -16,6 +16,7 @@ from ebisearch_mcp.exceptions import (
     InvalidQueryError,
     UnexpectedResponseError,
 )
+from ebisearch_mcp.models.cross_references import MENTIONS_NOTE, ONE_WAY_NOTE
 
 pytestmark = pytest.mark.anyio
 
@@ -748,3 +749,339 @@ async def test_without_the_catalogue_get_entries_says_fields_may_be_missing(
         result = await client.get_entries("pdbe", ["1jm7"])
 
     assert any("only the common fields" in note for note in result.notes)
+
+
+# ---------- Cross-references ----------
+
+
+async def test_cross_references_list_linked_domains_most_links_first(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi() as client:
+        result = await client.get_cross_references("uniprot", ["P38398"])
+
+    [links] = result.results
+    assert links.id == "P38398"
+    assert links.target is None
+    assert links.linked_domains[0].domain == "interpro7_domain"
+    assert links.linked_domains[0].linked_entries == 14
+    assert ONE_WAY_NOTE in result.notes
+    assert result.not_found == []
+
+
+async def test_cross_references_into_a_target_return_linked_entries(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi() as client:
+        result = await client.get_cross_references("pdbe", ["1jm7"], "uniprot")
+
+    [links] = result.results
+    assert links.linked_domains == []
+    assert links.target is not None
+    assert [e.id for e in links.target.linked_entries] == ["P38398", "Q99728"]
+    assert links.target.mentioned_in == []
+    assert result.target_domain_name == "UniProtKB"
+    assert "gene_primary_name" in result.field_descriptions
+    assert ONE_WAY_NOTE not in result.notes
+
+
+async def test_with_no_links_the_target_is_searched_for_the_id(
+    fake_ebi: FakeEBI, link_responses: dict[str, Any], domain_responses: dict[str, Any]
+) -> None:
+    searches: list[httpx2.Request] = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if "/xref" in request.url.path:
+            return httpx2.Response(200, json=link_responses["xref_uniprot_P38398_pdbe"])
+        searches.append(request)
+        return httpx2.Response(200, json=domain_responses["pdbe"])
+
+    async with fake_ebi(answer) as client:
+        result = await client.get_cross_references("uniprot", ["P38398"], "pdbe")
+
+    target = result.results[0].target
+    assert target is not None
+    assert target.total_linked == 0
+    assert target.mentioned_in[0].id == "1jm7"
+    assert target.mentions_total == domain_responses["pdbe"]["hitCount"]
+    assert ONE_WAY_NOTE in result.notes
+    assert MENTIONS_NOTE in result.notes
+    [search] = searches
+    assert search.url.path.endswith("/pdbe")
+    assert search.url.params["query"] == '"P38398"'
+
+
+async def test_an_entry_is_not_listed_as_mentioning_itself(
+    fake_ebi: FakeEBI, domain_responses: dict[str, Any]
+) -> None:
+    no_links = {"entries": [{"id": "P38398", "referenceCount": 0, "references": []}]}
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if "/xref" in request.url.path:
+            return httpx2.Response(200, json=no_links)
+        return httpx2.Response(200, json=domain_responses["uniprot"])
+
+    async with fake_ebi(answer) as client:
+        result = await client.get_cross_references("uniprot", ["P38398"], "uniprot")
+
+    target = result.results[0].target
+    assert target is not None
+    ids = [entry.id for entry in target.mentioned_in]
+    assert "P38398" not in ids
+    assert target.mentions_total == domain_responses["uniprot"]["hitCount"] - 1
+
+
+@pytest.mark.parametrize("target", [None, "pdbe"])
+async def test_ids_that_do_not_exist_are_listed(
+    fake_ebi: FakeEBI, target: str | None
+) -> None:
+    async with fake_ebi() as client:
+        result = await client.get_cross_references(
+            "uniprot", ["P38398", "NOTREAL1"], target
+        )
+
+    assert [links.id for links in result.results] == ["P38398"]
+    assert result.not_found == ["NOTREAL1"]
+
+
+async def test_an_entry_whose_links_fail_is_reported_alongside_the_others(
+    fake_ebi: FakeEBI, link_responses: dict[str, Any]
+) -> None:
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if "P04637" in request.url.path:
+            return httpx2.Response(503)
+        return httpx2.Response(200, json=link_responses["xref_uniprot_P38398"])
+
+    async with fake_ebi(answer) as client:
+        result = await client.get_cross_references("uniprot", ["P38398", "P04637"])
+
+    assert [links.id for links in result.results] == ["P38398"]
+    [failure] = result.failures
+    assert failure.id == "P04637"
+    assert "server error" in failure.reason
+
+
+async def test_cross_references_ask_for_the_target_fields_and_page(
+    fake_ebi: FakeEBI,
+) -> None:
+    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+
+    async with fake_ebi(recorder) as client:
+        await client.get_cross_references(
+            "uniprot", ["A/B"], "pdbe", entries_per_page=5, start=10
+        )
+
+    [request] = recorder.requests
+    path = request.url.raw_path.decode().split("?")[0]
+    assert path.endswith("/uniprot/entry/A%2FB/xref/pdbe")
+    assert (request.url.params["size"], request.url.params["start"]) == ("5", "10")
+    assert "resolution" in request.url.params["fields"].split(",")
+
+
+@pytest.mark.parametrize(
+    ("domain", "ids", "options", "message"),
+    [
+        (" ", ["P38398"], {}, "Give the domain"),
+        ("uniprot", [" "], {}, "at least one entry ID"),
+        ("uniprot", [f"P{n}" for n in range(11)], {}, "at most 10"),
+        ("uniprot", ["X" * 101], {}, "at most 100 characters"),
+        ("uniprot", ["P38398"], {"start": 10}, "only used together with target"),
+        ("uniprot", ["P38398"], {"entries_per_page": 5}, "only used together"),
+        ("uniprot", ["P1", "P2"], {"target_domain": "pdbe", "start": 10}, "one entry"),
+        (
+            "uniprot",
+            ["P38398"],
+            {"target_domain": "pdbe", "entries_per_page": 51},
+            "between 1 and 50",
+        ),
+        (
+            "uniprot",
+            ["P38398"],
+            {"target_domain": "pdbe", "start": -1},
+            "start must be",
+        ),
+        ("uniprotkb", ["P38398"], {}, "Did you mean"),
+        ("uniprot", ["P38398"], {"target_domain": "pdb"}, "Target domain: Unknown"),
+        ("uniprot", ["P38398"], {"target_domain": "uniref"}, "group of domains"),
+    ],
+)
+async def test_invalid_cross_reference_requests_are_rejected_without_calling_ebi(
+    fake_ebi: FakeEBI,
+    domain: str,
+    ids: list[str],
+    options: dict[str, Any],
+    message: str,
+) -> None:
+    recorder = Recorder(httpx2.Response(200))
+
+    async with fake_ebi(recorder) as client:
+        with pytest.raises(InvalidQueryError, match=message):
+            await client.get_cross_references(domain, ids, **options)
+
+    assert recorder.requests == []
+
+
+async def test_linked_entries_per_call_are_capped(fake_ebi: FakeEBI) -> None:
+    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    ids = [f"P{n}" for n in range(10)]
+
+    async with fake_ebi(recorder) as client:
+        result = await client.get_cross_references(
+            "uniprot", ids, "pdbe", entries_per_page=50
+        )
+
+    assert {request.url.params["size"] for request in recorder.requests} == {"20"}
+    assert any("reduced to 20" in note for note in result.notes)
+
+
+async def test_cross_references_are_cached(
+    fake_ebi: FakeEBI, link_responses: dict[str, Any]
+) -> None:
+    recorder = Recorder(
+        httpx2.Response(200, json=link_responses["xref_uniprot_P38398"])
+    )
+
+    async with fake_ebi(recorder) as client:
+        await client.get_cross_references("uniprot", ["P38398"])
+        await client.get_cross_references("uniprot", ["P38398"])
+
+    assert len(recorder.requests) == 1
+
+
+async def test_without_the_catalogue_cross_references_say_fields_may_be_missing(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi(catalogue=False) as client:
+        result = await client.get_cross_references("pdbe", ["1jm7"], "uniprot")
+
+    assert result.results[0].target is not None
+    assert result.target_domain_name is None
+    assert any("only the common fields" in note for note in result.notes)
+
+
+# ---------- Answers too large with every field ----------
+
+
+def huge_unless_common_fields(small: Any) -> Callable[[httpx2.Request], Any]:
+    """Answers too large for the limit, unless only name and description are asked."""
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if request.url.params.get("fields") == "name,description":
+            return httpx2.Response(200, json=small)
+        return httpx2.Response(200, content=b"x" * 5_000)
+
+    return answer
+
+
+async def test_a_search_answer_too_large_is_retried_with_the_common_fields(
+    fake_ebi: FakeEBI,
+) -> None:
+    small = {"hitCount": 1, "entries": [{"id": "IPR1", "fields": {"name": ["BRCT"]}}]}
+
+    async with fake_ebi(
+        huge_unless_common_fields(small), max_response_bytes=2_000
+    ) as client:
+        result = await client.multi_search("brca1", ["pdbe"])
+
+    assert result.results[0].entries[0].fields == {"name": "BRCT"}
+    assert result.failures == []
+    assert any("too large for pdbe" in note for note in result.notes)
+
+
+async def test_linked_entries_too_large_are_retried_with_the_common_fields(
+    fake_ebi: FakeEBI,
+) -> None:
+    small = {
+        "entries": [
+            {
+                "referenceCount": 1,
+                "references": [{"id": "IPR1", "fields": {"name": ["BRCT"]}}],
+            }
+        ]
+    }
+
+    async with fake_ebi(
+        huge_unless_common_fields(small), max_response_bytes=2_000
+    ) as client:
+        result = await client.get_cross_references("uniprot", ["P38398"], "pdbe")
+
+    target = result.results[0].target
+    assert target is not None
+    assert target.linked_entries[0].fields == {"name": "BRCT"}
+    assert any("too large for pdbe" in note for note in result.notes)
+
+
+async def test_an_answer_still_too_large_is_reported_as_a_failure(
+    fake_ebi: FakeEBI,
+) -> None:
+    recorder = Recorder(httpx2.Response(200, content=b"x" * 5_000))
+
+    async with fake_ebi(recorder, max_response_bytes=2_000) as client:
+        result = await client.multi_search("brca1", ["pdbe"])
+
+    assert "larger than" in result.failures[0].reason
+    assert len(recorder.requests) == 2
+
+
+async def test_entries_mentioning_an_id_are_listed_once(
+    fake_ebi: FakeEBI, link_responses: dict[str, Any]
+) -> None:
+    rows = [{"id": "3pxb"}, {"id": "3pxb"}, {"id": "1t15"}, {"id": "3pxb"}]
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if "/xref" in request.url.path:
+            return httpx2.Response(200, json=link_responses["xref_uniprot_P38398_pdbe"])
+        return httpx2.Response(200, json={"hitCount": 4, "entries": rows})
+
+    async with fake_ebi(answer) as client:
+        result = await client.get_cross_references("uniprot", ["P38398"], "pdbe")
+
+    target = result.results[0].target
+    assert target is not None
+    assert [entry.id for entry in target.mentioned_in] == ["3pxb", "1t15"]
+    assert target.mentions_total == 2
+
+
+async def test_a_domain_too_large_once_gets_the_common_fields_straight_away(
+    fake_ebi: FakeEBI, link_responses: dict[str, Any]
+) -> None:
+    small = {"hitCount": 1, "entries": [{"id": "IPR1", "fields": {"name": ["BRCT"]}}]}
+    answer = huge_unless_common_fields(small)
+    requests: list[httpx2.Request] = []
+
+    def recorded(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        if "/xref" in request.url.path:
+            return httpx2.Response(200, json=link_responses["xref_pdbe_1jm7_uniprot"])
+        return answer(request)
+
+    async with fake_ebi(recorded, max_response_bytes=2_000) as client:
+        await client.multi_search("brca1", ["pdbe"])
+        later = await client.multi_search("bard1", ["pdbe"])
+        links = await client.get_cross_references("uniprot", ["P38398"], "pdbe")
+
+    assert [r.url.params["fields"] for r in requests[2:]] == [
+        "name,description",
+        "name,description",
+    ]
+    assert any("too large for pdbe" in note for note in later.notes)
+    assert any("too large for pdbe" in note for note in links.notes)
+
+
+async def test_a_domain_too_large_is_tried_with_every_field_again_later(
+    fake_ebi: FakeEBI, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    small = {"hitCount": 1, "entries": [{"id": "IPR1", "fields": {"name": ["BRCT"]}}]}
+    answer = huge_unless_common_fields(small)
+    requests: list[httpx2.Request] = []
+
+    def recorded(request: httpx2.Request) -> httpx2.Response:
+        requests.append(request)
+        return answer(request)
+
+    monkeypatch.setattr("ebisearch_mcp.client._TOO_LARGE_REMEMBERED_SECONDS", 0)
+    async with fake_ebi(recorded, max_response_bytes=2_000) as client:
+        await client.multi_search("brca1", ["pdbe"])
+        await client.multi_search("bard1", ["pdbe"])
+
+    assert len(requests) == 4

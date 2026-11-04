@@ -64,17 +64,27 @@ def setup_logging(settings: Settings) -> None:
     logging.basicConfig(level=settings.log_level, handlers=[handler], force=True)
 
 
+def outcome_of(succeeded: int, failed: int) -> str:
+    """The outcome of a call made of several parts (domains, entries): "partial"
+    when some parts failed, "failed" when all did."""
+    if not failed:
+        return "success"
+    return "partial" if succeeded else "failed"
+
+
 @contextmanager
 def log_tool_call(tool: str, **arguments: Any) -> Iterator[dict[str, Any]]:
     """Log one line per tool call: what was asked, the outcome and how long it took.
 
-    The tool can add details about its result to the dictionary it receives.
+    The tool can add details about its result to the dictionary it receives,
+    and set "outcome" there (see `outcome_of`) when parts of the call failed.
     """
     details: dict[str, Any] = {}
     outcome = "success"
     start = time.perf_counter()
     try:
         yield details
+        outcome = details.pop("outcome", outcome)
     except Exception as exc:
         outcome = "error"
         details["error_type"] = type(exc).__name__

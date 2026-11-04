@@ -94,3 +94,4 @@ async def test_every_call_is_logged(
     assert record.arguments["domains"] == ["uniprot", "uniref"]
     assert record.entries_returned == 10
     assert record.domains_failed == 1
+    assert record.outcome == "partial"

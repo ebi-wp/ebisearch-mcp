@@ -12,7 +12,7 @@ from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import InvalidQueryError
 from ebisearch_mcp.models.multi_search import MultiSearchResult
-from ebisearch_mcp.observability import log_tool_call
+from ebisearch_mcp.observability import log_tool_call, outcome_of
 
 TOOL_NAME = "ebisearch_multi_search"
 
@@ -103,4 +103,5 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["entries_returned"] = sum(r.returned for r in result.results)
             details["domains_searched"] = len(result.results)
             details["domains_failed"] = len(result.failures)
+            details["outcome"] = outcome_of(len(result.results), len(result.failures))
             return result

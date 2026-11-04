@@ -1,0 +1,77 @@
+{
+ "entries": [
+  {
+   "acc": "1jm7",
+   "id": "1jm7",
+   "source": "pdbe",
+   "referenceCount": 2,
+   "references": [
+    {
+     "acc": "P38398",
+     "id": "BRCA1_HUMAN",
+     "source": "uniprot",
+     "fields": {
+      "creation_date": [
+       "19941001"
+      ],
+      "descAltName": [
+       "RING finger protein 53",
+       "RING-type E3 ubiquitin transferase BRCA1"
+      ],
+      "descRecName": [
+       "Breast cancer type 1 susceptibility protein"
+      ],
+      "descSubName": [],
+      "gene_primary_name": [
+       "BRCA1"
+      ],
+      "last_modification_date": [
+       "20260610"
+      ],
+      "length": [
+       "1863"
+      ],
+      "organism_scientific_name": [
+       "Homo sapiens"
+      ],
+      "status": [
+       "Reviewed"
+      ]
+     }
+    },
+    {
+     "acc": "Q99728",
+     "id": "BARD1_HUMAN",
+     "source": "uniprot",
+     "fields": {
+      "creation_date": [
+       "20010221"
+      ],
+      "descAltName": [
+       "RING-type E3 ubiquitin transferase BARD1"
+      ],
+      "descRecName": [
+       "BRCA1-associated RING domain protein 1 BARD-1"
+      ],
+      "descSubName": [],
+      "gene_primary_name": [
+       "BARD1"
+      ],
+      "last_modification_date": [
+       "20260610"
+      ],
+      "length": [
+       "777"
+      ],
+      "organism_scientific_name": [
+       "Homo sapiens"
+      ],
+      "status": [
+       "Reviewed"
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}

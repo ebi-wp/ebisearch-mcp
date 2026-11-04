@@ -32,7 +32,8 @@ Typical use: ebisearch_global_search to see which domains have results,
 then ebisearch_multi_search on the domains relevant to the question, then
 ebisearch_get_entries for the full text of the entries needed to answer.
 Choose domains from ebisearch_global_search's results, not from prior
-knowledge."""
+knowledge. To find entries related to one you have (e.g. a protein's domains
+or structures), use ebisearch_get_cross_references."""
 
 
 def create_server(
