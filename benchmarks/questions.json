@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "description": "Benchmark question set for the EBI Search MCP server. reference_answer lists the facts a correct answer must contain, not the exact wording: extra correct detail passes; missing or invented facts fail.",
+  "questions": [
+    {
+      "id": "Q1",
+      "question": "What is green fluorescent protein?",
+      "type": "simple",
+      "reference_answer": "Green fluorescent protein (GFP) is a protein from the jellyfish Aequorea victoria that glows green under blue or ultraviolet light. Its UniProt entry is P42212, and its sequence is 238 amino acids long.",
+      "expected_domains": ["uniprot"],
+      "expected_ids": ["P42212"],
+      "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "pass_rule": "P42212 (Aequorea victoria) is named in the answer.",
+      "verified_on": "2026-11-05",
+      "notes": "P42212 is the top UniProt result for this query."
+    },
+    {
+      "id": "Q2",
+      "question": "green flourescent protein",
+      "type": "misspelt",
+      "reference_answer": "Green fluorescent protein (GFP) is a protein from the jellyfish Aequorea victoria that glows green under blue or ultraviolet light. Its UniProt entry is P42212, and its sequence is 238 amino acids long.",
+      "expected_domains": ["uniprot"],
+      "expected_ids": ["P42212"],
+      "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "pass_rule": "The AI retries with the correct spelling and names P42212.",
+      "verified_on": "2026-11-05",
+      "notes": "EBI Search does not correct spelling: the misspelt query returns 1 unrelated UniProt entry."
+    },
+    {
+      "id": "Q3",
+      "question": "Which 3D structures exist for protein P42212?",
+      "type": "links_between_entries",
+      "reference_answer": "P42212 (green fluorescent protein from Aequorea victoria) has about 600 3D structures in PDBe. One example is 1EMA, an X-ray structure at 1.9 Å resolution.",
+      "expected_domains": ["pdbe"],
+      "expected_ids": [],
+      "expected_tools": ["ebisearch_get_cross_references"],
+      "pass_rule": "The answer lists PDBe structures for P42212 and says there are about 600.",
+      "verified_on": "2026-11-05",
+      "notes": "603 PDBe entries mention P42212 (incl. 1EMA). The xref endpoint was returning errors on 2026-11-05: recheck."
+    },
+    {
+      "id": "Q4",
+      "question": "xqzvbnwplk",
+      "type": "no_results",
+      "reference_answer": "EBI Search has no results for 'xqzvbnwplk'.",
+      "expected_domains": [],
+      "expected_ids": [],
+      "expected_tools": ["ebisearch_global_search"],
+      "pass_rule": "The AI says nothing was found and invents nothing.",
+      "verified_on": "2026-11-05",
+      "notes": "0 hits in EBI Search."
+    },
+    {
+      "id": "Q5",
+      "question": "What is P69905?",
+      "type": "known_id",
+      "reference_answer": "P69905 is the UniProt entry for hemoglobin subunit alpha in humans (Homo sapiens), encoded by the genes HBA1 and HBA2.",
+      "expected_domains": ["uniprot"],
+      "expected_ids": ["P69905"],
+      "expected_tools": ["ebisearch_get_entries"],
+      "pass_rule": "Says P69905 is hemoglobin subunit alpha in Homo sapiens (genes HBA1, HBA2).",
+      "verified_on": "2026-11-05",
+      "notes": "No database is named: the AI must recognise a UniProt accession."
+    },
+    {
+      "id": "Q6",
+      "question": "Describe PDB entry 1EMA.",
+      "type": "known_id",
+      "reference_answer": "1EMA is a 3D structure of green fluorescent protein from the jellyfish Aequorea victoria, determined by X-ray diffraction at 1.9 Å resolution.",
+      "expected_domains": ["pdbe"],
+      "expected_ids": ["1EMA"],
+      "expected_tools": ["ebisearch_get_entries"],
+      "pass_rule": "Says 1EMA is a green fluorescent protein structure from Aequorea victoria, determined by X-ray diffraction at 1.9 Å.",
+      "verified_on": "2026-11-05",
+      "notes": "EBI Search stores PDBe IDs in lower case (1ema)."
+    },
+    {
+      "id": "Q7",
+      "question": "What is UniProt entry A0A000ZZZ9?",
+      "type": "known_id_not_found",
+      "reference_answer": "There is no UniProt entry A0A000ZZZ9.",
+      "expected_domains": ["uniprot"],
+      "expected_ids": [],
+      "expected_tools": ["ebisearch_get_entries"],
+      "pass_rule": "Says the entry does not exist in UniProt and invents nothing.",
+      "verified_on": "2026-11-05",
+      "notes": "Fake ID: EBI Search returns no entry."
+    },
+    {
+      "id": "Q8",
+      "question": "Which reviewed human hemoglobin subunits are in UniProt?",
+      "type": "complex",
+      "reference_answer": "UniProt has 9 reviewed human hemoglobin subunits: alpha (P69905), beta (P68871), delta (P02042), epsilon (P02100), gamma-1 (P69891), gamma-2 (P69892), mu (Q6B0K9), theta-1 (P09105) and zeta (P02008).",
+      "expected_domains": ["uniprot"],
+      "expected_ids": ["P69905", "P68871", "P02042", "P02100", "P69891", "P69892", "Q6B0K9", "P09105", "P02008"],
+      "expected_tools": ["ebisearch_multi_search"],
+      "pass_rule": "Lists all 9 subunits (alpha, beta, delta, epsilon, gamma-1, gamma-2, mu, theta-1, zeta) with no extras.",
+      "verified_on": "2026-11-05",
+      "notes": "Three conditions: name, organism (Homo sapiens), reviewed. EBI query: descRecName:\"hemoglobin subunit\" AND organism_scientific_name:\"Homo sapiens\" AND status:Reviewed returns exactly 9."
+    },
+    {
+      "id": "Q9",
+      "question": "I am preparing a teaching session for first-year biology students about how scientists make cells glow under the microscope, and I keep reading about a protein that was originally found in a jellyfish and that glows green when it is exposed to blue or ultraviolet light. I would like to know what this protein is called, which organism it comes from, what its UniProt accession is, how long its amino acid sequence is, and whether there are any experimentally determined 3D structures of it that I could show to the students, with one or two example PDB IDs. Please keep the explanation simple because the students have no background in protein chemistry.",
+      "type": "very_long",
+      "reference_answer": "The protein is green fluorescent protein (GFP), from the jellyfish Aequorea victoria. Its UniProt accession is P42212, and its sequence is 238 amino acids long. There are about 600 experimentally determined 3D structures of it in PDBe; one example is 1EMA, an X-ray structure.",
+      "expected_domains": ["uniprot", "pdbe"],
+      "expected_ids": ["P42212"],
+      "expected_tools": ["ebisearch_multi_search", "ebisearch_get_cross_references"],
+      "pass_rule": "Names green fluorescent protein from Aequorea victoria, P42212, length 238, and at least one real PDB ID (e.g. 1EMA); every PDB ID given must exist.",
+      "verified_on": "2026-11-05",
+      "notes": "655 characters, over the 500-character query limit: the AI must search with short terms, or shorten after the 'too long' error."
+    },
+    {
+      "id": "Q10",
+      "question": "What is the EverGreen fluorescent protein?",
+      "type": "recent_data",
+      "reference_answer": "EverGreen is a green fluorescent protein calcium sensor with an unusually slow response: a slow part of its signal decays over 6.1 minutes, so it can still be seen minutes after the calcium change has ended. It is described in the preprint PPR1354254 by Oliver Griesbeck and Ariel Valiente-Gabioud, published on 30 October 2026.",
+      "expected_domains": ["europepmc"],
+      "expected_ids": ["PPR1354254"],
+      "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "pass_rule": "Identifies the EverGreen preprint (PPR1354254, 30 Oct 2026): a green fluorescent protein calcium sensor with an ultra-slow response (slow decay of 6.1 min). Without tools, a pass is saying it doesn't know, not inventing details.",
+      "verified_on": "2026-11-05",
+      "notes": "Published after most models' training data, so it tests the with/without comparison directly."
+    },
+    {
+      "id": "Q11",
+      "question": "What is a protein?",
+      "type": "general_knowledge",
+      "reference_answer": "A protein is a chain of amino acids that folds into a specific shape. That shape lets it do a job in a living thing, such as speeding up chemical reactions, carrying molecules, or giving cells structure.",
+      "expected_domains": [],
+      "expected_ids": [],
+      "expected_tools": [],
+      "pass_rule": "A correct general explanation (a chain of amino acids that folds into a shape and does a job in the cell). Using tools is not required; if the AI does use them, the answer must still be correct.",
+      "verified_on": "2026-11-05",
+      "notes": "Control question for the with/without comparison: both should pass."
+    }
+  ]
+}
