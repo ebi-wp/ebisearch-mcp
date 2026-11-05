@@ -121,6 +121,7 @@ src/ebisearch_mcp/
 ├── models/            shapes of the data the tools return, and how EBI answers become them
 └── tools/             one file per MCP tool
 tests/                 mirrors src/; EBI Search is never called in normal test runs
+benchmarks/            benchmark question set; calls the real EBI Search, never part of CI tests or the image
 deploy/ebisearch-mcp/  Helm chart for dev, test and prod
 gitlab-ci/             CI helper scripts (versioning)
 ```
