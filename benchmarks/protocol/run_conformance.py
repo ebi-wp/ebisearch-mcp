@@ -13,7 +13,7 @@ From the project folder:
 Practice runs are saved in benchmarks/protocol/results/local/ (not committed);
 kept runs in benchmarks/protocol/results/. The server is started on a free port and
 stopped afterwards, unless --url points at one that is already running.
-Needs Node.js, for npx.
+The official test runs with npx, from the nodejs-wheel dev dependency.
 """
 
 import argparse
@@ -86,7 +86,7 @@ def main() -> int:
     args = parser.parse_args()
 
     if shutil.which("npx") is None:
-        sys.exit("Node.js is needed to run the conformance test (npx not found).")
+        sys.exit("npx not found: run this with uv run, after uv sync.")
 
     server = None
     url = args.url
@@ -160,13 +160,17 @@ def _wait_for_server(url: str, seconds: float = 30) -> str | None:
 def _git_describe() -> str | None:
     """The checkout's code, e.g. v0.5.0-1-g3076d5c-dirty: one commit after
     v0.5.0, at commit 3076d5c, with uncommitted changes."""
-    result = subprocess.run(
-        ["git", "describe", "--tags", "--always", "--dirty"],
-        cwd=PROTOCOL,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    try:
+        result = subprocess.run(
+            ["git", "describe", "--tags", "--always", "--dirty"],
+            cwd=PROTOCOL,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except FileNotFoundError:
+        # CI's image has no git, but GitLab gives the commit.
+        return os.environ.get("CI_COMMIT_SHORT_SHA")
     return result.stdout.strip() or None
 
 
@@ -327,6 +331,8 @@ def _report(summary: dict) -> str:
         f"  our tools: {sum(c['passed'] is True for c in tool_checks)} of "
         f"{len(tool_checks)} checks passed",
     ]
+    if not summary["scenarios"]:
+        lines.append("  the official test did not run: see its output above")
     not_counted = sum(c["passed"] is None for c in tool_checks)
     if not_counted:
         lines.append(
