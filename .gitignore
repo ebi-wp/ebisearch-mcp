@@ -38,3 +38,6 @@ htmlcov/
 # CI caches
 .uv-cache/
 .trivy-cache/
+
+# Benchmark practice runs (kept runs go in benchmarks/<level>/results/)
+benchmarks/*/results/local/
