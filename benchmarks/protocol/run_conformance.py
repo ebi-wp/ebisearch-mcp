@@ -47,8 +47,18 @@ BASELINE = PROTOCOL / "conformance-baseline.yml"
 RESULTS = PROTOCOL / "results"
 # The tool names each result folder server-<scenario>-<timestamp>.
 _RESULT_DIR = re.compile(r"^server-(?P<scenario>.+)-\d{4}-\d{2}-\d{2}T[\d-]+Z$")
-# One good and one bad call per tool. "answer" means a result that matches the
-# tool's declared output format; "error" means an error message for the AI.
+# How our tools say that EBI Search itself is down (see client.py). A check that
+# fails only for this reason is not a fault in our tools, so it is not counted.
+_EBI_UNAVAILABLE = (
+    "EBI Search had a server error",
+    "EBI Search did not answer in time",
+    "EBI Search could not be reached",
+    "EBI Search is receiving too many requests",
+)
+# One good and one bad call per tool. "answer" means a result with data that
+# matches the tool's declared output format; "error" means an error message for
+# the AI. An answer can also come back "partial" (EBI Search failed for part of
+# it) or "empty" (nothing found).
 TOOL_CHECKS: list[tuple[str, dict[str, Any], str]] = [
     (global_search.TOOL_NAME, {"query": "green fluorescent protein"}, "answer"),
     (global_search.TOOL_NAME, {"query": ""}, "error"),
@@ -95,9 +105,7 @@ def main() -> int:
         server_version = _wait_for_server(url)
         with tempfile.TemporaryDirectory() as raw_results:
             exit_code = _run_conformance(url, Path(raw_results))
-            summary = _summarise(
-                Path(raw_results), url, server_version, server_code, exit_code
-            )
+            summary = _summarise(Path(raw_results), url, server_version, server_code)
         tools_listed, summary["tool_checks"] = asyncio.run(_check_tools(url))
     finally:
         if server is not None:
@@ -107,11 +115,16 @@ def main() -> int:
     summary["untested_tools"] = sorted(
         tools_listed - {tool for tool, _, _ in TOOL_CHECKS}
     )
-    summary["ok"] = (
-        summary["ok"]
-        and all(check["passed"] for check in summary["tool_checks"])
-        and not summary["untested_tools"]
-    )
+    if (
+        exit_code != 0
+        or any(check["passed"] is False for check in summary["tool_checks"])
+        or summary["untested_tools"]
+    ):
+        summary["result"] = "PROBLEMS FOUND"
+    elif any(check["passed"] is None for check in summary["tool_checks"]):
+        summary["result"] = "EBI SEARCH UNAVAILABLE"
+    else:
+        summary["result"] = "OK"
 
     folder = RESULTS if args.keep else RESULTS / "local"
     folder.mkdir(parents=True, exist_ok=True)
@@ -120,7 +133,9 @@ def main() -> int:
     path.write_text(json.dumps(summary, indent=2) + "\n")
 
     print(f"\n{_report(summary)}\nSaved to {path.relative_to(PROTOCOL.parent.parent)}")
-    return 0 if summary["ok"] else 1
+    return {"OK": 0, "PROBLEMS FOUND": 1, "EBI SEARCH UNAVAILABLE": 2}[
+        summary["result"]
+    ]
 
 
 def _free_port() -> int:
@@ -178,28 +193,67 @@ async def _check_tools(url: str) -> tuple[set[str], list[dict[str, Any]]]:
         listed = {tool.name for tool in (await client.list_tools()).tools}
         for tool, arguments, expected in TOOL_CHECKS:
             started = time.monotonic()
-            message = None
+            check: dict[str, Any] = {"message": None}
             try:
                 # The client also checks the answer against the tool's output format.
                 result = await client.call_tool(tool, arguments)
             except Exception as error:
-                got, message = "exception", str(error)
+                check |= {"got": "exception", "message": str(error)}
             else:
-                got = "error" if result.is_error else "answer"
-                if result.is_error and result.content:
-                    message = result.content[0].text
+                if result.is_error:
+                    text = result.content[0].text if result.content else None
+                    check |= {"got": "error", "message": text}
+                else:
+                    check |= _describe_answer(result.structured_content or {})
+            reasons = [check["message"] or "", *check.get("failures", [])]
+            ebi_down = check["got"] != expected and any(
+                reason.removeprefix(f"Error executing tool {tool}: ").startswith(
+                    _EBI_UNAVAILABLE
+                )
+                for reason in reasons
+            )
             checks.append(
                 {
                     "tool": tool,
                     "arguments": arguments,
                     "expected": expected,
-                    "got": got,
-                    "passed": got == expected,
+                    # None: not counted, because EBI Search was down.
+                    "passed": None if ebi_down else check["got"] == expected,
                     "seconds": round(time.monotonic() - started, 1),
-                    "message": message,
                 }
+                | check
             )
     return listed, checks
+
+
+def _describe_answer(answer: dict[str, Any]) -> dict[str, Any]:
+    """Sum up an answer: its size, the first IDs in it, and any failures."""
+    ids: list[str] = []
+
+    def collect(value: Any) -> None:
+        if isinstance(value, dict):
+            if isinstance(value.get("id"), str) and value["id"] not in ids:
+                ids.append(value["id"])
+            for item in value.values():
+                collect(item)
+        elif isinstance(value, list):
+            for item in value:
+                collect(item)
+
+    collect(answer)
+    failures = [f["reason"] for f in answer.get("failures", [])]
+    if failures:
+        got = "partial"
+    elif ids:
+        got = "answer"
+    else:
+        got = "empty"
+    return {
+        "got": got,
+        "answer_size": len(json.dumps(answer)),
+        "answer_ids": ids[:5],
+        "failures": failures,
+    }
 
 
 def _summarise(
@@ -207,7 +261,6 @@ def _summarise(
     url: str,
     server_version: str | None,
     server_code: str | None,
-    exit_code: int,
 ) -> dict:
     expected = _expected_failures()
     scenarios = []
@@ -246,7 +299,7 @@ def _summarise(
         "server_url": url,
         "server_version": server_version,
         "server_code": server_code,
-        "ok": exit_code == 0,
+        "result": None,  # set once our tools are checked too
         "passed": named("passed"),
         "expected_failures": named("expected_failure"),
         "unexpected_failures": named("unexpected_failure"),
@@ -268,12 +321,18 @@ def _expected_failures() -> set[str]:
 def _report(summary: dict) -> str:
     tool_checks = summary["tool_checks"]
     lines = [
-        f"Conformance: {'OK' if summary['ok'] else 'PROBLEMS FOUND'}",
+        f"Conformance: {summary['result']}",
         f"  official test: {len(summary['passed'])} passed, "
         f"{len(summary['expected_failures'])} expected failures",
-        f"  our tools: {sum(c['passed'] for c in tool_checks)} of "
+        f"  our tools: {sum(c['passed'] is True for c in tool_checks)} of "
         f"{len(tool_checks)} checks passed",
     ]
+    not_counted = sum(c["passed"] is None for c in tool_checks)
+    if not_counted:
+        lines.append(
+            f"  not counted: {not_counted} checks, because EBI Search was down; "
+            "run again later"
+        )
     if summary["unexpected_failures"]:
         lines.append(f"  NEW failures: {', '.join(summary['unexpected_failures'])}")
     if summary["stale_baseline"]:
@@ -282,10 +341,11 @@ def _report(summary: dict) -> str:
             + ", ".join(summary["stale_baseline"])
         )
     for check in tool_checks:
-        if not check["passed"]:
+        if check["passed"] is False:
+            reason = check["message"] or "; ".join(check.get("failures", []))
             lines.append(
                 f"  FAILED: {check['tool']} {check['arguments']}: expected "
-                f"{check['expected']}, got {check['got']} ({check['message']})"
+                f"{check['expected']}, got {check['got']} ({reason})"
             )
     if summary["untested_tools"]:
         lines.append(
