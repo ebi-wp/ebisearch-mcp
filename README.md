@@ -135,7 +135,7 @@ uv run pytest               # run the tests
 uv run ruff check           # check the code for problems
 uv run ruff format          # format the code
 uv audit --locked --preview-features audit-command   # check dependencies for known vulnerabilities
-uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test (needs Node.js); --keep saves a run to commit
+uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search (needs Node.js); --keep saves a run to commit
 ```
 
 Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays
