@@ -3,7 +3,8 @@
 # Follows the DocBot pipeline (BuildKit image builds, versions from commit
 # messages, release tags), with extra quality and security checks:
 #
-#   Merge requests: lint, tests, dependency audit, secret detection, image build
+#   Merge requests: lint, tests, conformance, dependency audit, secret detection,
+#                   image build
 #   main branch:    the same checks, then version -> build and push image
 #                   -> scan image -> tag release
 #
@@ -72,6 +73,21 @@ unit_tests:
     when: always
     reports:
       junit: report.xml
+
+# The official MCP conformance test, plus a good and a bad call to each tool on
+# the real EBI Search (see benchmarks/protocol/). Exit code 2 means EBI Search
+# was down, so our tools could not be checked: a warning, not a failure.
+conformance:
+  extends: .uv
+  stage: test
+  script:
+    - uv run python benchmarks/protocol/run_conformance.py
+  allow_failure:
+    exit_codes: [2]
+  artifacts:
+    when: always
+    paths:
+      - benchmarks/protocol/results/local/
 
 dependency_audit:
   extends: .uv

@@ -1,0 +1,33 @@
+# Conformance scenarios this server is expected to fail, and why.
+# The test fails the run if any other scenario fails, or if one listed here
+# starts passing (then remove it from this list).
+server:
+  # Prompts, resources and their subscriptions: this server offers neither.
+  # These scenarios look for test prompts and resources of MCP's demo server.
+  - prompts-get-simple
+  - prompts-get-with-args
+  - prompts-get-embedded-resource
+  - prompts-get-with-image
+  - resources-read-text
+  - resources-read-binary
+  - resources-templates-read
+  - resources-subscribe
+  - resources-unsubscribe
+  # Image, audio and embedded content: these scenarios call demo tools that
+  # this server does not have; its tools return text and structured data.
+  - tools-call-image
+  - tools-call-audio
+  - tools-call-embedded-resource
+  - tools-call-mixed-content
+  # Asking the client's model or user mid-call (sampling, elicitation): not used.
+  - tools-call-sampling
+  - tools-call-elicitation
+  - elicitation-sep1034-defaults
+  - elicitation-sep1330-enums
+  # Optional features not switched on: logging, completions, progress updates.
+  - logging-set-level
+  - tools-call-with-logging
+  - completion-complete
+  - tools-call-with-progress
+  # Only a warning: the server gives each connection a session ID.
+  - server-sse-multiple-streams

@@ -1,0 +1,467 @@
+{
+  "tool": "mcp-conformance",
+  "tool_version": "0.1.16",
+  "level": "protocol",
+  "run_at": "2026-11-06T10:19Z",
+  "server_url": "http://127.0.0.1:53875/mcp",
+  "server_version": "0.0.0",
+  "server_code": "v0.5.0-7-gdea7b55",
+  "result": "OK",
+  "passed": [
+    "dns-rebinding-protection",
+    "ping",
+    "prompts-list",
+    "resources-list",
+    "server-initialize",
+    "tools-call-error",
+    "tools-call-simple-text",
+    "tools-list"
+  ],
+  "expected_failures": [
+    "completion-complete",
+    "elicitation-sep1034-defaults",
+    "elicitation-sep1330-enums",
+    "logging-set-level",
+    "prompts-get-embedded-resource",
+    "prompts-get-simple",
+    "prompts-get-with-args",
+    "prompts-get-with-image",
+    "resources-read-binary",
+    "resources-read-text",
+    "resources-subscribe",
+    "resources-templates-read",
+    "resources-unsubscribe",
+    "server-sse-multiple-streams",
+    "tools-call-audio",
+    "tools-call-elicitation",
+    "tools-call-embedded-resource",
+    "tools-call-image",
+    "tools-call-mixed-content",
+    "tools-call-sampling",
+    "tools-call-with-logging",
+    "tools-call-with-progress"
+  ],
+  "unexpected_failures": [],
+  "stale_baseline": [],
+  "scenarios": [
+    {
+      "scenario": "completion-complete",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32601: Method not found"
+      ]
+    },
+    {
+      "scenario": "dns-rebinding-protection",
+      "status": "passed",
+      "checks_passed": 2,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "scenario": "elicitation-sep1034-defaults",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Server did not request elicitation from client"
+      ]
+    },
+    {
+      "scenario": "elicitation-sep1330-enums",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Server did not request elicitation from client"
+      ]
+    },
+    {
+      "scenario": "logging-set-level",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32601: Method not found"
+      ]
+    },
+    {
+      "scenario": "ping",
+      "status": "passed",
+      "checks_passed": 1,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "scenario": "prompts-get-embedded-resource",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error 0: Unknown prompt: test_prompt_with_embedded_resource"
+      ]
+    },
+    {
+      "scenario": "prompts-get-simple",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error 0: Unknown prompt: test_simple_prompt"
+      ]
+    },
+    {
+      "scenario": "prompts-get-with-args",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error 0: Unknown prompt: test_prompt_with_arguments"
+      ]
+    },
+    {
+      "scenario": "prompts-get-with-image",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error 0: Unknown prompt: test_prompt_with_image"
+      ]
+    },
+    {
+      "scenario": "prompts-list",
+      "status": "passed",
+      "checks_passed": 1,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "scenario": "resources-list",
+      "status": "passed",
+      "checks_passed": 1,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "scenario": "resources-read-binary",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32602: Unknown resource: test://static-binary"
+      ]
+    },
+    {
+      "scenario": "resources-read-text",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32602: Unknown resource: test://static-text"
+      ]
+    },
+    {
+      "scenario": "resources-subscribe",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32601: Method not found"
+      ]
+    },
+    {
+      "scenario": "resources-templates-read",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32602: Unknown resource: test://template/123/data"
+      ]
+    },
+    {
+      "scenario": "resources-unsubscribe",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32601: Method not found"
+      ]
+    },
+    {
+      "scenario": "server-initialize",
+      "status": "passed",
+      "checks_passed": 1,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "scenario": "server-sse-multiple-streams",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 0,
+      "warnings": 1,
+      "messages": [
+        "Server provides session ID for multiple streams test"
+      ]
+    },
+    {
+      "scenario": "tools-call-audio",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "No audio content found"
+      ]
+    },
+    {
+      "scenario": "tools-call-elicitation",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Server did not request elicitation from client"
+      ]
+    },
+    {
+      "scenario": "tools-call-embedded-resource",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "No resource content found"
+      ]
+    },
+    {
+      "scenario": "tools-call-error",
+      "status": "passed",
+      "checks_passed": 1,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "scenario": "tools-call-image",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "No image content found"
+      ]
+    },
+    {
+      "scenario": "tools-call-mixed-content",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Expected multiple content items; Missing image content; Missing resource content"
+      ]
+    },
+    {
+      "scenario": "tools-call-sampling",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Server did not request sampling from client"
+      ]
+    },
+    {
+      "scenario": "tools-call-simple-text",
+      "status": "passed",
+      "checks_passed": 1,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    },
+    {
+      "scenario": "tools-call-with-logging",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "Failed: MCP error -32601: Method not found"
+      ]
+    },
+    {
+      "scenario": "tools-call-with-progress",
+      "status": "expected_failure",
+      "checks_passed": 0,
+      "checks_failed": 1,
+      "warnings": 0,
+      "messages": [
+        "No progress notifications received"
+      ]
+    },
+    {
+      "scenario": "tools-list",
+      "status": "passed",
+      "checks_passed": 1,
+      "checks_failed": 0,
+      "warnings": 0,
+      "messages": []
+    }
+  ],
+  "tool_checks": [
+    {
+      "tool": "ebisearch_global_search",
+      "arguments": {
+        "query": "green fluorescent protein"
+      },
+      "expected": "answer",
+      "passed": true,
+      "seconds": 6.4,
+      "message": null,
+      "got": "answer",
+      "answer_size": 12813,
+      "answer_ids": [
+        "europepmc",
+        "rnacentral-litscan",
+        "biostudies-literature",
+        "emblstandard",
+        "pdbe"
+      ],
+      "failures": []
+    },
+    {
+      "tool": "ebisearch_global_search",
+      "arguments": {
+        "query": ""
+      },
+      "expected": "error",
+      "passed": true,
+      "seconds": 0.0,
+      "message": "Error executing tool ebisearch_global_search: The search text is empty. Please adjust the search and try again.",
+      "got": "error"
+    },
+    {
+      "tool": "ebisearch_multi_search",
+      "arguments": {
+        "query": "green fluorescent protein",
+        "domains": [
+          "uniprot"
+        ]
+      },
+      "expected": "answer",
+      "passed": true,
+      "seconds": 0.6,
+      "message": null,
+      "got": "answer",
+      "answer_size": 4579,
+      "answer_ids": [
+        "P42212",
+        "P0DM59",
+        "Q9U6Y4",
+        "Q9U6Y5",
+        "Q9GZ28"
+      ],
+      "failures": []
+    },
+    {
+      "tool": "ebisearch_multi_search",
+      "arguments": {
+        "query": "gfp",
+        "domains": []
+      },
+      "expected": "error",
+      "passed": true,
+      "seconds": 0.0,
+      "message": "Error executing tool ebisearch_multi_search: 1 validation error for ebisearch_multi_searchArguments\ndomains\n  List should have at least 1 item after validation, not 0 [type=too_short, input_value=[], input_type=list]\n    For further information visit https://errors.pydantic.dev/2.13/v/too_short",
+      "got": "error"
+    },
+    {
+      "tool": "ebisearch_get_entries",
+      "arguments": {
+        "domain": "uniprot",
+        "ids": [
+          "P42212"
+        ]
+      },
+      "expected": "answer",
+      "passed": true,
+      "seconds": 0.1,
+      "message": null,
+      "got": "answer",
+      "answer_size": 790,
+      "answer_ids": [
+        "P42212"
+      ],
+      "failures": []
+    },
+    {
+      "tool": "ebisearch_get_entries",
+      "arguments": {
+        "domain": "not_a_domain",
+        "ids": [
+          "P42212"
+        ]
+      },
+      "expected": "error",
+      "passed": true,
+      "seconds": 0.0,
+      "message": "Error executing tool ebisearch_get_entries: Unknown domain 'not_a_domain'. Did you mean: interpro7_domain? Please adjust the request and try again.",
+      "got": "error"
+    },
+    {
+      "tool": "ebisearch_get_cross_references",
+      "arguments": {
+        "domain": "uniprot",
+        "ids": [
+          "P42212"
+        ]
+      },
+      "expected": "answer",
+      "passed": true,
+      "seconds": 0.2,
+      "message": null,
+      "got": "answer",
+      "answer_size": 1837,
+      "answer_ids": [
+        "P42212"
+      ],
+      "failures": []
+    },
+    {
+      "tool": "ebisearch_get_cross_references",
+      "arguments": {
+        "domain": "not_a_domain",
+        "ids": [
+          "P42212"
+        ]
+      },
+      "expected": "error",
+      "passed": true,
+      "seconds": 0.0,
+      "message": "Error executing tool ebisearch_get_cross_references: Unknown domain 'not_a_domain'. Did you mean: interpro7_domain? Please adjust the request and try again.",
+      "got": "error"
+    }
+  ],
+  "untested_tools": []
+}

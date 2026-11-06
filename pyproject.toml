@@ -1,6 +1,7 @@
 [project]
 name = "ebisearch-mcp"
-version = "0.1.0"
+# Releases get their version from CI (see Dockerfile); 0.0.0 means unreleased code.
+version = "0.0.0"
 description = "MCP server giving AI agents access to EBI Search"
 readme = "README.md"
 authors = [
@@ -24,6 +25,7 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "nodejs-wheel>=24,<25",
     "pytest>=9.1.1",
     "ruff>=0.16.8",
 ]
