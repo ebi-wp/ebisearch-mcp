@@ -46,6 +46,9 @@ variables:
     UV_CACHE_DIR: $CI_PROJECT_DIR/.uv-cache
     UV_LINK_MODE: copy
     UV_PYTHON_DOWNLOADS: never
+    # Keep the environment out of the project folder: it includes Node.js (many
+    # files), which git fails to clean up before the next job on the runner.
+    UV_PROJECT_ENVIRONMENT: /tmp/venv
   cache:
     key:
       files:
