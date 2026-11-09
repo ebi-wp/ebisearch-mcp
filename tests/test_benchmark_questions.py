@@ -1,4 +1,4 @@
-"""Checks that benchmarks/questions.json is well formed. EBI Search is not called."""
+"""Checks that benchmarks/agent/questions.json is well formed (no EBI Search calls)."""
 
 import json
 from datetime import date
@@ -14,7 +14,9 @@ from ebisearch_mcp.tools import (
     multi_search,
 )
 
-QUESTIONS_FILE = Path(__file__).parent.parent / "benchmarks" / "questions.json"
+QUESTIONS_FILE = (
+    Path(__file__).parent.parent / "benchmarks" / "agent" / "questions.json"
+)
 FIELDS = {
     "id",
     "question",
