@@ -63,6 +63,13 @@ _FALLBACK_NOTE = (
     "fields (name, description) were requested; entries may have more fields. "
     "Try again later for all fields."
 )
+# First note when no domain could be searched, so the AI does not answer as if
+# its answer came from EBI data.
+_NOTHING_RETRIEVED_NOTE = (
+    "No entries were retrieved: every domain failed (see failures). Do not "
+    "present an answer as coming from EBI data; tell the user the search could "
+    "not be completed, or try again."
+)
 _TOO_LARGE_NOTE = (
     "EBI Search's answer with every field was too large for {}, so only the "
     "common fields (name, description) were requested there. "
@@ -258,6 +265,8 @@ class EBISearchClient:
                 raise outcome
         if reduced:
             notes.append(_TOO_LARGE_NOTE.format(", ".join(reduced)))
+        if not results:
+            notes.insert(0, _NOTHING_RETRIEVED_NOTE)
 
         return MultiSearchResult(
             query=query,

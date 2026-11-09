@@ -21,3 +21,14 @@ def test_descriptions_cover_only_fields_in_use() -> None:
     assert describe_fields({"name": "Name", "other": "Other"}, entry.fields) == {
         "name": "Name"
     }
+
+
+def test_entry_dates_are_described_as_database_dates() -> None:
+    descriptions = describe_fields(
+        {"creation_date": "Creation date", "last_modification_date": "Last change"},
+        ["creation_date", "last_modification_date"],
+    )
+
+    assert descriptions["creation_date"].startswith("Creation date (when this entry")
+    assert "not a date in the biology" in descriptions["creation_date"]
+    assert "last changed in the database" in descriptions["last_modification_date"]

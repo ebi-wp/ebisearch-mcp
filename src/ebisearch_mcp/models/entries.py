@@ -68,13 +68,23 @@ def build_entry(
     )
 
 
+# EBI Search describes these only as "Creation date" and "Last modification
+# date", which the AI read as dates in the biology (e.g. when a protein was
+# sequenced).
+_ENTRY_DATE_NOTES = {
+    "creation_date": " (when this entry was added to the database, not a date "
+    "in the biology)",
+    "last_modification_date": " (when this entry was last changed in the database)",
+}
+
+
 def describe_fields(
     field_descriptions: dict[str, str], used: Iterable[str]
 ) -> dict[str, str]:
     """Descriptions of only the fields in use."""
     used = set(used)
     return {
-        name: description
+        name: description + _ENTRY_DATE_NOTES.get(name, "")
         for name, description in field_descriptions.items()
         if name in used
     }
