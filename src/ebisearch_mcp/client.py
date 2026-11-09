@@ -603,6 +603,11 @@ class EBISearchClient:
                     reduced.append(entry_id)
             elif outcome is None:
                 not_found.append(entry_id)
+            elif isinstance(outcome, InvalidQueryError):
+                # EBI Search rejected the request itself (e.g. an unknown domain
+                # when the catalogue is unavailable), which is the same for
+                # every entry: an error to fix, not one entry's failure.
+                raise outcome
             elif isinstance(outcome, EBISearchError):
                 failures.append(EntryFailure(id=entry_id, reason=str(outcome)))
             else:
