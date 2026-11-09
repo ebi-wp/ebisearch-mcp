@@ -99,6 +99,8 @@ async def test_the_ai_gets_every_domain_when_ebi_cannot_count(
     data = result.structured_content
     assert result.is_error is False
     assert data["counts_available"] is False
+    assert data["total_hits"] is None
+    assert list(data).index("notes") < list(data).index("unavailable_domains")
     assert len(data["unavailable_domains"]) > 100
     assert "description" in data["unavailable_domains"][0]
     [record] = [r for r in caplog.records if r.getMessage() == "tool call"]

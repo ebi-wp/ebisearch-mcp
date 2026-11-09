@@ -15,8 +15,9 @@ name and a short description, and categories use readable group names, so the
 AI can choose domains from EBI Search's own descriptions.
 
 When EBI Search cannot count at all (it is too slow or failing), the result
-lists every domain from the catalogue as unavailable instead, with no counts,
-so domains are still chosen from EBI Search's own list.
+lists every domain from the catalogue as unavailable instead, with no counts
+(null, not 0, which would read as "no results"), so domains are still chosen
+from EBI Search's own list.
 """
 
 from typing import Any, Self
@@ -56,10 +57,22 @@ class GlobalSearchResult(BaseModel):
     """Which EBI Search domains have results for a query, and how many."""
 
     query: str = Field(description="The search text that was used.")
-    total_hits: int = Field(
-        description="Total matching entries across the domains that were counted."
+    # Before the counts, so the AI reads them first.
+    counts_available: bool = Field(
+        description="False when EBI Search could not count hits this time. That "
+        "does not mean there are no results: `unavailable_domains` then lists "
+        "every domain, to choose from by description and search with "
+        "ebisearch_multi_search."
     )
-    domains_with_hits: int = Field(description="Number of domains with results.")
+    notes: list[str] = Field(description="Anything else to know about this answer.")
+    total_hits: int | None = Field(
+        description="Total matching entries across the domains that were counted; "
+        "null when hits could not be counted."
+    )
+    domains_with_hits: int | None = Field(
+        description="Number of domains with results; null when hits could not be "
+        "counted."
+    )
     domains: list[DomainHits] = Field(
         description="Every domain with results, most hits first. Domains that are "
         "not listed here or in unavailable_domains have no results for this query."
@@ -68,11 +81,6 @@ class GlobalSearchResult(BaseModel):
         description="Domains EBI Search could not count this time. They may have "
         "results: search them directly or try again later."
     )
-    counts_available: bool = Field(
-        description="False when EBI Search could not count hits at all; then "
-        "`unavailable_domains` lists every domain, to choose from by description."
-    )
-    notes: list[str] = Field(description="Anything else to know about this answer.")
 
     @classmethod
     def from_ebi_response(
@@ -101,12 +109,12 @@ class GlobalSearchResult(BaseModel):
 
         return cls(
             query=query,
+            counts_available=True,
+            notes=[],
             total_hits=sum(domain.hit_count for domain in domains),
             domains_with_hits=len(domains),
             domains=domains,
             unavailable_domains=unavailable,
-            counts_available=True,
-            notes=[],
         )
 
     @classmethod
@@ -131,16 +139,18 @@ class GlobalSearchResult(BaseModel):
         unavailable.sort(key=lambda domain: domain.id)
         return cls(
             query=query,
-            total_hits=0,
-            domains_with_hits=0,
-            domains=[],
-            unavailable_domains=unavailable,
             counts_available=False,
             notes=[
-                f"{reason} Hit counts are unavailable, so every EBI Search domain "
-                "is listed: choose the domains relevant to the question by their "
-                "descriptions and search them with ebisearch_multi_search."
+                f"{reason} Hits could not be counted this time. This does not mean "
+                "there are no results, and searching domains usually still works: "
+                "choose the domains relevant to the question from "
+                "unavailable_domains by their descriptions and search them with "
+                "ebisearch_multi_search."
             ],
+            total_hits=None,
+            domains_with_hits=None,
+            domains=[],
+            unavailable_domains=unavailable,
         )
 
 

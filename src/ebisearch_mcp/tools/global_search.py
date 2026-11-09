@@ -52,9 +52,11 @@ def register(server: MCPServer, settings: Settings) -> None:
         this time and may have results. Each domain's `id` is the name to use
         when searching that domain.
 
-        If EBI Search cannot count hits at all, `counts_available` is false and
-        `unavailable_domains` lists every domain: choose from their
-        descriptions instead.
+        If EBI Search cannot count hits this time, `counts_available` is false,
+        the counts are null and `unavailable_domains` lists every domain. That
+        does not mean there are no results, and searching domains usually
+        still works: choose the relevant domains by their descriptions and
+        search them with ebisearch_multi_search.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
 
