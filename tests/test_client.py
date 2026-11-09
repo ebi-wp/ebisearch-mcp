@@ -504,6 +504,22 @@ async def test_one_failing_domain_does_not_fail_the_others(
     [failure] = result.failures
     assert failure.domain == "pdbe"
     assert "server error" in failure.reason
+    assert not any("No entries were retrieved" in note for note in result.notes)
+
+
+async def test_when_every_domain_fails_the_ai_is_told_nothing_was_retrieved(
+    fake_ebi: FakeEBI,
+) -> None:
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(503)
+
+    async with fake_ebi(answer) as client:
+        result = await client.multi_search("brca1", ["uniprot", "pdbe"])
+
+    assert result.results == []
+    assert len(result.failures) == 2
+    assert result.notes[0].startswith("No entries were retrieved")
+    assert "Do not present an answer as coming from EBI data" in result.notes[0]
 
 
 async def test_without_the_catalogue_every_name_is_tried(fake_ebi: FakeEBI) -> None:
