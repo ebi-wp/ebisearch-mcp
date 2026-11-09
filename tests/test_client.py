@@ -964,6 +964,19 @@ async def test_cross_references_are_cached(
     assert len(recorder.requests) == 1
 
 
+async def test_without_the_catalogue_an_unknown_domain_is_an_error_from_ebi(
+    fake_ebi: FakeEBI,
+) -> None:
+    rejected = {"diagnostics": {"message": "Invalid domain parameter"}}
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(400, json=rejected)
+
+    async with fake_ebi(answer, catalogue=False) as client:
+        with pytest.raises(InvalidQueryError, match="Invalid domain parameter"):
+            await client.get_cross_references("not_a_domain", ["P42212", "P38398"])
+
+
 async def test_without_the_catalogue_cross_references_say_fields_may_be_missing(
     fake_ebi: FakeEBI,
 ) -> None:
