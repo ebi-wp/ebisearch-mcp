@@ -76,6 +76,9 @@ def register(server: MCPServer, settings: Settings) -> None:
         exist in the domain are listed in `not_found`. Cross-references to
         other databases are not included: ebisearch_get_cross_references
         follows them.
+
+        When answering from these entries, name the domain and entry IDs used
+        (e.g. UniProt P42212), with their links.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
 

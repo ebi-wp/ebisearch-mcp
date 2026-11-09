@@ -92,6 +92,21 @@ def test_instructions_ask_for_answers_grounded_in_tool_results() -> None:
     assert "Choose domains from ebisearch_global_search" in instructions
 
 
+async def test_tools_returning_entries_ask_for_citations(fake_ebi: FakeEBI) -> None:
+    # Some apps never show the AI the server's instructions (Karenina does
+    # not), so the tools that return entries repeat the request to cite them.
+    async with Client(create_server(Settings(), client=fake_ebi())) as client:
+        tools = await client.list_tools()
+
+    descriptions = {tool.name: tool.description or "" for tool in tools.tools}
+    for name in [
+        "ebisearch_multi_search",
+        "ebisearch_get_entries",
+        "ebisearch_get_cross_references",
+    ]:
+        assert "name the domain and entry IDs used" in descriptions[name], name
+
+
 async def test_mcp_clients_can_connect(fake_ebi: FakeEBI) -> None:
     server = create_server(Settings(), client=fake_ebi())
 

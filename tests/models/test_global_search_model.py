@@ -173,6 +173,8 @@ def test_without_counts_every_domain_is_listed_by_description(
 
     ids = {domain.id for domain in result.unavailable_domains}
     assert result.counts_available is False
+    assert result.total_hits is None  # not 0, which would read as "no results"
+    assert result.domains_with_hits is None
     assert result.domains == []
     assert {"uniprot", "hgnc", "uniref100"} <= ids
     assert "uniref" not in ids  # a group, not a domain
@@ -180,4 +182,14 @@ def test_without_counts_every_domain_is_listed_by_description(
     assert uniprot.name == "UniProtKB"
     assert uniprot.description
     assert "did not answer in time" in result.notes[0]
-    assert "Hit counts are unavailable" in result.notes[0]
+    assert "does not mean there are no results" in result.notes[0]
+    assert "ebisearch_multi_search" in result.notes[0]
+
+
+def test_the_note_comes_before_the_counts_and_domains() -> None:
+    # The AI reads the answer from the top: what to do must come before the
+    # (missing) counts and the long domain list.
+    fields = list(GlobalSearchResult.model_fields)
+
+    assert fields.index("notes") < fields.index("total_hits")
+    assert fields.index("counts_available") < fields.index("unavailable_domains")

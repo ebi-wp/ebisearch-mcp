@@ -83,6 +83,9 @@ def register(server: MCPServer, settings: Settings) -> None:
         are returned in `mentioned_in` instead: likely related, but not
         confirmed links. Do not conclude that nothing is related. IDs that do
         not exist are listed in `not_found`.
+
+        When answering from these entries, name the domain and entry IDs used
+        (e.g. UniProt P42212), with their links.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
 

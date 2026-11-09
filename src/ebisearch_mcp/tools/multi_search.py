@@ -81,6 +81,9 @@ def register(server: MCPServer, settings: Settings) -> None:
         entries, narrow the search, ask for more with `next_start`, or try
         another domain; do not conclude that nothing exists. Domains that
         could not be searched are listed in `failures` with the reason.
+
+        When answering from these entries, name the domain and entry IDs used
+        (e.g. UniProt P42212), with their links.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
 
