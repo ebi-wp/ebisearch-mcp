@@ -79,14 +79,23 @@ unit_tests:
 
 # The official MCP conformance test, plus a good and a bad call to each tool on
 # the real EBI Search (see benchmarks/protocol/). Exit code 2 means EBI Search
-# was down, so our tools could not be checked: a warning, not a failure.
+# was down, so our tools could not be checked: that must not fail the pipeline.
+# The runner reports every failing script as exit code 1, so
+# `allow_failure: exit_codes` cannot see the 2: the script handles it instead.
+# The saved result still says EBI SEARCH UNAVAILABLE.
 conformance:
   extends: .uv
   stage: test
   script:
-    - uv run python benchmarks/protocol/run_conformance.py
-  allow_failure:
-    exit_codes: [2]
+    - status=0
+    - uv run python benchmarks/protocol/run_conformance.py || status=$?
+    - |
+      if [ "$status" -eq 2 ]; then
+        echo "EBI Search was unavailable, so not every tool could be checked."
+        echo "Not counted as a failure; see the saved result in the artifacts."
+        status=0
+      fi
+    - exit "$status"
   artifacts:
     when: always
     paths:
