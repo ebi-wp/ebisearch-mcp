@@ -121,7 +121,7 @@ src/ebisearch_mcp/
 ├── models/            shapes of the data the tools return, and how EBI answers become them
 └── tools/             one file per MCP tool
 tests/                 mirrors src/; EBI Search is never called in normal test runs
-benchmarks/            question set, and one folder per level (protocol/, later service/ and agent/) with its results; never part of the image
+benchmarks/            one folder per level (protocol/, agent/, later service/) with its results; never part of the image
 deploy/ebisearch-mcp/  Helm chart for dev, test and prod
 gitlab-ci/             CI helper scripts (versioning)
 ```
@@ -136,6 +136,7 @@ uv run ruff check           # check the code for problems
 uv run ruff format          # format the code
 uv audit --locked --preview-features audit-command   # check dependencies for known vulnerabilities
 uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --keep saves a run to commit
+uv run --group benchmark --env-file .env python benchmarks/agent/run_agent.py   # an AI answers the question set with and without the tools, a judge AI marks each answer; needs ANTHROPIC_API_KEY in .env; --keep saves a run to commit
 ```
 
 Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays

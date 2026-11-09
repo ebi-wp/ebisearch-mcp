@@ -24,6 +24,15 @@ requires = ["uv_build>=0.12.18,<0.13.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
+# The agent-level benchmark (benchmarks/agent/), only installed with
+# `--group benchmark`: never in the image, CI's checks or a plain `uv sync`.
+benchmark = [
+    # inspect-ai 0.3.288 breaks with agent-client-protocol 1.0 (acp.helpers was
+    # removed); drop this limit once inspect-ai supports it.
+    "agent-client-protocol>=0.12,<1",
+    "anthropic>=2.6,<3",
+    "inspect-ai>=0.3.288,<0.4",
+]
 dev = [
     "nodejs-wheel>=24,<25",
     "pytest>=9.1.1",
