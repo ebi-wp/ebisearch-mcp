@@ -11,12 +11,17 @@ from urllib.parse import quote
 from pydantic import BaseModel, Field
 
 from ebisearch_mcp.helpers.text import first_text, shorten
+from ebisearch_mcp.models.curies import curie
 
 
 class Entry(BaseModel):
     """One entry from an EBI Search domain."""
 
     id: str = Field(description="Accession or identifier of the entry.")
+    curie: str | None = Field(
+        description="The ID with its database's prefix, e.g. 'uniprot:P42212', "
+        "as registered at identifiers.org; null if there is none."
+    )
     fields: dict[str, str] = Field(
         description="The entry's information, by field ID. What each field "
         "means is in the domain's `field_descriptions`."
@@ -62,6 +67,7 @@ def build_entry(
             shortened.append(name)
     return Entry(
         id=entry_id,
+        curie=curie(domain, entry_id),
         fields=fields,
         fields_shortened=shortened,
         url=entry_url(domain, entry_id),

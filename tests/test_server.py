@@ -107,6 +107,15 @@ async def test_tools_returning_entries_ask_for_citations(fake_ebi: FakeEBI) -> N
         assert "name the domain and entry IDs used" in descriptions[name], name
 
 
+async def test_every_tool_says_where_its_answer_came_from(fake_ebi: FakeEBI) -> None:
+    async with Client(create_server(Settings(), client=fake_ebi())) as client:
+        tools = await client.list_tools()
+
+    for tool in tools.tools:
+        assert tool.output_schema is not None, tool.name
+        assert "source" in tool.output_schema["properties"], tool.name
+
+
 async def test_mcp_clients_can_connect(fake_ebi: FakeEBI) -> None:
     server = create_server(Settings(), client=fake_ebi())
 

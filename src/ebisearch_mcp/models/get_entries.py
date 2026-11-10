@@ -17,6 +17,7 @@ from ebisearch_mcp.models.entries import (
     build_entry,
     describe_fields,
 )
+from ebisearch_mcp.models.source import Source
 
 CONTINUED_NOTE = (
     "Some text is not shown yet (see fields_continued). To answer from the whole "
@@ -29,6 +30,10 @@ class FullEntry(BaseModel):
     """One whole entry from an EBI Search domain."""
 
     id: str = Field(description="Accession or identifier of the entry.")
+    curie: str | None = Field(
+        description="The ID with its database's prefix, e.g. 'uniprot:P42212', "
+        "as registered at identifiers.org; null if there is none."
+    )
     fields: dict[str, str] = Field(
         description="The entry's information, by field ID, with full text. What "
         "each field means is in `field_descriptions`."
@@ -61,6 +66,10 @@ class GetEntriesResult(BaseModel):
         "Ask for them in another call."
     )
     notes: list[str] = Field(description="Anything else to know about this answer.")
+    source: Source = Field(
+        default_factory=Source.now,
+        description="Where this answer came from, and when.",
+    )
 
 
 def entries_result_from_ebi(
@@ -204,7 +213,11 @@ def _read_on(entry: Entry, field: str, start: int, max_chars: int) -> FullEntry:
 
 def _full(entry: Entry, fields: dict[str, str], continued: dict[str, int]) -> FullEntry:
     return FullEntry(
-        id=entry.id, fields=fields, fields_continued=continued, url=entry.url
+        id=entry.id,
+        curie=entry.curie,
+        fields=fields,
+        fields_continued=continued,
+        url=entry.url,
     )
 
 

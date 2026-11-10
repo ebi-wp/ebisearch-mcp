@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ebisearch_mcp.exceptions import UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
+from ebisearch_mcp.models.source import Source
 
 
 class DomainHits(BaseModel):
@@ -80,6 +81,10 @@ class GlobalSearchResult(BaseModel):
     unavailable_domains: list[UnavailableDomain] = Field(
         description="Domains EBI Search could not count this time. They may have "
         "results: search them directly or try again later."
+    )
+    source: Source = Field(
+        default_factory=Source.now,
+        description="Where this answer came from, and when.",
     )
 
     @classmethod
