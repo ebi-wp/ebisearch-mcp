@@ -17,6 +17,9 @@ from ebisearch_mcp.models.curies import curie
 class Entry(BaseModel):
     """One entry from an EBI Search domain."""
 
+    domain: str = Field(
+        description="ID of the domain the entry is from, e.g. 'uniprot'."
+    )
     id: str = Field(description="Accession or identifier of the entry.")
     curie: str | None = Field(
         description="The ID with its database's prefix, e.g. 'uniprot:P42212', "
@@ -66,6 +69,7 @@ def build_entry(
         if fields[name] != text:
             shortened.append(name)
     return Entry(
+        domain=domain,
         id=entry_id,
         curie=curie(domain, entry_id),
         fields=fields,

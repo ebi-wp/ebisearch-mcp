@@ -29,6 +29,9 @@ CONTINUED_NOTE = (
 class FullEntry(BaseModel):
     """One whole entry from an EBI Search domain."""
 
+    domain: str = Field(
+        description="ID of the domain the entry is from, e.g. 'uniprot'."
+    )
     id: str = Field(description="Accession or identifier of the entry.")
     curie: str | None = Field(
         description="The ID with its database's prefix, e.g. 'uniprot:P42212', "
@@ -213,6 +216,7 @@ def _read_on(entry: Entry, field: str, start: int, max_chars: int) -> FullEntry:
 
 def _full(entry: Entry, fields: dict[str, str], continued: dict[str, int]) -> FullEntry:
     return FullEntry(
+        domain=entry.domain,
         id=entry.id,
         curie=entry.curie,
         fields=fields,
