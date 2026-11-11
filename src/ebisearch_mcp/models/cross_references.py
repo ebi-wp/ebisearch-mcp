@@ -14,6 +14,7 @@ from ebisearch_mcp.exceptions import UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
 from ebisearch_mcp.models.entries import EBIEntry, Entry, build_entry
 from ebisearch_mcp.models.multi_search import EBI_MAX_RETRIEVABLE
+from ebisearch_mcp.models.source import Source
 
 ONE_WAY_NOTE = (
     "Cross-references are stored in one direction only: entries in domains not "
@@ -107,6 +108,10 @@ class CrossReferencesResult(BaseModel):
     )
     notes: list[str] = Field(
         description="Anything adjusted in the request, or else worth knowing."
+    )
+    source: Source = Field(
+        default_factory=Source.now,
+        description="Where this answer came from, and when.",
     )
 
 

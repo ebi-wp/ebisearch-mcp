@@ -11,6 +11,7 @@ from ebisearch_mcp.models.entries import (
     build_entry,
     describe_fields,
 )
+from ebisearch_mcp.models.source import Source
 
 # EBI Search can page through at most this many entries of one search.
 EBI_MAX_RETRIEVABLE = 100_000
@@ -58,6 +59,10 @@ class MultiSearchResult(BaseModel):
     )
     notes: list[str] = Field(
         description="Anything adjusted in the request, or else worth knowing."
+    )
+    source: Source = Field(
+        default_factory=Source.now,
+        description="Where this answer came from, and when.",
     )
 
 
