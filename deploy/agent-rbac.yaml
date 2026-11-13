@@ -1,0 +1,131 @@
+# What the GitLab agent (namespace gitlab-agent-ebisearch-mcp) may do on the
+# cluster. It was installed with no cluster-wide rights (rbac.create=false), so
+# these are its only rights: deploying our Helm chart into our three
+# namespaces. It can change nothing else on the cluster, such as DocBot.
+#
+# Apply by hand, after any change (CI cannot change its own rights):
+#   kubectl --context docbot-dev apply -f deploy/agent-rbac.yaml
+#
+# The agent logs "Error retrieving lease lock" every few seconds. The lease is
+# only used by agent features we do not use (e.g. Flux); deploying works
+# without it, and our cluster user is not allowed to grant it.
+
+# dev: only what `helm upgrade` needs for our chart (deploy/ebisearch-mcp):
+# the four objects it creates, the Secret where Helm keeps its release
+# history, and read access to follow the rollout.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gitlab-agent-deploy
+  namespace: ebisearch-mcp-dev
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "services", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+---
+# dev: give those rights to the agent.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitlab-agent-deploy
+  namespace: ebisearch-mcp-dev
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gitlab-agent-deploy
+subjects:
+  - kind: ServiceAccount
+    name: gitlab-agent
+    namespace: gitlab-agent-ebisearch-mcp
+---
+# test: only what `helm upgrade` needs for our chart (deploy/ebisearch-mcp):
+# the four objects it creates, the Secret where Helm keeps its release
+# history, and read access to follow the rollout.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gitlab-agent-deploy
+  namespace: ebisearch-mcp-test
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "services", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+---
+# test: give those rights to the agent.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitlab-agent-deploy
+  namespace: ebisearch-mcp-test
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gitlab-agent-deploy
+subjects:
+  - kind: ServiceAccount
+    name: gitlab-agent
+    namespace: gitlab-agent-ebisearch-mcp
+---
+# prod: only what `helm upgrade` needs for our chart (deploy/ebisearch-mcp):
+# the four objects it creates, the Secret where Helm keeps its release
+# history, and read access to follow the rollout.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: gitlab-agent-deploy
+  namespace: ebisearch-mcp-prod
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps", "services", "secrets"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["networking.k8s.io"]
+    resources: ["ingresses"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/log", "events"]
+    verbs: ["get", "list", "watch"]
+---
+# prod: give those rights to the agent.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: gitlab-agent-deploy
+  namespace: ebisearch-mcp-prod
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: gitlab-agent-deploy
+subjects:
+  - kind: ServiceAccount
+    name: gitlab-agent
+    namespace: gitlab-agent-ebisearch-mcp
