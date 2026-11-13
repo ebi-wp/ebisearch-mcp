@@ -1,9 +1,7 @@
 # GitLab agent for deploying ebisearch-mcp to the team Kubernetes cluster.
-# Only this project's CI jobs may use it, and only with the rights given to
-# them in our own namespaces (see deploy/rbac.yaml), so DocBot is never touched.
+# Only this project's CI jobs may use it. The agent itself has rights only in
+# the ebisearch-mcp-dev, -test and -prod namespaces (see deploy/agent-rbac.yaml),
+# so it cannot change anything else on the cluster, such as DocBot.
 ci_access:
   projects:
     - id: ebi-wp/ebisearch-mcp
-      access_as:
-        ci_job: {}
-        
