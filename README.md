@@ -184,12 +184,31 @@ The pods run as non-root with a read-only file system, no extra Linux capabiliti
 CPU and memory limits, and health checks. The chart refuses to deploy without a
 version (`image.tag`).
 
-Automated deployment from CI is not set up yet. To deploy by hand, always name the
-cluster explicitly:
+### How it is deployed
+
+The app runs on the team Kubernetes cluster `hh-wp-webadmin-73`, the same cluster as
+DocBot, in its own namespaces.
+
+- **CI deploys every release.** After a release on `main`, the pipeline deploys the new
+  version to dev, then to test. Prod is deployed when someone clicks **Run** on the
+  `deploy_prod` job. Each deploy waits for the health check to pass, and if it does not,
+  Helm puts back the version that was running.
+- **CI reaches the cluster through our own GitLab agent,** `ebisearch-mcp`, set up in
+  [`.gitlab/agents/ebisearch-mcp/config.yaml`](.gitlab/agents/ebisearch-mcp/config.yaml)
+  and running in the namespace `gitlab-agent-ebisearch-mcp`. It was installed with no
+  cluster-wide rights; its only rights are those in
+  [`deploy/agent-rbac.yaml`](deploy/agent-rbac.yaml), which let it deploy into our three
+  namespaces and nowhere else.
+- **The cluster downloads our image with the `regcred` secret** in each namespace. It
+  holds a GitLab deploy token (`k8s-regcred`, scope `read_registry` only, no expiry).
+  If it is ever revoked or leaks, create a new one under **Settings → Repository →
+  Deploy tokens** and replace `regcred` in each namespace.
+
+To deploy by hand, always name the cluster context and the namespace explicitly:
 
 ```
 helm upgrade --install ebisearch-mcp deploy/ebisearch-mcp \
-  --kube-context=<cluster> -n ebisearch-mcp-<env> \
+  --kube-context=<cluster context> -n ebisearch-mcp-<env> \
   -f deploy/ebisearch-mcp/values.<env>.yaml \
   --set image.tag=<version>
 ```
