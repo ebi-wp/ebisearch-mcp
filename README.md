@@ -190,9 +190,9 @@ The app runs on the team Kubernetes cluster `hh-wp-webadmin-73`, the same cluste
 DocBot, in its own namespaces.
 
 - **CI deploys every release.** After a release on `main`, the pipeline deploys the new
-  version to dev, then to test. Prod is deployed when someone clicks **Run** on the
-  `deploy_prod` job. Each deploy waits for the health check to pass, and if it does not,
-  Helm puts back the version that was running.
+  version to dev, then to test, then to prod, as DocBot does. Each step only runs if the
+  one before it passed. Each deploy waits for the health check to pass, and if it does
+  not, Helm puts back the version that was running.
 - **CI reaches the cluster through our own GitLab agent,** `ebisearch-mcp`, set up in
   [`.gitlab/agents/ebisearch-mcp/config.yaml`](.gitlab/agents/ebisearch-mcp/config.yaml)
   and running in the namespace `gitlab-agent-ebisearch-mcp`. It was installed with no
