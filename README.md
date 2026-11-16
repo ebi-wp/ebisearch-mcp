@@ -41,7 +41,7 @@ The server listens on `http://127.0.0.1:8000`:
 | Path      | Purpose                         |
 |-----------|---------------------------------|
 | `/mcp`    | MCP endpoint for AI clients     |
-| `/health` | Health check (used by Kubernetes) |
+| `/mcp/health` | Health check (used by Kubernetes) |
 
 ### Connecting an AI client
 
@@ -80,7 +80,7 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `LOG_LEVEL`               | `INFO`                                      | `DEBUG`, `INFO`, `WARNING` or `ERROR`               |
 | `TRANSPORT`               | `streamable-http`                           | `streamable-http` (web) or `stdio` (local clients)  |
 | `HOST`, `PORT`            | `127.0.0.1`, `8000`                         | Where the server listens                            |
-| `PATH_PREFIX`             | *(empty)*                                   | Public path, e.g. `/ebisearch-mcp`                  |
+| `MCP_PATH`                | `/mcp`                                      | MCP endpoint path, e.g. `/ebisearch/mcp`; health check at `<MCP_PATH>/health` |
 | `ALLOWED_HOSTS`           | `[]`                                        | JSON list of accepted hostnames (DNS rebinding protection) |
 | `EBISEARCH_BASE_URL`      | `https://www.ebi.ac.uk/ebisearch/ws/rest/`  | EBI Search REST API                                 |
 | `HTTP_TIMEOUT_SECONDS`    | `30`                                        | Timeout for calls to EBI Search                     |
@@ -114,7 +114,7 @@ src/ebisearch_mcp/
 ├── __main__.py        start-up: settings → logging → server (stdio or HTTP)
 ├── config.py          all settings, validated
 ├── observability.py   JSON logging to stderr; one log line per tool call
-├── server.py          the MCP server, /health, and the HTTP app
+├── server.py          the MCP server, the health check, and the HTTP app
 ├── client.py          talks to EBI Search (no MCP code, reusable on its own)
 ├── exceptions.py      named errors for EBI Search problems
 ├── helpers/           small text helpers (clean HTML, shorten long text)
@@ -176,9 +176,9 @@ per environment:
 
 | Environment | Namespace            | Public MCP endpoint                              |
 |-------------|----------------------|--------------------------------------------------|
-| dev         | `ebisearch-mcp-dev`  | `https://wwwdev.ebi.ac.uk/ebisearch-mcp/mcp`     |
-| test        | `ebisearch-mcp-test` | `https://wwwint.ebi.ac.uk/ebisearch-mcp/mcp`     |
-| prod        | `ebisearch-mcp-prod` | `https://www.ebi.ac.uk/ebisearch-mcp/mcp`        |
+| dev         | `ebisearch-mcp-dev`  | `https://wwwdev.ebi.ac.uk/ebisearch/mcp`         |
+| test        | `ebisearch-mcp-test` | `https://wwwint.ebi.ac.uk/ebisearch/mcp`         |
+| prod        | `ebisearch-mcp-prod` | `https://www.ebi.ac.uk/ebisearch/mcp`            |
 
 The pods run as non-root with a read-only file system, no extra Linux capabilities,
 CPU and memory limits, and health checks. The chart refuses to deploy without a

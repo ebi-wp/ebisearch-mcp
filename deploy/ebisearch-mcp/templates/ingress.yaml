@@ -17,7 +17,7 @@ spec:
     - host: {{ required "ingress.host must be set" .Values.ingress.host }}
       http:
         paths:
-          - path: {{ .Values.ingress.pathPrefix }}
+          - path: {{ .Values.ingress.path }}
             pathType: Prefix
             backend:
               service:

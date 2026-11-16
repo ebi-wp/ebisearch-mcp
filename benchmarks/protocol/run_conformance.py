@@ -146,7 +146,7 @@ def _free_port() -> int:
 
 def _wait_for_server(url: str, seconds: float = 30) -> str | None:
     """Wait until the server answers its health check; return its version."""
-    health = url.removesuffix("/mcp") + "/health"
+    health = url + "/health"
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         try:

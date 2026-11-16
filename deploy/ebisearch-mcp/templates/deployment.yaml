@@ -48,13 +48,13 @@ spec:
                 - ALL
           livenessProbe:
             httpGet:
-              path: {{ .Values.ingress.pathPrefix }}/health
+              path: {{ .Values.ingress.path }}/health
               port: http
             periodSeconds: 20
             failureThreshold: 3
           readinessProbe:
             httpGet:
-              path: {{ .Values.ingress.pathPrefix }}/health
+              path: {{ .Values.ingress.path }}/health
               port: http
             periodSeconds: 10
           resources:

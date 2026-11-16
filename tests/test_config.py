@@ -43,8 +43,9 @@ def test_environment_variables_override_defaults(
         ("HTTP_TIMEOUT_SECONDS", "0"),
         ("MAX_CONCURRENT_REQUESTS", "0"),
         ("CACHE_TTL_SECONDS", "-1"),
-        ("PATH_PREFIX", "ebisearch-mcp"),
-        ("PATH_PREFIX", "/ebisearch-mcp/"),
+        ("MCP_PATH", "ebisearch/mcp"),
+        ("MCP_PATH", "/ebisearch/mcp/"),
+        ("MCP_PATH", ""),
         ("ALLOWED_HOSTS", "www.ebi.ac.uk"),
     ],
 )

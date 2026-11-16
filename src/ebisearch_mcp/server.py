@@ -65,7 +65,7 @@ def create_server(
     )
 
     @server.custom_route(
-        f"{settings.path_prefix}/health", methods=["GET"], include_in_schema=False
+        f"{settings.mcp_path}/health", methods=["GET"], include_in_schema=False
     )
     async def health(request: Request) -> JSONResponse:
         """Tell Kubernetes the server is up."""
@@ -93,7 +93,7 @@ def create_http_app(
         )
 
     return create_server(settings, client).streamable_http_app(
-        streamable_http_path=f"{settings.path_prefix}/mcp",
+        streamable_http_path=settings.mcp_path,
         stateless_http=True,
         json_response=True,
         transport_security=security,

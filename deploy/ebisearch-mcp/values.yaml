@@ -14,11 +14,11 @@ ingress:
   enabled: true
   className: nginx
   host: ""
-  # Public path, e.g. https://www.ebi.ac.uk/ebisearch-mcp/mcp
-  pathPrefix: /ebisearch-mcp
+  # Public MCP endpoint, e.g. https://www.ebi.ac.uk/ebisearch/mcp
+  path: /ebisearch/mcp
 
 # Server settings, passed to the app as environment variables (see config.py).
-# PATH_PREFIX and ALLOWED_HOSTS are filled in from `ingress` automatically.
+# MCP_PATH and ALLOWED_HOSTS are filled in from `ingress` automatically.
 settings:
   ENVIRONMENT: dev
   LOG_LEVEL: INFO
