@@ -9,7 +9,7 @@ data:
   TRANSPORT: streamable-http
   HOST: 0.0.0.0
   PORT: "8000"
-  PATH_PREFIX: {{ .Values.ingress.pathPrefix | quote }}
+  MCP_PATH: {{ .Values.ingress.path | quote }}
   {{- if .Values.ingress.host }}
   ALLOWED_HOSTS: {{ list .Values.ingress.host | toJson | quote }}
   {{- end }}

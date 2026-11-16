@@ -43,7 +43,7 @@ async def test_health_endpoint_reports_status_version_and_environment(
     fake_ebi: FakeEBI,
 ) -> None:
     async with http_client(Settings(environment="test"), "test", fake_ebi) as http:
-        response = await http.get("/health")
+        response = await http.get("/mcp/health")
 
     assert response.status_code == 200
     assert response.json() == {
@@ -53,13 +53,13 @@ async def test_health_endpoint_reports_status_version_and_environment(
     }
 
 
-async def test_path_prefix_moves_health_and_mcp_endpoints(fake_ebi: FakeEBI) -> None:
-    settings = Settings(path_prefix="/ebisearch-mcp")
+async def test_mcp_path_moves_health_and_mcp_endpoints(fake_ebi: FakeEBI) -> None:
+    settings = Settings(mcp_path="/ebisearch/mcp")
 
     async with http_client(settings, "localhost:8000", fake_ebi) as http:
-        health = await http.get("/ebisearch-mcp/health")
-        old_health = await http.get("/health")
-        mcp = await http.post("/ebisearch-mcp/mcp", json=PING, headers=MCP_HEADERS)
+        health = await http.get("/ebisearch/mcp/health")
+        old_health = await http.get("/mcp/health")
+        mcp = await http.post("/ebisearch/mcp", json=PING, headers=MCP_HEADERS)
 
     assert health.status_code == 200
     assert old_health.status_code == 404

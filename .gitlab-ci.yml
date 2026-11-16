@@ -269,7 +269,7 @@ deploy_dev:
     DEPLOY_ENV: dev
   environment:
     name: dev
-    url: https://wwwdev.ebi.ac.uk/ebisearch-mcp/health
+    url: https://wwwdev.ebi.ac.uk/ebisearch/mcp/health
   resource_group: dev # One deploy to an environment at a time
 
 deploy_test:
@@ -281,7 +281,7 @@ deploy_test:
     DEPLOY_ENV: test
   environment:
     name: test
-    url: https://wwwint.ebi.ac.uk/ebisearch-mcp/health
+    url: https://wwwint.ebi.ac.uk/ebisearch/mcp/health
   resource_group: test
 
 # Prod waits for someone to click Run in the pipeline, after checking test.
@@ -297,5 +297,5 @@ deploy_prod:
     DEPLOY_ENV: prod
   environment:
     name: prod
-    url: https://www.ebi.ac.uk/ebisearch-mcp/health
+    url: https://www.ebi.ac.uk/ebisearch/mcp/health
   resource_group: prod

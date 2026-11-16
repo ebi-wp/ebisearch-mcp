@@ -23,8 +23,9 @@ class Settings(BaseSettings):
     transport: Literal["stdio", "streamable-http"] = "streamable-http"
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
-    # Public path the server lives under, e.g. "/ebisearch-mcp" on www.ebi.ac.uk.
-    path_prefix: str = Field(default="", pattern=r"^(/[a-z0-9-]+)*$")
+    # Path of the MCP endpoint, e.g. "/ebisearch/mcp" on www.ebi.ac.uk. The health
+    # check is next to it, at <mcp_path>/health.
+    mcp_path: str = Field(default="/mcp", pattern=r"^(/[a-z0-9-]+)+$")
     # Hostnames the server may be reached at, e.g. ["www.ebi.ac.uk"]. Protects
     # against DNS rebinding attacks. Empty means local use only.
     allowed_hosts: list[str] = []
