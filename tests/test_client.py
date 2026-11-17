@@ -63,6 +63,17 @@ async def test_global_search_includes_domain_names(fake_ebi: FakeEBI) -> None:
     assert uniprot.category == "Protein sequences"
 
 
+async def test_global_search_notes_fields_that_only_some_domains_have(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi() as client:
+        result = await client.global_search(
+            'brca1 AND organism_scientific_name:"Homo sapiens"'
+        )
+
+    assert "'organism_scientific_name' is a field only in" in result.notes[0]
+
+
 async def test_global_search_still_works_without_the_catalogue(
     fake_ebi: FakeEBI, brca1_response: Any
 ) -> None:
@@ -486,6 +497,21 @@ async def test_unknown_names_and_groups_are_explained_and_others_still_searched(
     assert "Did you mean" in reasons["uniprotkb"]
     assert "uniprot" in reasons["uniprotkb"]
     assert "uniref100, uniref90, uniref50" in reasons["uniref"]
+
+
+async def test_a_domain_without_a_field_in_the_search_is_not_searched(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi() as client:
+        result = await client.multi_search(
+            'hemoglobin AND organism_scientific_name:"Homo sapiens"',
+            ["pdbe", "uniprot"],
+        )
+
+    assert [r.domain for r in result.results] == ["uniprot"]
+    [failure] = result.failures
+    assert failure.domain == "pdbe"
+    assert "TAXONOMY:9606" in failure.reason
 
 
 async def test_one_failing_domain_does_not_fail_the_others(

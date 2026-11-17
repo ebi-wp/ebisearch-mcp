@@ -26,6 +26,7 @@ from ebisearch_mcp.exceptions import (
     ResponseTooLargeError,
     UnexpectedResponseError,
 )
+from ebisearch_mcp.helpers.query import query_fields
 from ebisearch_mcp.models.catalogue import Catalogue
 from ebisearch_mcp.models.cross_references import (
     MENTIONS_NOTE,
@@ -169,6 +170,9 @@ class EBISearchClient:
             catalogue=catalogue,
             description_max_chars=_DOMAIN_DESCRIPTION_MAX_CHARS,
         )
+        note = catalogue.fields_note(query_fields(query)) if catalogue else None
+        if note:
+            result.notes.insert(0, note)
         # Incomplete answers, or answers without domain names, are not kept, so
         # a retry can get the full picture.
         if catalogue is not None and not result.unavailable_domains:
@@ -230,8 +234,11 @@ class EBISearchClient:
             notes.append(_FALLBACK_NOTE)
         failures: list[DomainFailure] = []
         valid: list[str] = []
+        fields = query_fields(query)
         for domain in domains:
             problem = self._check_domain(domain, catalogue)
+            if problem is None and catalogue is not None and fields:
+                problem = catalogue.field_problem(domain, fields)
             if problem:
                 failures.append(DomainFailure(domain=domain, reason=problem))
             else:

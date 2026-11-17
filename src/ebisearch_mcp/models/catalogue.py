@@ -8,6 +8,7 @@ fields change.
 """
 
 import difflib
+import re
 from typing import Any, Self
 
 from pydantic import BaseModel, ValidationError
@@ -20,6 +21,12 @@ ROOT_ID = "allebi"
 
 # Fields every entry already has, or that only matter to EBI Search itself.
 _SKIPPED_FIELDS = {"id", "acc", "domain_source"}
+# Words that mean "organism" in field names, and the fields domains use for it,
+# best first, so e.g. organism_scientific_name in PDBe suggests TAXONOMY.
+_ORGANISM_WORDS = re.compile(r"organism|species|taxon", re.IGNORECASE)
+_ORGANISM_FIELDS = ("TAXONOMY", "organism_scientific_name", "species")
+# Fields of EBI Search's own, never worth suggesting.
+_INTERNAL_FIELD = re.compile(r"^[_$]")
 
 
 class DomainInfo(BaseModel):
@@ -34,6 +41,9 @@ class DomainInfo(BaseModel):
     """IDs of the entries inside it; empty for a domain."""
     fields: dict[str, str]
     """Fields describing an entry, in EBI Search's order: field ID -> description."""
+    search_fields: set[str] = set()
+    """Fields a query can name, e.g. TAXONOMY in TAXONOMY:9606. Case-sensitive.
+    Empty when EBI Search does not list them; then queries are not checked."""
 
     @property
     def is_searchable(self) -> bool:
@@ -67,6 +77,9 @@ class Catalogue(BaseModel):
                     field.id: field.description or field.name or field.id
                     for field in node.fieldInfos
                     if field.describes_entries()
+                },
+                search_fields={
+                    field.id for field in node.fieldInfos if field.is_searchable()
                 },
             )
             child_path = path if node.id == ROOT_ID else [*path, node.name or node.id]
@@ -118,6 +131,82 @@ class Catalogue(BaseModel):
                 suggestions.append(by_name[match])
         return suggestions[:limit]
 
+    def field_problem(self, domain_id: str, fields: list[str]) -> str | None:
+        """Explain why a query's fields do not fit a domain, or None if they do.
+
+        EBI Search does not say when a query names a field the domain does not
+        have: depending on the domain, it ignores that part of the query or
+        finds nothing, so the results look real but are not what was asked.
+        """
+        info = self.get(domain_id)
+        if info is None or not info.search_fields:
+            return None
+        unknown = [name for name in fields if name not in info.search_fields]
+        if not unknown:
+            return None
+        hints = []
+        for name in unknown:
+            closest = _closest_field(name, info.search_fields)
+            if closest == "TAXONOMY":
+                hints.append(
+                    f"Did you mean TAXONOMY instead of {name}? It takes taxonomy "
+                    "IDs, e.g. TAXONOMY:9606 for human."
+                )
+            elif closest:
+                hints.append(f"Did you mean {closest} instead of {name}?")
+        if not hints:
+            shown = sorted(
+                name for name in info.search_fields if not _INTERNAL_FIELD.match(name)
+            )
+            hints.append(f"Its fields include: {', '.join(shown[:20])}.")
+        names = ", ".join(f"'{name}'" for name in unknown)
+        return (
+            f"{domain_id} has no field {names}, so EBI Search would ignore that "
+            f"part of the search or find nothing; it was not searched. "
+            f"{' '.join(hints)} Field names differ between domains and are "
+            "case-sensitive."
+        )
+
+    def fields_note(self, fields: list[str]) -> str | None:
+        """For global search: which domains lack the query's fields, whose
+        counts are then not filtered as asked."""
+        domains = [
+            entry
+            for entry in self.entries.values()
+            if entry.is_searchable and entry.search_fields
+        ]
+        parts = []
+        for name in fields:
+            having = [entry.id for entry in domains if name in entry.search_fields]
+            if len(having) == len(domains):
+                continue
+            if not having:
+                parts.append(f"no domain has a field '{name}'")
+            else:
+                shown = ", ".join(having[:10]) + (", …" if len(having) > 10 else "")
+                parts.append(f"'{name}' is a field only in {shown}")
+        if not parts:
+            return None
+        return (
+            f"Check the field names: {'; '.join(parts)}. In other domains EBI "
+            "Search ignores that part of the search or finds nothing, so their "
+            "counts are not filtered as asked. Field names are case-sensitive."
+        )
+
+
+def _closest_field(name: str, fields: set[str]) -> str | None:
+    """The domain's field most likely meant: same name in other letter case,
+    the organism field for organism words, or the nearest spelling."""
+    by_lower = {field.lower(): field for field in fields}
+    if name.lower() in by_lower:
+        return by_lower[name.lower()]
+    if _ORGANISM_WORDS.search(name):
+        for field in _ORGANISM_FIELDS:
+            if field in fields:
+                return field
+    matches = difflib.get_close_matches(name.lower(), by_lower, n=1)
+    return by_lower[matches[0]] if matches else None
+
 
 class _EBIFieldOption(BaseModel):
     name: str
@@ -140,6 +229,12 @@ class _EBIFieldInfo(BaseModel):
             and options.get("type") != "XREF"
             and self.id not in _SKIPPED_FIELDS
             and not self.id.startswith("$")
+        )
+
+    def is_searchable(self) -> bool:
+        return any(
+            option.name == "searchable" and option.value == "true"
+            for option in self.options
         )
 
 

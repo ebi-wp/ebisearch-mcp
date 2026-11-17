@@ -32,8 +32,10 @@ def register(server: MCPServer, settings: Settings) -> None:
             str,
             Field(
                 description="Search text as typed into EBI Search, e.g. 'brca1'. "
-                "Field searches narrow results, e.g. "
-                "'brca1 AND organism_scientific_name:\"Homo sapiens\"'."
+                "Field searches narrow results, e.g. 'hemoglobin AND "
+                "TAXONOMY:9606' (human) in pdbe. Field names differ between "
+                "domains and are case-sensitive; a domain without a field the "
+                "search names is listed in `failures`."
             ),
         ],
         domains: Annotated[
