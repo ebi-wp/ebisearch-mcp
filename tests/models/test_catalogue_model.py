@@ -108,6 +108,61 @@ def test_suggests_domains_for_mistyped_names(catalogue: Catalogue) -> None:
     assert "europepmc" in catalogue.suggest("EuropePMC")
 
 
+def test_domains_list_the_fields_a_query_can_name(catalogue: Catalogue) -> None:
+    pdbe = catalogue.get("pdbe")
+
+    assert pdbe is not None
+    assert "TAXONOMY" in pdbe.search_fields  # a cross-reference, but searchable
+    assert "organism_scientific_name" not in pdbe.search_fields
+
+
+def test_a_field_the_domain_lacks_is_explained_with_the_right_one(
+    catalogue: Catalogue,
+) -> None:
+    reason = catalogue.field_problem("pdbe", ["organism_scientific_name"])
+
+    assert reason is not None
+    assert "pdbe has no field 'organism_scientific_name'" in reason
+    assert "TAXONOMY:9606" in reason
+
+
+def test_a_field_in_the_wrong_letter_case_is_pointed_out(catalogue: Catalogue) -> None:
+    reason = catalogue.field_problem("pdbe", ["taxonomy"])
+
+    assert reason is not None
+    assert "Did you mean TAXONOMY instead of taxonomy?" in reason
+
+
+def test_without_a_close_match_some_of_the_domains_fields_are_listed(
+    catalogue: Catalogue,
+) -> None:
+    reason = catalogue.field_problem("pdbe", ["zzz"])
+
+    assert reason is not None
+    assert "Its fields include:" in reason
+    assert "_text_" not in reason  # internal to EBI Search
+
+
+def test_fields_the_domain_has_and_unchecked_domains_are_fine(
+    catalogue: Catalogue,
+) -> None:
+    assert catalogue.field_problem("pdbe", ["TAXONOMY", "name"]) is None
+    assert catalogue.field_problem("pdbe", []) is None
+    assert catalogue.field_problem("not-a-domain", ["anything"]) is None
+    # EBI Search lists no fields for ega, so its searches are not checked.
+    assert catalogue.field_problem("ega", ["anything"]) is None
+
+
+def test_global_search_note_names_where_a_field_exists(catalogue: Catalogue) -> None:
+    note = catalogue.fields_note(["organism_scientific_name"])
+
+    assert note is not None
+    assert "'organism_scientific_name' is a field only in uniprot" in note
+    assert "no domain has a field 'zzz'" in (catalogue.fields_note(["zzz"]) or "")
+    assert catalogue.fields_note(["description"]) is None
+    assert catalogue.fields_note([]) is None
+
+
 def test_short_description_is_the_first_sentence_within_the_limit(
     catalogue: Catalogue,
 ) -> None:
