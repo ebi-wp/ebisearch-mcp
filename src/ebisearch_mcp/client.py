@@ -37,7 +37,7 @@ from ebisearch_mcp.models.cross_references import (
     linked_domains_from_ebi,
     target_links_from_ebi,
 )
-from ebisearch_mcp.models.entries import Entry, describe_fields
+from ebisearch_mcp.models.entries import Entry, cite_note, describe_fields, entry_url
 from ebisearch_mcp.models.get_entries import GetEntriesResult, entries_result_from_ebi
 from ebisearch_mcp.models.global_search import GlobalSearchResult
 from ebisearch_mcp.models.multi_search import (
@@ -275,7 +275,17 @@ class EBISearchClient:
         if not results:
             notes.insert(0, _NOTHING_RETRIEVED_NOTE)
 
+        first = next((r for r in results if r.entries), None)
         return MultiSearchResult(
+            cite=(
+                cite_note(
+                    first.domain_name or first.domain,
+                    first.entries[0].id,
+                    first.entries[0].url,
+                )
+                if first
+                else None
+            ),
             query=query,
             entries_per_domain=size,
             results=results,
@@ -635,7 +645,23 @@ class EBISearchClient:
             for entry in (*t.linked_entries, *t.mentioned_in)
             for name in entry.fields
         }
+        # The example is a linked entry if there is one, else an entry asked about.
+        linked = next(
+            (e for t in targets for e in (*t.linked_entries, *t.mentioned_in)), None
+        )
+        if linked is not None:
+            cite = cite_note(target_name or linked.domain, linked.id, linked.url)
+        elif results:
+            info = catalogue.get(domain) if catalogue else None
+            cite = cite_note(
+                info.name if info else domain,
+                results[0].id,
+                entry_url(domain, results[0].id),
+            )
+        else:
+            cite = None
         return CrossReferencesResult(
+            cite=cite,
             domain=domain,
             target_domain=target_domain,
             target_domain_name=target_name,

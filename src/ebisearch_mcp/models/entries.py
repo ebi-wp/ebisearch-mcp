@@ -100,6 +100,16 @@ def describe_fields(
     }
 
 
+def cite_note(database: str, entry_id: str, url: str) -> str:
+    """A reminder to cite entries, with an entry from the same answer as the
+    example: the AI reads it just before answering, and a real example is
+    easier to follow than a rule (in benchmarks it often left IDs out)."""
+    return (
+        "In your answer, name each entry you use by its database and ID, with "
+        f"its link, e.g. {database} {entry_id} ({url})."
+    )
+
+
 def entry_url(domain: str, entry_id: str) -> str:
     """A link to the entry in EBI Search, which works for every domain."""
     return (

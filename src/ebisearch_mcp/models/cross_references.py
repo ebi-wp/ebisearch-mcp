@@ -89,6 +89,12 @@ class EntryFailure(BaseModel):
 class CrossReferencesResult(BaseModel):
     """Links from entries in one domain to entries in other domains."""
 
+    # First, so the AI reads it first.
+    cite: str | None = Field(
+        default=None,
+        description="How to cite the entries in this answer, with an example. "
+        "Null when there are no entries.",
+    )
     domain: str = Field(description="Domain the entries are in.")
     target_domain: str | None = Field(
         description="Domain the links were followed into, if one was given."

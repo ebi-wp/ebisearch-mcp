@@ -15,6 +15,7 @@ from ebisearch_mcp.models.entries import (
     EBIEntry,
     Entry,
     build_entry,
+    cite_note,
     describe_fields,
 )
 from ebisearch_mcp.models.source import Source
@@ -53,6 +54,12 @@ class FullEntry(BaseModel):
 class GetEntriesResult(BaseModel):
     """Whole entries from one EBI Search domain."""
 
+    # First, so the AI reads it first.
+    cite: str | None = Field(
+        default=None,
+        description="How to cite the entries in this answer, with an example. "
+        "Null when there are no entries.",
+    )
     domain: str = Field(description="Domain ID, e.g. 'uniprot'.")
     domain_name: str | None = Field(description="Readable name, e.g. 'UniProtKB'.")
     field_descriptions: dict[str, str] = Field(
@@ -112,6 +119,11 @@ def entries_result_from_ebi(
     if any(entry.fields_continued for entry in entries):
         notes.append(CONTINUED_NOTE)
     return GetEntriesResult(
+        cite=(
+            cite_note(domain_name or domain, entries[0].id, entries[0].url)
+            if entries
+            else None
+        ),
         domain=domain,
         domain_name=domain_name,
         field_descriptions=describe_fields(field_descriptions, used),
