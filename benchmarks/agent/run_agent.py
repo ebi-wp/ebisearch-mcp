@@ -101,7 +101,8 @@ def main() -> int:
         "run_at": datetime.now(UTC).strftime("%Y-%m-%dT%H:%MZ"),
         "server_url": url,
         "server_version": server_version,
-        "server_code": _git_describe(),
+        # Only known for a server started here, from this checkout.
+        "server_code": _git_describe() if args.url is None else None,
         "model": args.model,
         "judge": args.judge,
         "repeats": args.repeats,
