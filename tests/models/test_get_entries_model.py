@@ -35,6 +35,18 @@ def test_text_is_returned_whole() -> None:
     assert entry.fields_continued == {}
 
 
+def test_the_answer_starts_with_how_to_cite_its_entries() -> None:
+    result = build(["PPR1354254"], [paper("PPR1354254")])
+
+    assert next(iter(result.model_dump())) == "cite"
+    assert result.cite is not None
+    assert "e.g. Europe PMC PPR1354254 (https://www.ebi.ac.uk/" in result.cite
+
+
+def test_without_entries_there_is_nothing_to_cite() -> None:
+    assert build(["missing"], []).cite is None
+
+
 def test_ids_ebi_search_left_out_are_listed_as_not_found() -> None:
     result = build(["1", "missing", "2"], [paper("1"), paper("2")])
 

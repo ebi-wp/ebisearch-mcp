@@ -46,6 +46,12 @@ class DomainFailure(BaseModel):
 class MultiSearchResult(BaseModel):
     """Entries from the requested EBI Search domains."""
 
+    # First, so the AI reads it first.
+    cite: str | None = Field(
+        default=None,
+        description="How to cite the entries in this answer, with an example. "
+        "Null when there are no entries.",
+    )
     query: str = Field(description="The search text that was used.")
     entries_per_domain: int = Field(
         description="Maximum number of entries returned per domain."

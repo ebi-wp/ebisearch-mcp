@@ -514,6 +514,16 @@ async def test_a_domain_without_a_field_in_the_search_is_not_searched(
     assert "TAXONOMY:9606" in failure.reason
 
 
+async def test_multi_search_says_how_to_cite_with_an_entry_found(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi() as client:
+        result = await client.multi_search("brca1", ["uniprot"])
+
+    assert result.cite is not None
+    assert "e.g. UniProtKB P38398 (" in result.cite
+
+
 async def test_one_failing_domain_does_not_fail_the_others(
     fake_ebi: FakeEBI, domain_responses: dict[str, Any]
 ) -> None:
@@ -825,6 +835,17 @@ async def test_cross_references_into_a_target_return_linked_entries(
     assert result.target_domain_name == "UniProtKB"
     assert "gene_primary_name" in result.field_descriptions
     assert ONE_WAY_NOTE not in result.notes
+
+
+async def test_cross_references_say_how_to_cite(fake_ebi: FakeEBI) -> None:
+    async with fake_ebi() as client:
+        listed = await client.get_cross_references("uniprot", ["P38398"])
+        linked = await client.get_cross_references("pdbe", ["1jm7"], "uniprot")
+
+    # Without a target only the entry asked about is an example; with one, a
+    # linked entry is.
+    assert "e.g. UniProtKB P38398 (" in (listed.cite or "")
+    assert "e.g. UniProtKB P38398 (" in (linked.cite or "")
 
 
 async def test_with_no_links_the_target_is_searched_for_the_id(
