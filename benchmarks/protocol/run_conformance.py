@@ -31,6 +31,7 @@ import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from mcp import Client
 
@@ -45,6 +46,10 @@ CONFORMANCE_VERSION = "0.1.16"
 PROTOCOL = Path(__file__).parent
 BASELINE = PROTOCOL / "conformance-baseline.yml"
 RESULTS = PROTOCOL / "results"
+# Scenarios the official test can only run against a server on this computer.
+# Against a deployed server they fail without testing anything, so they are
+# reported as not applicable there.
+LOCAL_ONLY = {"dns-rebinding-protection"}
 # The tool names each result folder server-<scenario>-<timestamp>.
 _RESULT_DIR = re.compile(r"^server-(?P<scenario>.+)-\d{4}-\d{2}-\d{2}T[\d-]+Z$")
 # How our tools say that EBI Search itself is down (see client.py). A check that
@@ -101,11 +106,14 @@ def main() -> int:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+    local = urlparse(url).hostname in {"localhost", "127.0.0.1", "::1"}
+    not_applicable = set() if local else LOCAL_ONLY
     try:
         server_version = _wait_for_server(url)
         with tempfile.TemporaryDirectory() as raw_results:
-            exit_code = _run_conformance(url, Path(raw_results))
-            summary = _summarise(Path(raw_results), url, server_version, server_code)
+            raw = Path(raw_results)
+            exit_code = _run_conformance(url, raw, not_applicable)
+            summary = _summarise(raw, url, server_version, server_code, not_applicable)
         tools_listed, summary["tool_checks"] = asyncio.run(_check_tools(url))
     finally:
         if server is not None:
@@ -174,7 +182,14 @@ def _git_describe() -> str | None:
     return result.stdout.strip() or None
 
 
-def _run_conformance(url: str, output_dir: Path) -> int:
+def _run_conformance(url: str, output_dir: Path, not_applicable: set[str]) -> int:
+    # The official test fails the run on any failure not in its baseline file,
+    # so not-applicable scenarios are added to a copy of it.
+    baseline = output_dir / "baseline.yml"
+    baseline.write_text(
+        BASELINE.read_text()
+        + "".join(f"  - {name}\n" for name in sorted(not_applicable))
+    )
     command = [
         "npx",
         "--yes",
@@ -183,7 +198,7 @@ def _run_conformance(url: str, output_dir: Path) -> int:
         "--url",
         url,
         "--expected-failures",
-        str(BASELINE),
+        str(baseline),
         "--output-dir",
         str(output_dir),
     ]
@@ -265,6 +280,7 @@ def _summarise(
     url: str,
     server_version: str | None,
     server_code: str | None,
+    not_applicable: set[str],
 ) -> dict:
     expected = _expected_failures()
     scenarios = []
@@ -275,7 +291,9 @@ def _summarise(
         name = match["scenario"]
         checks = json.loads((folder / "checks.json").read_text())
         problems = [c for c in checks if c["status"] in {"FAILURE", "WARNING"}]
-        if not problems:
+        if name in not_applicable:
+            status = "not_applicable"
+        elif not problems:
             status = "stale_baseline" if name in expected else "passed"
         else:
             status = "expected_failure" if name in expected else "unexpected_failure"
@@ -308,6 +326,7 @@ def _summarise(
         "expected_failures": named("expected_failure"),
         "unexpected_failures": named("unexpected_failure"),
         "stale_baseline": named("stale_baseline"),
+        "not_applicable": named("not_applicable"),
         "scenarios": scenarios,
     }
 
@@ -331,6 +350,11 @@ def _report(summary: dict) -> str:
         f"  our tools: {sum(c['passed'] is True for c in tool_checks)} of "
         f"{len(tool_checks)} checks passed",
     ]
+    if summary["not_applicable"]:
+        lines.append(
+            "  not applicable to a deployed server: "
+            + ", ".join(summary["not_applicable"])
+        )
     if not summary["scenarios"]:
         lines.append("  the official test did not run: see its output above")
     not_counted = sum(c["passed"] is None for c in tool_checks)
