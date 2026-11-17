@@ -7,7 +7,7 @@
 #                   Helm chart check, image build
 #   main branch:    the same checks, then version -> build and push image
 #                   -> scan image -> tag release -> deploy to dev, then test,
-#                   then prod (prod only when someone clicks Run)
+#                   then prod
 
 workflow:
   auto_cancel:
@@ -284,15 +284,13 @@ deploy_test:
     url: https://wwwint.ebi.ac.uk/ebisearch/mcp/health
   resource_group: test
 
-# Prod waits for someone to click Run in the pipeline, after checking test.
-# allow_failure keeps the pipeline green while prod has not been deployed.
+# Prod follows test automatically, as in DocBot. It only runs if test
+# deployed and passed its health check.
 deploy_prod:
-  extends: .deploy
+  extends:
+    - .deploy
+    - .main_only
   needs: [pre_release, deploy_test]
-  rules:
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: manual
-      allow_failure: true
   variables:
     DEPLOY_ENV: prod
   environment:
