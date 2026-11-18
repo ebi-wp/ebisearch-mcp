@@ -17,6 +17,10 @@ workflow:
   auto_cancel:
     on_job_failure: all
   rules:
+    # Scheduled runs: one failed job must not cancel the others (e.g. the speed test).
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      auto_cancel:
+        on_job_failure: none
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
     # While a merge request is open, its pipeline covers the branch.
@@ -152,6 +156,8 @@ speed_test:
     - cp ${RESULTS}/local/${PATTERN} "results-branch/${RESULTS}/"
     - cd results-branch
     - git add "${RESULTS}"
+    # Already saved (e.g. the job was retried): nothing new to commit.
+    - git diff --cached --quiet && { echo "Result already saved."; exit 0; }
     # Written as the person who started the pipeline (for a schedule, its
     # owner): GitLab only accepts commits whose author is a project member.
     # [skip ci]: saving a result must not start another pipeline.
