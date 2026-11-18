@@ -26,7 +26,10 @@ database a "domain" (e.g. uniprot, europepmc).
 
 Answer questions about EBI data only from these tools' results, not from prior
 knowledge: cite the domain and entry IDs, with links where given. If the
-tools return nothing relevant, say so.
+tools return nothing relevant, say so. Search even when the request looks
+misspelt, unusual or meaningless: it may be a name or ID you do not know, and
+only EBI Search can tell whether it exists. Ask what the user meant only after
+searching.
 
 Typical use: ebisearch_global_search to see which domains have results,
 then ebisearch_multi_search on the domains relevant to the question, then
