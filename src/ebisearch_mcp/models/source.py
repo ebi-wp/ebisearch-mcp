@@ -11,11 +11,21 @@ from typing import Self
 
 from pydantic import BaseModel, Field
 
-from ebisearch_mcp.observability import VERSION
+from ebisearch_mcp.observability import VERSION, call_timing
 
 EBI_SEARCH_NAME = "EBI Search"
 EBI_SEARCH_URL = "https://www.ebi.ac.uk/ebisearch/"
 EBI_TERMS_OF_USE_URL = "https://www.ebi.ac.uk/about/terms-of-use/"
+
+
+class Timing(BaseModel):
+    """How long the server took to answer, and how much of that was EBI Search."""
+
+    server_ms: int = Field(description="Milliseconds this server took to answer.")
+    ebi_search_ms: int = Field(
+        description="Milliseconds of that spent waiting for EBI Search; the rest is "
+        "this server's own work. 0 when the answer came from the server's cache."
+    )
 
 
 class Source(BaseModel):
@@ -32,6 +42,11 @@ class Source(BaseModel):
         "for a short time, so this can be up to a minute before the call."
     )
     server_version: str = Field(description="Version of this MCP server.")
+    timing: Timing | None = Field(
+        default=None,
+        description="How long this answer took, for monitoring the server's speed; "
+        "not needed to answer the question.",
+    )
 
     @classmethod
     def now(cls) -> Self:
@@ -43,3 +58,15 @@ class Source(BaseModel):
             retrieved_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             server_version=VERSION,
         )
+
+
+def with_timing[Result: BaseModel](result: Result) -> Result:
+    """A copy of a tool's result with the timing of the tool call in progress.
+
+    A copy, because results are cached and shared between calls.
+    """
+    server_ms, ebi_search_ms = call_timing()
+    source = result.source.model_copy(  # type: ignore[attr-defined]
+        update={"timing": Timing(server_ms=server_ms, ebi_search_ms=ebi_search_ms)}
+    )
+    return result.model_copy(update={"source": source})

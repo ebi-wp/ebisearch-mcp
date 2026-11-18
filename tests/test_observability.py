@@ -2,14 +2,17 @@
 
 import json
 import logging
+import time
 
 import pytest
 
 from ebisearch_mcp.observability import (
     VERSION,
     JsonFormatter,
+    call_timing,
     log_tool_call,
     outcome_of,
+    waiting_for_ebi_search,
 )
 
 
@@ -74,3 +77,34 @@ def test_outcome_of_a_call_made_of_parts(
     succeeded: int, failed: int, outcome: str
 ) -> None:
     assert outcome_of(succeeded, failed) == outcome
+
+
+def test_time_waiting_for_ebi_search_is_measured_and_logged(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        with log_tool_call("some_tool"):
+            with waiting_for_ebi_search():
+                time.sleep(0.05)
+            server_ms, ebi_search_ms = call_timing()
+
+    assert 50 <= ebi_search_ms <= server_ms
+    [record] = caplog.records
+    assert record.ebi_search_ms >= 50
+
+
+def test_overlapping_waits_for_ebi_search_count_once() -> None:
+    # As when several domains are searched at the same time.
+    with log_tool_call("some_tool"):
+        with waiting_for_ebi_search(), waiting_for_ebi_search():
+            time.sleep(0.05)
+        _, ebi_search_ms = call_timing()
+
+    assert 50 <= ebi_search_ms < 100
+
+
+def test_outside_a_tool_call_nothing_is_timed() -> None:
+    with waiting_for_ebi_search():
+        pass
+
+    assert call_timing() == (0, 0)

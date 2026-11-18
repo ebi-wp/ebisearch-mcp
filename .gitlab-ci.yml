@@ -8,6 +8,7 @@
 #   main branch:    the same checks, then version -> build and push image
 #                   -> scan image -> tag release -> deploy to dev, then test,
 #                   then prod
+#   By hand or on a schedule: the speed test against prod (speed_test)
 
 workflow:
   auto_cancel:
@@ -36,6 +37,9 @@ variables:
 
 .main_only:
   rules:
+    # A scheduled pipeline is for the speed test only: never release or deploy.
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
 
 # ---------- Checks: every pipeline ----------
@@ -100,6 +104,56 @@ conformance:
     when: always
     paths:
       - benchmarks/protocol/results/local/
+
+# How fast each tool answers on prod (see benchmarks/service/). About 200 real
+# requests to EBI Search, one at a time, so only by hand or weekly on a schedule
+# (Build > Pipeline schedules), never in every pipeline.
+speed_test:
+  stage: test
+  image:
+    name: grafana/k6:2.3.0
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - when: manual
+      allow_failure: true
+  script:
+    - mkdir -p benchmarks/service/results/local
+    - k6 run benchmarks/service/speed.js
+  artifacts:
+    when: always
+    # A backup only: the result is kept for good on the benchmark-results branch.
+    expire_in: 1 year
+    paths:
+      - benchmarks/service/results/local/
+
+# Adds the speed test's result to the benchmark-results branch, where results
+# from scheduled runs are kept for good (job artifacts expire). Not main: a
+# commit there would start a release. Pushing needs a project access token with
+# write_repository, in the masked CI variable BENCHMARK_RESULTS_TOKEN.
+save_speed_result:
+  stage: test
+  image:
+    name: alpine/git:2.54.0
+    entrypoint: [""]
+  needs: [speed_test]
+  script:
+    - |
+      if [ -z "${BENCHMARK_RESULTS_TOKEN:-}" ]; then
+        echo "BENCHMARK_RESULTS_TOKEN is not set, so the result cannot be saved."
+        exit 1
+      fi
+    - git clone --depth 1 --branch benchmark-results
+      "https://oauth2:${BENCHMARK_RESULTS_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      results-branch
+    - mkdir -p results-branch/benchmarks/service/results
+    - cp benchmarks/service/results/local/*_speed.json results-branch/benchmarks/service/results/
+    - cd results-branch
+    - git add benchmarks/service/results
+    # [skip ci]: saving a result must not start another pipeline.
+    - git -c user.name="ebisearch-mcp CI" -c user.email="noreply@ebi.ac.uk"
+      commit -m "Speed test result from pipeline ${CI_PIPELINE_ID} [skip ci]"
+    - git push origin benchmark-results
 
 dependency_audit:
   extends: .uv

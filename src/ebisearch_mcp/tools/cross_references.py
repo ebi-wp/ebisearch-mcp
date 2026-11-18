@@ -12,6 +12,7 @@ from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import InvalidQueryError
 from ebisearch_mcp.models.cross_references import CrossReferencesResult
+from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
 
 TOOL_NAME = "ebisearch_get_cross_references"
@@ -115,4 +116,4 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["outcome"] = outcome_of(
                 len(result.results) + len(result.not_found), len(result.failures)
             )
-            return result
+            return with_timing(result)

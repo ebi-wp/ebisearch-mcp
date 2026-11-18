@@ -16,6 +16,7 @@ from ebisearch_mcp.exceptions import (
     UnexpectedResponseError,
 )
 from ebisearch_mcp.models.get_entries import GetEntriesResult
+from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call
 
 TOOL_NAME = "ebisearch_get_entries"
@@ -106,4 +107,4 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["chars_returned"] = sum(
                 len(text) for entry in result.entries for text in entry.fields.values()
             )
-            return result
+            return with_timing(result)

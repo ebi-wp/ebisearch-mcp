@@ -47,7 +47,7 @@ from ebisearch_mcp.models.multi_search import (
     MultiSearchResult,
     domain_result_from_ebi,
 )
-from ebisearch_mcp.observability import VERSION
+from ebisearch_mcp.observability import VERSION, waiting_for_ebi_search
 
 logger = logging.getLogger(__name__)
 
@@ -832,6 +832,21 @@ class EBISearchClient:
         max_bytes: int | None = None,
         wait_seconds: float | None = None,
         deadline: float | None = None,
+    ) -> Any:
+        """GET a JSON answer from EBI Search, timed as waiting for EBI Search
+        (retries and their pauses included)."""
+        with waiting_for_ebi_search():
+            return await self._fetch_json(
+                path, params, max_bytes, wait_seconds, deadline
+            )
+
+    async def _fetch_json(
+        self,
+        path: str,
+        params: dict[str, str],
+        max_bytes: int | None,
+        wait_seconds: float | None,
+        deadline: float | None,
     ) -> Any:
         """GET a JSON answer from EBI Search, within all the limits.
 
