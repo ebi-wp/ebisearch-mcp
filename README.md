@@ -142,6 +142,42 @@ uv run --group benchmark --env-file .env python benchmarks/agent/run_agent.py   
 Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays
 inside this project. Commit `uv.lock` whenever dependencies change.
 
+### Benchmark questions
+
+The agent benchmark asks the questions in
+[`benchmarks/agent/questions.json`](benchmarks/agent/questions.json) (version 2, 93
+questions). Most are based on real searches typed on the EBI Search website, taken from
+its request logs, so the benchmark tests what people actually ask. Each question has a
+type, so a weak spot shows up as a low score for one type rather than being hidden in
+the total.
+
+| Type | What it tests |
+|---|---|
+| `simple` | A plain gene or protein name, e.g. "What is the human TP53 protein?" |
+| `misspelt` | A typo that finds little or nothing as typed, e.g. `insulinn` |
+| `known_id` | An exact ID from one database, e.g. PDB `4HHB` or `GO:0006915` |
+| `entry_name` | A UniProt entry name instead of an accession, e.g. `P53_HUMAN` |
+| `known_id_not_found` | An ID that looks real but does not exist: the AI must not invent it |
+| `no_results` | Nonsense that finds nothing: the AI must say so |
+| `links_between_entries` | Following links between databases, e.g. the Pfam families of a protein |
+| `complex` | IDs from two databases at once, e.g. Ensembl and HGNC for one gene |
+| `very_long` | A long, detailed request with several parts |
+| `recent_data` | Papers newer than the AI's training data |
+| `general_knowledge` | A question that needs no database |
+| `tool_lookup` | Looking for a tool rather than data, e.g. Clustal Omega |
+| `drug` | Drugs and chemicals in ChEMBL and ChEBI |
+| `ambiguous_organism` | A gene name that exists in several species: the AI must say which one it means |
+| `person` | Papers by or about a scientist |
+| `chat` | A conversational message, e.g. "hello": the AI must reply without inventing data |
+
+Every question lists the IDs a correct answer must contain (`expected_ids`), checked
+against EBI Search on the date in `verified_on`. Databases grow, so these can go out of
+date; check them again before relying on an old question. To add a question, check its
+IDs live first, give it the next `Q` number, and add any new type to
+`tests/test_benchmark_questions.py`. When questions are added or changed, raise
+`version`, so results from different question sets are never compared by mistake. To
+run only some questions, pass their IDs, e.g. `--questions Q1,Q12,Q35`.
+
 ### Branches, commits and versions
 
 Following the DocBot conventions:
