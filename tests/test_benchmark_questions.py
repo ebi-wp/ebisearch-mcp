@@ -40,6 +40,13 @@ TYPES = {
     "very_long",
     "recent_data",
     "general_knowledge",
+    # Added in version 2, from searches seen on the EBI Search website.
+    "entry_name",
+    "tool_lookup",
+    "drug",
+    "ambiguous_organism",
+    "person",
+    "chat",
 }
 TOOLS = {
     global_search.TOOL_NAME,
