@@ -8,7 +8,10 @@
 #   main branch:    the same checks, then version -> build and push image
 #                   -> scan image -> tag release -> deploy to dev, then test,
 #                   then prod
-#   By hand or on a schedule: the speed test against prod (speed_test)
+#   After each deploy to prod: the conformance test against prod
+#   Weekly on a schedule: the speed test and the conformance test against prod
+#   By hand from any pipeline: the speed test
+#   Results from prod are kept for good on the benchmark-results branch
 
 workflow:
   auto_cancel:
@@ -127,16 +130,15 @@ speed_test:
     paths:
       - benchmarks/service/results/local/
 
-# Adds the speed test's result to the benchmark-results branch, where results
-# from scheduled runs are kept for good (job artifacts expire). Not main: a
-# commit there would start a release. Pushing needs a project access token with
-# write_repository, in the masked CI variable BENCHMARK_RESULTS_TOKEN.
-save_speed_result:
-  stage: test
+# Adds a benchmark result to the benchmark-results branch, where results from
+# CI are kept for good (job artifacts expire), in the same folder as on main.
+# Not main: a commit there would start a release. Pushing needs a project
+# access token with write_repository, in the masked CI variable
+# BENCHMARK_RESULTS_TOKEN. Set RESULTS (the folder) and PATTERN (its files).
+.save_result:
   image:
     name: alpine/git:2.54.0
     entrypoint: [""]
-  needs: [speed_test]
   script:
     - |
       if [ -z "${BENCHMARK_RESULTS_TOKEN:-}" ]; then
@@ -146,14 +148,28 @@ save_speed_result:
     - git clone --depth 1 --branch benchmark-results
       "https://oauth2:${BENCHMARK_RESULTS_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
       results-branch
-    - mkdir -p results-branch/benchmarks/service/results
-    - cp benchmarks/service/results/local/*_speed.json results-branch/benchmarks/service/results/
+    - mkdir -p "results-branch/${RESULTS}"
+    - cp ${RESULTS}/local/${PATTERN} "results-branch/${RESULTS}/"
     - cd results-branch
-    - git add benchmarks/service/results
+    - git add "${RESULTS}"
     # [skip ci]: saving a result must not start another pipeline.
     - git -c user.name="ebisearch-mcp CI" -c user.email="noreply@ebi.ac.uk"
-      commit -m "Speed test result from pipeline ${CI_PIPELINE_ID} [skip ci]"
-    - git push origin benchmark-results
+      commit -m "${CI_JOB_NAME} from pipeline ${CI_PIPELINE_ID} [skip ci]"
+    # Another job may have saved a result meanwhile: catch up and try again.
+    - |
+      for attempt in 1 2 3; do
+        git push origin benchmark-results && exit 0
+        git pull --rebase origin benchmark-results
+      done
+      exit 1
+
+save_speed_result:
+  extends: .save_result
+  stage: test
+  needs: [speed_test]
+  variables:
+    RESULTS: benchmarks/service/results
+    PATTERN: "*_speed.json"
 
 dependency_audit:
   extends: .uv
@@ -351,3 +367,48 @@ deploy_prod:
     name: prod
     url: https://www.ebi.ac.uk/ebisearch/mcp/health
   resource_group: prod
+
+# ---------- After each release, and weekly: results kept for good ----------
+
+# The conformance test against prod, as users get it: after every deploy to
+# prod, and in the weekly scheduled pipeline. (The conformance job above tests
+# each push's own code before it is merged.) Exit code 2 means EBI Search was
+# down, which is not counted as a failure (see the conformance job).
+prod_conformance:
+  extends: .uv
+  stage: deploy
+  needs:
+    - job: deploy_prod
+      optional: true # Not in scheduled pipelines, which never deploy.
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - status=0
+    - uv run python benchmarks/protocol/run_conformance.py
+      --url https://www.ebi.ac.uk/ebisearch/mcp || status=$?
+    - |
+      if [ "$status" -eq 2 ]; then
+        echo "EBI Search was unavailable, so not every tool could be checked."
+        status=0
+      fi
+    - exit "$status"
+  artifacts:
+    when: always
+    expire_in: 1 year
+    paths:
+      - benchmarks/protocol/results/local/
+
+# Saved even when the test found problems: a failed result is a result too.
+save_conformance_result:
+  extends: .save_result
+  stage: deploy
+  needs: [prod_conformance]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: always
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: always
+  variables:
+    RESULTS: benchmarks/protocol/results
+    PATTERN: "*_conformance.json"

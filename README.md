@@ -209,12 +209,30 @@ server. Failures are split the same way: `failed_ebi_search` when our tools repo
 EBI Search failed, `failed_ours` for anything else.
 
 In GitLab, the `speed_test` job runs it by hand from any pipeline, and weekly on a
-schedule (Build > Pipeline schedules: every Monday at 07:00, London time, on main). A
-scheduled pipeline never releases or deploys. Each run's result is added to the
-`benchmark-results` branch, in the same folder as here, so results are kept for good
-(the job's own copy is deleted after a year). Saving there needs a project access token
-with `write_repository`, in the masked CI variable `BENCHMARK_RESULTS_TOKEN`, and the
-`benchmark-results` branch must exist and not be protected.
+schedule; its results are kept for good (see below).
+
+### Results kept by CI
+
+GitLab CI runs the benchmarks that cost nothing against prod by itself, so their results
+do not depend on anyone remembering to run them:
+
+| Level | Job | When |
+|---|---|---|
+| Protocol | `prod_conformance` | After every deploy to prod, and weekly |
+| Service | `speed_test` | Weekly, and by hand from any pipeline |
+
+The agent level is not run by CI, because every run costs money (the AI answers and the
+judge AI marks); its kept runs are committed by hand, as described above.
+
+Each result is added to the `benchmark-results` branch, in the same folder as on main
+(e.g. `benchmarks/service/results/`), so results are kept for good: a job's own copy is
+deleted after a year. Not main, because a commit there would start a release. The
+weekly runs come from a pipeline schedule (Build > Pipeline schedules: every Monday at
+07:00, London time, on main); a scheduled pipeline never releases or deploys. Saving
+needs a project access token with `write_repository`, in the masked CI variable
+`BENCHMARK_RESULTS_TOKEN`, and the `benchmark-results` branch must exist and not be
+protected. The `conformance` job in every pipeline is different: it tests each push's
+own code before it is merged, and its results are not kept.
 
 ### Branches, commits and versions
 
