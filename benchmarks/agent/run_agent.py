@@ -1,8 +1,9 @@
 """Run the agent-level benchmark and save a summary.
 
 An AI answers each question in questions.json twice: once with the server's
-tools and once without. A judge AI marks each answer against the question's
-pass rule. Each question is asked several times, because answers vary.
+tools and once without. Each answer is marked by code where the question lists
+the IDs a correct answer must name, and otherwise by a judge AI (see
+marking.py). Each question is asked several times, because answers vary.
 
 From the project folder, with ANTHROPIC_API_KEY set (e.g. in .env):
 
@@ -34,7 +35,10 @@ AGENT = Path(__file__).parent
 QUESTIONS = AGENT / "questions.json"
 RESULTS = AGENT / "results"
 DEFAULT_MODEL = "anthropic/claude-haiku-4-5"
+# A strong judge: a small one misread answers (e.g. a 2026 paper as invented).
+DEFAULT_JUDGE = "anthropic/claude-opus-5-5"
 SETUPS = ("with_tools", "without_tools")
+RESULT_KINDS = ("pass", "fail", "not_attempted", "not_counted", "error")
 # How our tools say that EBI Search itself is down (see client.py). A failed
 # answer after one of these is not a fault in our tools, so it is not counted.
 _EBI_UNAVAILABLE = (
@@ -52,7 +56,7 @@ def main() -> int:
     parser.add_argument("--questions", help="question IDs to ask, e.g. Q1,Q7")
     parser.add_argument("--repeats", type=int, default=3, help="times to ask each")
     parser.add_argument("--model", default=DEFAULT_MODEL, help="AI that answers")
-    parser.add_argument("--judge", default=DEFAULT_MODEL, help="AI that marks")
+    parser.add_argument("--judge", default=DEFAULT_JUDGE, help="AI that marks")
     args = parser.parse_args()
 
     if args.model.startswith("anthropic/") and not os.environ.get("ANTHROPIC_API_KEY"):
@@ -134,7 +138,8 @@ def load_questions(ids: str | None = None) -> list[dict[str, Any]]:
 
 
 def classify(record: dict[str, Any]) -> str:
-    """pass, fail, not_counted (failed while EBI Search was down) or error."""
+    """pass, fail, not_attempted (said it did not know), not_counted (failed
+    while EBI Search was down) or error."""
     if record["passed"] is None:
         return "error"
     if record["passed"]:
@@ -142,15 +147,14 @@ def classify(record: dict[str, Any]) -> str:
     ebi_down = any(
         marker in text for text in record["tool_outputs"] for marker in _EBI_UNAVAILABLE
     )
-    return "not_counted" if ebi_down else "fail"
+    if ebi_down:
+        return "not_counted"
+    return "not_attempted" if record.get("outcome") == "not_attempted" else "fail"
 
 
 def totals(runs: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
     """How many answers had each result, with and without the tools."""
-    counts = {
-        setup: dict.fromkeys(("pass", "fail", "not_counted", "error"), 0)
-        for setup in SETUPS
-    }
+    counts = {setup: dict.fromkeys(RESULT_KINDS, 0) for setup in SETUPS}
     for record in runs:
         counts[record["setup"]][record["result"]] += 1
     return counts
@@ -165,9 +169,14 @@ def report(runs: list[dict[str, Any]]) -> str:
             mine = [
                 r for r in runs if r["question"] == question and r["setup"] == setup
             ]
-            counted = [r for r in mine if r["result"] in ("pass", "fail")]
+            counted = [
+                r for r in mine if r["result"] in ("pass", "fail", "not_attempted")
+            ]
             passed = sum(r["result"] == "pass" for r in counted)
             cell = f"{passed} of {len(counted)}"
+            declined = sum(r["result"] == "not_attempted" for r in counted)
+            if declined:
+                cell += f" ({declined} not attempted)"
             if len(counted) < len(mine):
                 cell += f" ({len(mine) - len(counted)} not counted)"
             cells.append(cell)

@@ -25,6 +25,7 @@ FIELDS = {
     "expected_domains",
     "expected_ids",
     "expected_tools",
+    "ids_needed",
     "pass_rule",
     "verified_on",
     "notes",
@@ -81,4 +82,5 @@ def test_question_is_complete(question: dict[str, Any]) -> None:
 def test_question_uses_known_values(question: dict[str, Any]) -> None:
     assert question["type"] in TYPES
     assert set(question["expected_tools"]) <= TOOLS
+    assert question["ids_needed"] in {"all", "any"}
     date.fromisoformat(question["verified_on"])

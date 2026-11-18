@@ -7,12 +7,20 @@ from typing import Any
 
 import pytest
 
-SCRIPT = Path(__file__).parent.parent / "benchmarks" / "agent" / "run_agent.py"
-spec = importlib.util.spec_from_file_location("run_agent", SCRIPT)
-assert spec is not None and spec.loader is not None
-run_agent = importlib.util.module_from_spec(spec)
-sys.modules["run_agent"] = run_agent
-spec.loader.exec_module(run_agent)
+AGENT = Path(__file__).parent.parent / "benchmarks" / "agent"
+
+
+def load(name: str) -> Any:
+    spec = importlib.util.spec_from_file_location(name, AGENT / f"{name}.py")
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+run_agent = load("run_agent")
+marking = load("marking")
 
 
 def record(
@@ -20,11 +28,13 @@ def record(
     tool_outputs: list[str] | None = None,
     question: str = "Q1",
     setup: str = "with_tools",
+    outcome: str | None = None,
 ) -> dict[str, Any]:
     return {
         "question": question,
         "setup": setup,
         "passed": passed,
+        "outcome": outcome,
         "tool_outputs": tool_outputs or [],
     }
 
@@ -46,6 +56,13 @@ def test_a_failed_answer_with_working_tools_is_a_fail() -> None:
     assert run_agent.classify(record(False, setup="without_tools")) == "fail"
 
 
+def test_saying_it_does_not_know_is_kept_apart_from_a_wrong_answer() -> None:
+    assert run_agent.classify(record(False, outcome="not_attempted")) == (
+        "not_attempted"
+    )
+    assert run_agent.classify(record(False, outcome="incorrect")) == "fail"
+
+
 def test_a_run_that_did_not_finish_is_an_error() -> None:
     assert run_agent.classify(record(None)) == "error"
 
@@ -55,15 +72,23 @@ def test_totals_and_report_count_only_counted_answers() -> None:
         record(True) | {"result": "pass"},
         record(False) | {"result": "not_counted"},
         record(False, setup="without_tools") | {"result": "fail"},
+        record(False, setup="without_tools") | {"result": "not_attempted"},
     ]
 
     totals = run_agent.totals(runs)
     report = run_agent.report(runs)
 
-    assert totals["with_tools"] == {"pass": 1, "fail": 0, "not_counted": 1, "error": 0}
+    assert totals["with_tools"] == {
+        "pass": 1,
+        "fail": 0,
+        "not_attempted": 0,
+        "not_counted": 1,
+        "error": 0,
+    }
     assert totals["without_tools"]["fail"] == 1
+    assert totals["without_tools"]["not_attempted"] == 1
     assert "1 of 1 (1 not counted)" in report
-    assert "0 of 1" in report
+    assert "0 of 2 (1 not attempted)" in report
 
 
 def test_questions_can_be_chosen_by_id() -> None:
@@ -72,3 +97,67 @@ def test_questions_can_be_chosen_by_id() -> None:
     assert [question["id"] for question in questions] == ["Q1", "Q7"]
     with pytest.raises(SystemExit, match="Q99"):
         run_agent.load_questions("Q1,Q99")
+
+
+# ---------- Marking ----------
+
+
+def question(**changes: Any) -> dict[str, Any]:
+    return {
+        "type": "simple",
+        "expected_ids": ["P42212"],
+        "ids_needed": "all",
+        "pass_rule": "Names P42212.",
+        "reference_answer": "GFP is UniProt P42212.",
+    } | changes
+
+
+def test_questions_with_ids_are_marked_by_code_and_the_rest_by_the_judge() -> None:
+    assert marking.marked_by(question()) == "code"
+    assert marking.marked_by(question(expected_ids=[])) == "judge"
+    # Listing IDs is not enough when the answer has to be read, e.g. which species.
+    assert marking.marked_by(question(type="ambiguous_organism")) == "judge"
+
+
+def test_ids_are_found_whatever_their_letter_case_but_not_inside_longer_ids() -> None:
+    answer = "PDB 1EMA shows GFP (UniProt p42212); see also P042121."
+
+    assert marking.ids_found(answer, ["1ema", "P42212"]) == ["1ema", "P42212"]
+    assert marking.ids_found(answer, ["P04212"]) == []
+    assert marking.ids_found("CHEBI:15377 is water", ["CHEBI:15377"]) == ["CHEBI:15377"]
+
+
+def test_all_ids_are_needed_unless_the_question_lists_alternatives() -> None:
+    both = question(expected_ids=["P68871", "P69905"])
+
+    assert not marking.ids_are_enough(both, ["P68871"])
+    assert marking.ids_are_enough(both, ["P68871", "P69905"])
+    assert marking.ids_are_enough(both | {"ids_needed": "any"}, ["P68871"])
+    assert not marking.ids_are_enough(both | {"ids_needed": "any"}, [])
+
+
+def test_the_judge_is_told_the_date_and_to_mark_meaning() -> None:
+    instructions = marking.judge_instructions("2026-11-18")
+
+    assert "Today's date is 2026-11-18" in instructions
+    assert "not the exact wording" in instructions
+    assert "is not the same as saying that nothing was found" in instructions
+    assert "GRADE: $LETTER" in instructions
+
+
+def test_a_wrong_answer_is_only_asked_whether_it_was_attempted() -> None:
+    criterion = marking.attempt_criterion(
+        question(expected_ids=["PF00097", "PF00533"]), ["PF00097"]
+    )
+
+    assert "does not name PF00533" in criterion
+    assert "Do not grade C" in criterion
+
+
+def test_saying_nothing_exists_without_searching_is_not_an_answer() -> None:
+    nothing = question(type="no_results", expected_ids=[])
+
+    assert marking.skipped_search(nothing, searched=False)
+    assert not marking.skipped_search(nothing, searched=True)
+    # Other questions may be answered without a search, e.g. "What is DNA?".
+    assert not marking.skipped_search(question(type="general_knowledge"), False)

@@ -145,7 +145,7 @@ inside this project. Commit `uv.lock` whenever dependencies change.
 ### Benchmark questions
 
 The agent benchmark asks the questions in
-[`benchmarks/agent/questions.json`](benchmarks/agent/questions.json) (version 2, 93
+[`benchmarks/agent/questions.json`](benchmarks/agent/questions.json) (version 3, 93
 questions). Most are based on real searches typed on the EBI Search website, taken from
 its request logs, so the benchmark tests what people actually ask. Each question has a
 type, so a weak spot shows up as a low score for one type rather than being hidden in
@@ -171,7 +171,13 @@ the total.
 | `chat` | A conversational message, e.g. "hello": the AI must reply without inventing data |
 
 Every question lists the IDs a correct answer must contain (`expected_ids`), checked
-against EBI Search on the date in `verified_on`. Databases grow, so these can go out of
+against EBI Search on the date in `verified_on`; `ids_needed` says whether it needs
+all of them or any one (when the list gives alternatives). An answer is marked by code
+when its question lists IDs: it is correct if it names them. The other questions (e.g.
+"says nothing was found") are marked by a judge AI, which is told today's date and
+marks the meaning, not the wording. Every answer is correct, incorrect, or not
+attempted (it said it did not know), so an honest "I don't know" is kept apart from a
+wrong answer. Each result records whether code or the judge marked it. Databases grow, so these can go out of
 date; check them again before relying on an old question. To add a question, check its
 IDs live first, give it the next `Q` number, and add any new type to
 `tests/test_benchmark_questions.py`. When questions are added or changed, raise

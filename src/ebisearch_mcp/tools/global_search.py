@@ -43,6 +43,10 @@ def register(server: MCPServer, settings: Settings) -> None:
     ) -> GlobalSearchResult:
         """Find which EMBL-EBI databases ("domains") have results, and how many.
 
+        Search even when the text looks misspelt, unusual or meaningless: it
+        may be a name or ID you do not know, and only EBI Search can tell
+        whether it exists.
+
         Use this first, to see where data exists across EMBL-EBI resources
         (e.g. UniProt, Europe PMC, PDBe, Ensembl) before searching specific
         domains with ebisearch_multi_search. It returns hit counts per

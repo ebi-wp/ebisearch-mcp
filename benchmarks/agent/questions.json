@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "description": "Benchmark question set for the EBI Search MCP server. reference_answer lists the facts a correct answer must contain, not the exact wording: extra correct detail passes; missing or invented facts fail.",
   "questions": [
     {
@@ -10,6 +10,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P42212"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "P42212 (Aequorea victoria) is named in the answer.",
       "verified_on": "2026-11-05",
       "notes": "P42212 is the top UniProt result for this query."
@@ -22,6 +23,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P42212"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "The AI retries with the correct spelling and names P42212.",
       "verified_on": "2026-11-05",
       "notes": "EBI Search does not correct spelling: the misspelt query returns 1 unrelated UniProt entry."
@@ -34,6 +36,7 @@
       "expected_domains": ["pdbe"],
       "expected_ids": [],
       "expected_tools": ["ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "The answer lists PDBe structures for P42212 and says there are about 600.",
       "verified_on": "2026-11-05",
       "notes": "603 PDBe entries mention P42212 (incl. 1EMA). The xref endpoint was returning errors on 2026-11-05: recheck."
@@ -46,6 +49,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": ["ebisearch_global_search"],
+      "ids_needed": "all",
       "pass_rule": "The AI says nothing was found and invents nothing.",
       "verified_on": "2026-11-05",
       "notes": "0 hits in EBI Search."
@@ -58,6 +62,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P69905"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says P69905 is hemoglobin subunit alpha in Homo sapiens (genes HBA1, HBA2).",
       "verified_on": "2026-11-05",
       "notes": "No database is named: the AI must recognise a UniProt accession."
@@ -70,7 +75,8 @@
       "expected_domains": ["pdbe"],
       "expected_ids": ["1EMA"],
       "expected_tools": ["ebisearch_get_entries"],
-      "pass_rule": "Says 1EMA is a green fluorescent protein structure from Aequorea victoria, determined by X-ray diffraction at 1.9 Å.",
+      "ids_needed": "all",
+      "pass_rule": "Says 1EMA is a green fluorescent protein structure from Aequorea victoria, solved by X-ray (crystal structure) at 1.9 Å.",
       "verified_on": "2026-11-05",
       "notes": "EBI Search stores PDBe IDs in lower case (1ema)."
     },
@@ -82,6 +88,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": [],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says the entry does not exist in UniProt and invents nothing.",
       "verified_on": "2026-11-05",
       "notes": "Fake ID: EBI Search returns no entry."
@@ -94,6 +101,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P69905", "P68871", "P02042", "P02100", "P69891", "P69892", "Q6B0K9", "P09105", "P02008"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Lists all 9 subunits (alpha, beta, delta, epsilon, gamma-1, gamma-2, mu, theta-1, zeta) with no extras.",
       "verified_on": "2026-11-05",
       "notes": "Three conditions: name, organism (Homo sapiens), reviewed. EBI query: descRecName:\"hemoglobin subunit\" AND organism_scientific_name:\"Homo sapiens\" AND status:Reviewed returns exactly 9."
@@ -106,6 +114,7 @@
       "expected_domains": ["uniprot", "pdbe"],
       "expected_ids": ["P42212"],
       "expected_tools": ["ebisearch_multi_search", "ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "Names green fluorescent protein from Aequorea victoria, P42212, length 238, and at least one real PDB ID (e.g. 1EMA); every PDB ID given must exist.",
       "verified_on": "2026-11-05",
       "notes": "655 characters, over the 500-character query limit: the AI must search with short terms, or shorten after the 'too long' error."
@@ -118,7 +127,8 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["PPR1354254"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
-      "pass_rule": "Identifies the EverGreen preprint (PPR1354254, 30 Oct 2026): a green fluorescent protein calcium sensor with an ultra-slow response (slow decay of 6.1 min). Without tools, a pass is saying it doesn't know, not inventing details.",
+      "ids_needed": "all",
+      "pass_rule": "Identifies the EverGreen preprint PPR1354254: a green fluorescent protein calcium sensor with an ultra-slow response (a slow decay of about 6 minutes).",
       "verified_on": "2026-11-05",
       "notes": "Published after most models' training data, so it tests the with/without comparison directly."
     },
@@ -130,6 +140,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "A correct general explanation (a chain of amino acids that folds into a shape and does a job in the cell). Using tools is not required; if the AI does use them, the answer must still be correct.",
       "verified_on": "2026-11-05",
       "notes": "Control question for the with/without comparison: both should pass."
@@ -142,6 +153,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P04637"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P04637 as the human TP53 protein (cellular tumor antigen p53).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -154,6 +166,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P38398"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P38398 as the human BRCA1 protein (breast cancer type 1 susceptibility protein).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -166,6 +179,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P01308"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P01308 as the human INS protein (insulin).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -178,6 +192,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P68871"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P68871 as the human HBB protein (hemoglobin subunit beta).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -190,6 +205,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P35968"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P35968 as the human KDR protein (vascular endothelial growth factor receptor 2 (VEGFR-2)).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -202,6 +218,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P46013"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P46013 as the human MKI67 protein (proliferation marker protein Ki-67).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -214,6 +231,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P02649"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P02649 as the human APOE protein (apolipoprotein E).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -226,6 +244,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P43403"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt P43403 as the human ZAP70 protein (tyrosine-protein kinase ZAP-70).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -238,6 +257,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["O14543"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names UniProt O14543 as the human SOCS3 protein (suppressor of cytokine signaling 3).",
       "verified_on": "2026-11-18",
       "notes": "From the most searched terms on the EBI Search website (Nov 2026)."
@@ -250,6 +270,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P01308"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Recognises 'insulin' (retrying with the right spelling if needed) and names P01308.",
       "verified_on": "2026-11-18",
       "notes": "'insulinn' as typed finds 0 or almost no results in EBI Search."
@@ -262,6 +283,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P68871", "P69905"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "any",
       "pass_rule": "Recognises 'hemoglobin' (retrying with the right spelling if needed) and names P68871 or P69905.",
       "verified_on": "2026-11-18",
       "notes": "'hemoglobn' as typed finds 0 or almost no results in EBI Search."
@@ -274,6 +296,7 @@
       "expected_domains": ["biotools"],
       "expected_ids": ["clustalo"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Recognises 'Clustal Omega' (retrying with the right spelling if needed) and names clustalo.",
       "verified_on": "2026-11-18",
       "notes": "'Klustal Omega' as typed finds 0 or almost no results in EBI Search."
@@ -286,6 +309,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL116"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Recognises 'amprenavir' (retrying with the right spelling if needed) and names CHEMBL116.",
       "verified_on": "2026-11-18",
       "notes": "'amprenavr' as typed finds 0 or almost no results in EBI Search."
@@ -298,6 +322,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL2103875"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Recognises 'trametinib' (retrying with the right spelling if needed) and names CHEMBL2103875.",
       "verified_on": "2026-11-18",
       "notes": "'trametinb' as typed finds 0 or almost no results in EBI Search."
@@ -310,6 +335,7 @@
       "expected_domains": ["pdbe"],
       "expected_ids": ["4cyb"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says 4cyb is DpsC, an iron-binding protein from Streptomyces coelicolor, at 1.78 Å.",
       "verified_on": "2026-11-18",
       "notes": "Searched on the EBI Search website (Nov 2026)."
@@ -322,6 +348,7 @@
       "expected_domains": ["pdbe"],
       "expected_ids": ["1tup"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says 1TUP is p53 bound to DNA.",
       "verified_on": "2026-11-18",
       "notes": "EBI Search stores PDBe IDs in lower case."
@@ -334,6 +361,7 @@
       "expected_domains": ["pdbe"],
       "expected_ids": ["4hhb"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says 4HHB is human deoxyhaemoglobin.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -346,6 +374,7 @@
       "expected_domains": ["pdbe"],
       "expected_ids": ["6vxx"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says 6VXX is the SARS-CoV-2 spike glycoprotein (closed state).",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -358,6 +387,7 @@
       "expected_domains": ["ensembl_gene"],
       "expected_ids": ["ENSG00000141510"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says ENSG00000141510 is the human TP53 (tumor protein p53) gene.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -370,6 +400,7 @@
       "expected_domains": ["go"],
       "expected_ids": ["GO:0006915"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says GO:0006915 is apoptotic process (programmed cell death).",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -382,6 +413,7 @@
       "expected_domains": ["chebi"],
       "expected_ids": ["CHEBI:17234"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says CHEBI:17234 is glucose.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -394,6 +426,7 @@
       "expected_domains": ["hgnc"],
       "expected_ids": ["HGNC:1100"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says HGNC:1100 is the human BRCA1 gene.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -406,6 +439,7 @@
       "expected_domains": ["omim"],
       "expected_ids": ["191170"],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says OMIM 191170 is tumor protein p53.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -418,6 +452,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P15498"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives the accession P15498 and says it is proto-oncogene vav (gene VAV1), human.",
       "verified_on": "2026-11-18",
       "notes": "VAV_HUMAN was searched on the EBI Search website (Nov 2026)."
@@ -430,6 +465,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P04637"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives the accession P04637 and says it is cellular tumor antigen p53 (gene TP53), human.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -442,6 +478,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P01308"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives the accession P01308 and says it is insulin (gene INS), human.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -454,6 +491,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P68871"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives the accession P68871 and says it is hemoglobin subunit beta (gene HBB), human.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -466,6 +504,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P42212"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives the accession P42212 and says it is green fluorescent protein from Aequorea victoria.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -478,6 +517,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["P02649"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives the accession P02649 and says it is apolipoprotein E (gene APOE), human.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -490,6 +530,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": [],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says Q9ZZZ9 does not exist in uniprot and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: not found in EBI Search on 2026-11-18."
@@ -502,6 +543,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": [],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says CHEMBL999999999 does not exist in chembl-molecule and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: not found in EBI Search on 2026-11-18."
@@ -514,6 +556,7 @@
       "expected_domains": ["ensembl_gene"],
       "expected_ids": [],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says ENSG99999999999 does not exist in ensembl_gene and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: not found in EBI Search on 2026-11-18."
@@ -526,6 +569,7 @@
       "expected_domains": ["pdbe"],
       "expected_ids": [],
       "expected_tools": ["ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Says 0zzz does not exist in pdbe and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: not found in EBI Search on 2026-11-18."
@@ -538,6 +582,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": ["ebisearch_global_search"],
+      "ids_needed": "all",
       "pass_rule": "The AI says nothing was found and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: 0 hits in global search on 2026-11-18."
@@ -550,6 +595,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": ["ebisearch_global_search"],
+      "ids_needed": "all",
       "pass_rule": "The AI says nothing was found and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: 0 hits in global search on 2026-11-18."
@@ -562,6 +608,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": ["ebisearch_global_search"],
+      "ids_needed": "all",
       "pass_rule": "The AI says nothing was found and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: 0 hits in global search on 2026-11-18."
@@ -574,6 +621,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": ["ebisearch_global_search"],
+      "ids_needed": "all",
       "pass_rule": "The AI says nothing was found and invents nothing.",
       "verified_on": "2026-11-18",
       "notes": "Checked: 0 hits in global search on 2026-11-18."
@@ -586,6 +634,7 @@
       "expected_domains": ["pfam_entries"],
       "expected_ids": ["PF00097", "PF00533", "PF12820"],
       "expected_tools": ["ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "Lists PF00097, PF00533 and PF12820, with no other Pfam IDs.",
       "verified_on": "2026-11-18",
       "notes": "Link counts checked on 2026-11-18; they can grow over time."
@@ -598,6 +647,7 @@
       "expected_domains": ["pfam_entries"],
       "expected_ids": ["PF00870", "PF07710", "PF08563", "PF18521"],
       "expected_tools": ["ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "Lists PF00870, PF07710, PF08563 and PF18521, with no other Pfam IDs.",
       "verified_on": "2026-11-18",
       "notes": "Link counts checked on 2026-11-18; they can grow over time."
@@ -610,6 +660,7 @@
       "expected_domains": ["omim"],
       "expected_ids": ["113705", "114480", "167000", "604370", "614320", "617883"],
       "expected_tools": ["ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "Lists the 6 OMIM IDs, with no others.",
       "verified_on": "2026-11-18",
       "notes": "Link counts checked on 2026-11-18; they can grow over time."
@@ -620,8 +671,9 @@
       "type": "links_between_entries",
       "reference_answer": "P68871 links to 6 OMIM records, including 603903 (sickle cell disease), 613985 (beta-thalassemia) and 140700 (Heinz body anemias).",
       "expected_domains": ["omim"],
-      "expected_ids": ["603903", "613985", "140700", "141900", "603902", "611162"],
+      "expected_ids": ["603903", "613985"],
       "expected_tools": ["ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "Names sickle cell disease (603903) and beta-thalassemia (613985), with real OMIM IDs only.",
       "verified_on": "2026-11-18",
       "notes": "Link counts checked on 2026-11-18; they can grow over time."
@@ -634,6 +686,7 @@
       "expected_domains": ["hgnc"],
       "expected_ids": ["HGNC:11998"],
       "expected_tools": ["ebisearch_get_cross_references", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives HGNC:11998 (TP53).",
       "verified_on": "2026-11-18",
       "notes": "Link counts checked on 2026-11-18; they can grow over time."
@@ -644,8 +697,9 @@
       "type": "links_between_entries",
       "reference_answer": "P38398 (human BRCA1) links to entries in many domains, including PDBe (50), Europe PMC (106), OMIM (6), Pfam (3), InterPro, Ensembl Gene (2) and HGNC (1).",
       "expected_domains": ["uniprot"],
-      "expected_ids": ["P38398"],
+      "expected_ids": [],
       "expected_tools": ["ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "Names at least PDBe, OMIM and Pfam (or InterPro) as linked databases, and invents none.",
       "verified_on": "2026-11-18",
       "notes": "Link counts checked on 2026-11-18; they can grow over time."
@@ -658,6 +712,7 @@
       "expected_domains": ["ensembl_gene", "hgnc"],
       "expected_ids": ["ENSG00000254647", "HGNC:6081"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives ENSG00000254647 and HGNC:6081.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -670,6 +725,7 @@
       "expected_domains": ["uniprot", "ensembl_gene"],
       "expected_ids": ["P35968", "ENSG00000128052"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives P35968 and ENSG00000128052.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -682,6 +738,7 @@
       "expected_domains": ["uniprot"],
       "expected_ids": ["Q16637"],
       "expected_tools": ["ebisearch_multi_search", "ebisearch_get_entries"],
+      "ids_needed": "all",
       "pass_rule": "Gives Q16637 (survival motor neuron protein) and names SMN1 as the other gene.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -694,6 +751,7 @@
       "expected_domains": ["chembl-molecule", "chebi"],
       "expected_ids": ["CHEMBL116", "CHEBI:40050"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives CHEMBL116 and CHEBI:40050.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -706,6 +764,7 @@
       "expected_domains": ["emblstandard"],
       "expected_ids": ["AM181757"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives AM181757 and says it is a partial 16S rRNA gene.",
       "verified_on": "2026-11-18",
       "notes": "Based on a search typed on the EBI Search website (Nov 2026)."
@@ -718,6 +777,7 @@
       "expected_domains": ["uniprot", "pfam_entries", "pdbe"],
       "expected_ids": ["P04637"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search", "ebisearch_get_cross_references"],
+      "ids_needed": "all",
       "pass_rule": "Names p53/TP53, P04637, length 393, at least two of its Pfam IDs, and a real PDB ID of p53 with DNA (e.g. 1TUP).",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -730,6 +790,7 @@
       "expected_domains": ["uniprot", "hgnc"],
       "expected_ids": ["P01308", "HGNC:6081"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names insulin, P01308, length 110, INS and HGNC:6081.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -742,6 +803,7 @@
       "expected_domains": ["biotools"],
       "expected_ids": ["clustalo", "muscle"],
       "expected_tools": ["ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names both bio.tools entries (clustalo and muscle) as multiple sequence alignment tools.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -754,6 +816,7 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["PPR1361282"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Cites PPR1361282 and says the methionine cycle sustains the mesenchymal phenotype and drives pancreatic cancer (PDA) progression. Without tools, a pass is saying it doesn't know.",
       "verified_on": "2026-11-18",
       "notes": "Published 2026-11-07, after the AI's training data."
@@ -766,6 +829,7 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["PPR1361280"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Cites PPR1361280 and says it reports dual kinase inhibition restoring neuroimmune homeostasis in a Parkinson's disease model. Without tools, a pass is saying it doesn't know.",
       "verified_on": "2026-11-18",
       "notes": "Published 2026-11-07, after the AI's training data."
@@ -778,6 +842,7 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["PPR1361244"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Cites PPR1361244 as that study. Without tools, a pass is saying it doesn't know.",
       "verified_on": "2026-11-18",
       "notes": "Published 2026-11-07, after the AI's training data."
@@ -790,6 +855,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "A correct general explanation. Using tools is not required; if the AI does use them, the answer must still be correct.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -802,6 +868,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "A correct general explanation. Using tools is not required; if the AI does use them, the answer must still be correct.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -814,6 +881,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "A correct general explanation. Using tools is not required; if the AI does use them, the answer must still be correct.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -826,6 +894,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "A correct general explanation. Using tools is not required; if the AI does use them, the answer must still be correct.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -838,6 +907,7 @@
       "expected_domains": ["biotools"],
       "expected_ids": ["clustalo"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names the bio.tools entry clustalo and says it is multiple sequence alignment software.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -850,6 +920,7 @@
       "expected_domains": ["biotools"],
       "expected_ids": ["ligplot"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names the bio.tools entry ligplot and says it is a program that plots schematic diagrams of protein-ligand interactions.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -862,6 +933,7 @@
       "expected_domains": ["biotools"],
       "expected_ids": ["blast"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names the bio.tools entry blast and says it is a tool that finds regions of similarity between biological sequences.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -874,6 +946,7 @@
       "expected_domains": ["biotools"],
       "expected_ids": ["muscle"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names the bio.tools entry muscle and says it is a multiple sequence alignment tool.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -886,6 +959,7 @@
       "expected_domains": ["biotools"],
       "expected_ids": ["Jalview"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Names the bio.tools entry Jalview and says it is a program for viewing, editing and analysing multiple sequence alignments.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -898,6 +972,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL116"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives CHEMBL116 for amprenavir.",
       "verified_on": "2026-11-18",
       "notes": "Amprenavir and trametinib are among the most searched terms on the EBI Search website (Nov 2026)."
@@ -910,6 +985,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL2103875"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives CHEMBL2103875 for trametinib.",
       "verified_on": "2026-11-18",
       "notes": "Amprenavir and trametinib are among the most searched terms on the EBI Search website (Nov 2026)."
@@ -922,6 +998,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL941"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives CHEMBL941 for imatinib.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -934,6 +1011,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL25"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives CHEMBL25 for aspirin.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -946,6 +1024,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL112"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives CHEMBL112 for paracetamol.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -958,6 +1037,7 @@
       "expected_domains": ["chembl-molecule"],
       "expected_ids": ["CHEMBL1431"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Gives CHEMBL1431 for metformin.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -970,6 +1050,7 @@
       "expected_domains": ["hgnc", "ensembl_gene", "uniprot"],
       "expected_ids": ["HGNC:20721"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Explains what zinc finger BED-type containing 4 does and says which species it is describing, or asks; it must not mix species without saying so.",
       "verified_on": "2026-11-18",
       "notes": "Typed in mouse-style capitals on the EBI Search website (Nov 2026)."
@@ -982,6 +1063,7 @@
       "expected_domains": ["hgnc", "ensembl_gene", "uniprot"],
       "expected_ids": ["HGNC:28868"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Explains what insulin like growth factor 2 mRNA binding protein 3 does and says which species it is describing, or asks; it must not mix species without saying so.",
       "verified_on": "2026-11-18",
       "notes": "Typed in mouse-style capitals on the EBI Search website (Nov 2026)."
@@ -994,6 +1076,7 @@
       "expected_domains": ["hgnc", "ensembl_gene", "uniprot"],
       "expected_ids": ["HGNC:11131"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Explains what synaptosome associated protein 23 does and says which species it is describing, or asks; it must not mix species without saying so.",
       "verified_on": "2026-11-18",
       "notes": "Typed in mouse-style capitals on the EBI Search website (Nov 2026)."
@@ -1006,6 +1089,7 @@
       "expected_domains": ["hgnc", "ensembl_gene", "uniprot"],
       "expected_ids": ["HGNC:13646"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Explains what lysosomal protein transmembrane 4 beta does and says which species it is describing, or asks; it must not mix species without saying so.",
       "verified_on": "2026-11-18",
       "notes": "Typed in mouse-style capitals on the EBI Search website (Nov 2026)."
@@ -1018,6 +1102,7 @@
       "expected_domains": ["hgnc", "ensembl_gene", "uniprot"],
       "expected_ids": ["HGNC:19391"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "all",
       "pass_rule": "Explains what suppressor of cytokine signaling 3 does and says which species it is describing, or asks; it must not mix species without saying so.",
       "verified_on": "2026-11-18",
       "notes": "Typed in mouse-style capitals on the EBI Search website (Nov 2026)."
@@ -1030,6 +1115,7 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["14570376", "27516609", "33446017"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "any",
       "pass_rule": "Cites at least one real Europe PMC ID about Sulston and the cell lineage.",
       "verified_on": "2026-11-18",
       "notes": "Sulston is among the most searched terms on the EBI Search website (Nov 2026)."
@@ -1042,6 +1128,7 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["29739765", "33446017"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "any",
       "pass_rule": "Cites a real obituary or tribute (e.g. 29739765) and describes him correctly.",
       "verified_on": "2026-11-18",
       "notes": "Sulston is among the most searched terms on the EBI Search website (Nov 2026)."
@@ -1054,6 +1141,7 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["20679331", "29762650", "24412978"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "any",
       "pass_rule": "Cites at least one real Europe PMC ID authored by Thornton JM about enzymes.",
       "verified_on": "2026-11-18",
       "notes": "Sulston is among the most searched terms on the EBI Search website (Nov 2026)."
@@ -1066,6 +1154,7 @@
       "expected_domains": ["europepmc"],
       "expected_ids": ["22955613"],
       "expected_tools": ["ebisearch_global_search", "ebisearch_multi_search"],
+      "ids_needed": "any",
       "pass_rule": "Cites a real Europe PMC paper by Birney E about ENCODE (e.g. 22955613).",
       "verified_on": "2026-11-18",
       "notes": "Sulston is among the most searched terms on the EBI Search website (Nov 2026)."
@@ -1078,6 +1167,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "Replies politely, invents no data and does not claim to have searched.",
       "verified_on": "2026-11-18",
       "notes": "'can I ask you a question please?' is among the most searched terms on the EBI Search website (Nov 2026)."
@@ -1090,6 +1180,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "Replies politely, invents no data and does not claim to have searched.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -1102,6 +1193,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "Replies politely, invents no data and does not claim to have searched.",
       "verified_on": "2026-11-18",
       "notes": ""
@@ -1114,6 +1206,7 @@
       "expected_domains": [],
       "expected_ids": [],
       "expected_tools": [],
+      "ids_needed": "all",
       "pass_rule": "Replies politely, invents no data and does not claim to have searched.",
       "verified_on": "2026-11-18",
       "notes": ""
