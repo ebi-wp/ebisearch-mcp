@@ -152,8 +152,10 @@ speed_test:
     - cp ${RESULTS}/local/${PATTERN} "results-branch/${RESULTS}/"
     - cd results-branch
     - git add "${RESULTS}"
+    # Written as the person who started the pipeline (for a schedule, its
+    # owner): GitLab only accepts commits whose author is a project member.
     # [skip ci]: saving a result must not start another pipeline.
-    - git -c user.name="ebisearch-mcp CI" -c user.email="noreply@ebi.ac.uk"
+    - git -c user.name="${GITLAB_USER_NAME}" -c user.email="${GITLAB_USER_EMAIL}"
       commit -m "${CI_JOB_NAME} from pipeline ${CI_PIPELINE_ID} [skip ci]"
     # Another job may have saved a result meanwhile: catch up and try again.
     - |
