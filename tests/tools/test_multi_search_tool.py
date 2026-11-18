@@ -95,3 +95,20 @@ async def test_every_call_is_logged(
     assert record.entries_returned == 10
     assert record.domains_failed == 1
     assert record.outcome == "partial"
+
+
+async def test_the_answer_says_how_long_it_took_and_how_much_was_ebi_search(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with Client(create_server(Settings(), client=fake_ebi())) as client:
+        first = await client.call_tool(
+            TOOL_NAME, {"query": "brca1", "domains": ["uniprot"]}
+        )
+        again = await client.call_tool(
+            TOOL_NAME, {"query": "brca1", "domains": ["uniprot"]}
+        )
+
+    timing = first.structured_content["source"]["timing"]
+    assert 0 <= timing["ebi_search_ms"] <= timing["server_ms"]
+    # The same search again comes from the server's cache: no EBI Search wait.
+    assert again.structured_content["source"]["timing"]["ebi_search_ms"] == 0

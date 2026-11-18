@@ -121,7 +121,7 @@ src/ebisearch_mcp/
 ├── models/            shapes of the data the tools return, and how EBI answers become them
 └── tools/             one file per MCP tool
 tests/                 mirrors src/; EBI Search is never called in normal test runs
-benchmarks/            one folder per level (protocol/, agent/, later service/) with its results; never part of the image
+benchmarks/            one folder per level (protocol/, agent/, service/) with its results; never part of the image
 deploy/ebisearch-mcp/  Helm chart for dev, test and prod
 gitlab-ci/             CI helper scripts (versioning)
 ```
@@ -137,6 +137,7 @@ uv run ruff format          # format the code
 uv audit --locked --preview-features audit-command   # check dependencies for known vulnerabilities
 uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --keep saves a run to commit; --url https://www.ebi.ac.uk/ebisearch/mcp tests the deployed server
 uv run --group benchmark --env-file .env python benchmarks/agent/run_agent.py   # an AI answers the question set with and without the tools, a judge AI marks each answer; needs ANTHROPIC_API_KEY in .env; --keep saves a run to commit; --url tests a deployed server
+mkdir -p benchmarks/service/results/local && k6 run benchmarks/service/speed.js   # how fast each tool answers on prod (needs k6, e.g. brew install k6); -e KEEP=1 saves a run to commit
 ```
 
 Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays
@@ -183,6 +184,37 @@ IDs live first, give it the next `Q` number, and add any new type to
 `tests/test_benchmark_questions.py`. When questions are added or changed, raise
 `version`, so results from different question sets are never compared by mistake. To
 run only some questions, pass their IDs, e.g. `--questions Q1,Q12,Q35`.
+
+### Speed test
+
+[`benchmarks/service/speed.js`](benchmarks/service/speed.js) measures how long each tool
+takes to answer, with [k6](https://k6.io). It asks each tool 20 real searches, each
+twice (160 requests in all), one request at a time with a 1-second pause, so the extra
+traffic is about one person's worth: dev, test and prod all call the same EBI Search,
+which other people rely on. It runs against prod by default, because prod is what users
+get; change it with `-e URL=...`. A load test (many users at once) needs a limit agreed
+with the EBI Search team first.
+
+For each tool, the result gives the typical time (p50: half the requests were faster),
+the time only 1 request in 20 exceeded (p95) and 1 in 100 (p99), in milliseconds. Each
+search is asked twice in a row: `_first` is not in the server's cache, `_repeat` may be.
+Prod runs two copies of the server, each with its own cache, so a repeat can still miss
+it.
+
+Every tool's answer says how long the server took and how much of that it waited for
+EBI Search (`source.timing`), so each time is split into parts: `ebi_search`, `our_server`
+(the server's own work) and `network` (the rest: the network, the Traffic Manager and
+the cluster). A slow EBI Search therefore shows up in `ebi_search` only, never as a slow
+server. Failures are split the same way: `failed_ebi_search` when our tools report that
+EBI Search failed, `failed_ours` for anything else.
+
+In GitLab, the `speed_test` job runs it by hand from any pipeline, and weekly on a
+schedule (Build > Pipeline schedules: every Monday at 07:00, London time, on main). A
+scheduled pipeline never releases or deploys. Each run's result is added to the
+`benchmark-results` branch, in the same folder as here, so results are kept for good
+(the job's own copy is deleted after a year). Saving there needs a project access token
+with `write_repository`, in the masked CI variable `BENCHMARK_RESULTS_TOKEN`, and the
+`benchmark-results` branch must exist and not be protected.
 
 ### Branches, commits and versions
 
