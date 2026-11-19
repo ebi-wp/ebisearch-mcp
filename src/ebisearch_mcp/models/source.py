@@ -19,12 +19,17 @@ EBI_TERMS_OF_USE_URL = "https://www.ebi.ac.uk/about/terms-of-use/"
 
 
 class Timing(BaseModel):
-    """How long the server took to answer, and how much of that was EBI Search."""
+    """How long the server took to answer, and how much of that was EBI Search
+    and waiting in the server's queue."""
 
     server_ms: int = Field(description="Milliseconds this server took to answer.")
     ebi_search_ms: int = Field(
-        description="Milliseconds of that spent waiting for EBI Search; the rest is "
-        "this server's own work. 0 when the answer came from the server's cache."
+        description="Milliseconds of that spent waiting for EBI Search. "
+        "0 when the answer came from the server's cache."
+    )
+    queue_ms: int = Field(
+        description="Milliseconds spent only waiting in this server's queue for a "
+        "turn to ask EBI Search, when it was busy; the rest is this server's own work.",
     )
 
 
@@ -65,8 +70,7 @@ def with_timing[Result: BaseModel](result: Result) -> Result:
 
     A copy, because results are cached and shared between calls.
     """
-    server_ms, ebi_search_ms = call_timing()
     source = result.source.model_copy(  # type: ignore[attr-defined]
-        update={"timing": Timing(server_ms=server_ms, ebi_search_ms=ebi_search_ms)}
+        update={"timing": Timing(**call_timing()._asdict())}
     )
     return result.model_copy(update={"source": source})

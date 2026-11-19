@@ -5,10 +5,8 @@
 // environment calls the same EBI Search, so it must never be strained. Each
 // search is asked twice in a row, to see what the server's cache saves.
 //
-// Every answer says how long the server took and how much of that it waited
-// for EBI Search (`source.timing`), so each request's time is split into
-// EBI Search's part, our server's part and the network's part (the rest).
-// A slow EBI Search then never shows up as a slow server.
+// Each request's time is split into EBI Search's part, our server's queue,
+// our server's own work and the network (see mcp.js).
 //
 // From the project folder (k6 must be installed, e.g. `brew install k6`); k6
 // does not create folders, so make the results folder first:
@@ -24,6 +22,8 @@
 import { sleep } from "k6";
 import http from "k6/http";
 import { Rate, Trend } from "k6/metrics";
+
+import { callTool, PARTS, roundAll } from "./mcp.js";
 
 const URL = __ENV.URL || "https://www.ebi.ac.uk/ebisearch/mcp";
 // Seconds between requests, so EBI Search sees about one person's traffic.
@@ -54,8 +54,6 @@ const TOOLS = ["global_search", "multi_search", "get_entries", "get_cross_refere
 // "first": not asked recently, so not in the server's cache; "repeat": the
 // same request straight after.
 const CALLS = TOOLS.flatMap((tool) => [`${tool}_first`, `${tool}_repeat`]);
-// Each request's time, and its parts: EBI Search's, our server's, the network's.
-const PARTS = ["total", "ebi_search", "our_server", "network"];
 const times = {};
 for (const call of CALLS) {
   for (const part of PARTS) times[`${call}_${part}`] = new Trend(`${call}_${part}`, true);
@@ -64,13 +62,6 @@ for (const call of CALLS) {
 // error) or ours (anything else, e.g. our server not answering).
 const failedEbiSearch = new Rate("failed_ebi_search");
 const failedOurs = new Rate("failed_ours");
-// How our tools say that EBI Search itself failed (see client.py).
-const EBI_SEARCH_FAILURES = [
-  "EBI Search had a server error",
-  "EBI Search did not answer in time",
-  "EBI Search could not be reached",
-  "EBI Search is receiving too many requests",
-];
 
 export const options = {
   // One request at a time, each search once: light on EBI Search.
@@ -97,52 +88,20 @@ export default function () {
   ];
   for (const [tool, args] of calls) {
     for (const when of ["first", "repeat"]) {
-      callTool(`ebisearch_${tool}`, args, `${tool}_${when}`);
+      record(`ebisearch_${tool}`, args, `${tool}_${when}`);
       sleep(PAUSE);
     }
   }
 }
 
 // Calls one tool and records its time, split into parts, under `call`.
-function callTool(name, args, call) {
-  const response = http.post(
-    URL,
-    JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name, arguments: args },
-    }),
-    {
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json, text/event-stream",
-      },
-      timeout: "120s",
-      tags: { tool: name },
-    },
-  );
-  const total = response.timings.duration;
-  times[`${call}_total`].add(total);
-  const body = response.status === 200 ? response.json() : null;
-  const result = body && body.result;
-  if (!result || result.isError) {
-    // A tool error (e.g. EBI Search down) is an answer too, but counts as failed.
-    const text = JSON.stringify(result || body || response.status);
-    const ebiSearch = EBI_SEARCH_FAILURES.some((failure) => text.includes(failure));
-    failedEbiSearch.add(ebiSearch);
-    failedOurs.add(!ebiSearch);
-    return;
+function record(name, args, call) {
+  const { times: parts, failed } = callTool(URL, name, args);
+  for (const [part, ms] of Object.entries(parts)) {
+    if (ms !== null) times[`${call}_${part}`].add(ms);
   }
-  failedEbiSearch.add(false);
-  failedOurs.add(false);
-  const content = result.structuredContent || JSON.parse(result.content[0].text);
-  // Servers before version 0.22 do not report it: then only the total is known.
-  const timing = content.source.timing;
-  if (!timing) return;
-  times[`${call}_ebi_search`].add(timing.ebi_search_ms);
-  times[`${call}_our_server`].add(timing.server_ms - timing.ebi_search_ms);
-  times[`${call}_network`].add(Math.max(total - timing.server_ms, 0));
+  failedEbiSearch.add(failed === "ebi_search");
+  failedOurs.add(failed === "ours");
 }
 
 export function handleSummary(data) {
@@ -187,7 +146,9 @@ function report(result) {
     `  ${"".padEnd(28)} ${PARTS.map((part) => part.padEnd(12)).join("")}`,
   ];
   for (const [call, parts] of Object.entries(result.times_ms)) {
-    const cells = PARTS.map((part) => `${parts[part].p50} / ${parts[part].p95}`.padEnd(12));
+    const cells = PARTS.map((part) =>
+      (parts[part].p50 === undefined ? "-" : `${parts[part].p50} / ${parts[part].p95}`).padEnd(12),
+    );
     lines.push(`  ${call.padEnd(28)} ${cells.join("")}`);
   }
   lines.push(
@@ -195,10 +156,4 @@ function report(result) {
       `${result.failed_ours} because of us, of ${result.requests} requests`,
   );
   return lines.join("\n") + "\n";
-}
-
-function roundAll(values) {
-  return Object.fromEntries(
-    Object.entries(values).map(([key, value]) => [key.replace(/[()]/g, ""), Math.round(value)]),
-  );
 }

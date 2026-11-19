@@ -13,6 +13,7 @@ from ebisearch_mcp.observability import (
     log_tool_call,
     outcome_of,
     waiting_for_ebi_search,
+    waiting_in_queue,
 )
 
 
@@ -86,7 +87,7 @@ def test_time_waiting_for_ebi_search_is_measured_and_logged(
         with log_tool_call("some_tool"):
             with waiting_for_ebi_search():
                 time.sleep(0.05)
-            server_ms, ebi_search_ms = call_timing()
+            server_ms, ebi_search_ms, _ = call_timing()
 
     assert 50 <= ebi_search_ms <= server_ms
     [record] = caplog.records
@@ -98,7 +99,7 @@ def test_overlapping_waits_for_ebi_search_count_once() -> None:
     with log_tool_call("some_tool"):
         with waiting_for_ebi_search(), waiting_for_ebi_search():
             time.sleep(0.05)
-        _, ebi_search_ms = call_timing()
+        ebi_search_ms = call_timing().ebi_search_ms
 
     assert 50 <= ebi_search_ms < 100
 
@@ -107,4 +108,35 @@ def test_outside_a_tool_call_nothing_is_timed() -> None:
     with waiting_for_ebi_search():
         pass
 
-    assert call_timing() == (0, 0)
+    assert call_timing() == (0, 0, 0)
+
+
+def test_time_waiting_in_the_queue_is_measured_apart_from_ebi_search(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    # As when the server is busy: wait for a turn, then ask EBI Search.
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        with log_tool_call("some_tool"):
+            with waiting_in_queue():
+                time.sleep(0.05)
+            with waiting_for_ebi_search():
+                time.sleep(0.05)
+            timing = call_timing()
+
+    assert 50 <= timing.queue_ms < 100
+    assert 50 <= timing.ebi_search_ms < 100
+    assert timing.queue_ms + timing.ebi_search_ms <= timing.server_ms
+    [record] = caplog.records
+    assert record.queue_ms >= 50
+
+
+def test_queueing_while_another_request_waits_for_ebi_search_counts_once() -> None:
+    # As when several domains are searched at once: one is answered by EBI
+    # Search while another waits for its turn; that time is EBI Search's.
+    with log_tool_call("some_tool"):
+        with waiting_for_ebi_search(), waiting_in_queue():
+            time.sleep(0.05)
+        timing = call_timing()
+
+    assert 50 <= timing.ebi_search_ms < 100
+    assert timing.queue_ms == 0

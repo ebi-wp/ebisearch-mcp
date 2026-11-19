@@ -12,9 +12,10 @@ import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from importlib.metadata import version
-from typing import Any
+from typing import Any, NamedTuple
 
 from ebisearch_mcp.config import Settings
 
@@ -22,12 +23,30 @@ VERSION = version("ebisearch-mcp")
 
 logger = logging.getLogger("ebisearch_mcp")
 
-# The tool call in progress: when it started, and when each of its requests to
-# EBI Search started and ended, so its time can be split between EBI Search and
-# this server.
-_TOOL_CALL: ContextVar[tuple[float, list[tuple[float, float]]] | None] = ContextVar(
-    "tool_call", default=None
-)
+
+@dataclass
+class _ToolCall:
+    """The tool call in progress: when it started, when each of its requests
+    to EBI Search started and ended, and when each request waited in this
+    server's queue for its turn, so its time can be split between EBI Search,
+    the queue and this server's own work."""
+
+    started: float
+    ebi_search: list[tuple[float, float]] = field(default_factory=list)
+    queue: list[tuple[float, float]] = field(default_factory=list)
+
+
+_TOOL_CALL: ContextVar[_ToolCall | None] = ContextVar("tool_call", default=None)
+
+
+class CallTiming(NamedTuple):
+    """How long a tool call took, in milliseconds, and the parts of that time
+    spent waiting for EBI Search and waiting in this server's queue."""
+
+    server_ms: int
+    ebi_search_ms: int
+    queue_ms: int
+
 
 # Fields every log record has; anything else was added through `extra=`.
 # "color_message" is a terminal-colour copy of the message added by uvicorn.
@@ -75,29 +94,70 @@ def setup_logging(settings: Settings) -> None:
 @contextmanager
 def waiting_for_ebi_search() -> Iterator[None]:
     """Count the time inside as waiting for EBI Search, in the tool call in progress."""
+    with _timed("ebi_search"):
+        yield
+
+
+@contextmanager
+def waiting_in_queue() -> Iterator[None]:
+    """Count the time inside as waiting in this server's queue for a turn to
+    send a request to EBI Search (see MAX_CONCURRENT_REQUESTS)."""
+    with _timed("queue"):
+        yield
+
+
+@contextmanager
+def _timed(kind: str) -> Iterator[None]:
     call = _TOOL_CALL.get()
     started = time.perf_counter()
     try:
         yield
     finally:
         if call is not None:
-            call[1].append((started, time.perf_counter()))
+            getattr(call, kind).append((started, time.perf_counter()))
 
 
-def call_timing() -> tuple[int, int]:
-    """The tool call in progress so far: its milliseconds, and how many of them
-    were spent waiting for EBI Search. Requests sent at the same time (e.g. to
-    several domains) count once, as the time they overlap is waited only once."""
+def call_timing() -> CallTiming:
+    """The tool call in progress so far: its milliseconds, how many of them
+    were spent waiting for EBI Search, and how many only waiting in this
+    server's queue. Requests sent at the same time (e.g. to several domains)
+    count once, as the time they overlap is waited only once; while one
+    request waits for EBI Search, others queueing are not counted again."""
     call = _TOOL_CALL.get()
     if call is None:
-        return 0, 0
-    started, requests = call
-    waited, waited_until = 0.0, started
-    for start, end in sorted(requests):
-        if end > waited_until:
-            waited += end - max(start, waited_until)
-            waited_until = end
-    return round((time.perf_counter() - started) * 1000), round(waited * 1000)
+        return CallTiming(0, 0, 0)
+    ebi_search = _merged(call.ebi_search)
+    queue = _merged(call.queue)
+    queue_only = _length(queue) - _overlap(queue, ebi_search)
+    return CallTiming(
+        server_ms=round((time.perf_counter() - call.started) * 1000),
+        ebi_search_ms=round(_length(ebi_search) * 1000),
+        queue_ms=round(queue_only * 1000),
+    )
+
+
+def _merged(spans: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """The same time spans, with overlapping ones joined into one."""
+    merged: list[tuple[float, float]] = []
+    for start, end in sorted(spans):
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
+    return merged
+
+
+def _length(spans: list[tuple[float, float]]) -> float:
+    return sum(end - start for start, end in spans)
+
+
+def _overlap(a: list[tuple[float, float]], b: list[tuple[float, float]]) -> float:
+    """How long two lists of merged time spans overlap."""
+    return sum(
+        max(0.0, min(a_end, b_end) - max(a_start, b_start))
+        for a_start, a_end in a
+        for b_start, b_end in b
+    )
 
 
 def outcome_of(succeeded: int, failed: int) -> str:
@@ -118,7 +178,7 @@ def log_tool_call(tool: str, **arguments: Any) -> Iterator[dict[str, Any]]:
     details: dict[str, Any] = {}
     outcome = "success"
     start = time.perf_counter()
-    token = _TOOL_CALL.set((start, []))
+    token = _TOOL_CALL.set(_ToolCall(start))
     try:
         yield details
         outcome = details.pop("outcome", outcome)
@@ -127,7 +187,7 @@ def log_tool_call(tool: str, **arguments: Any) -> Iterator[dict[str, Any]]:
         details["error_type"] = type(exc).__name__
         raise
     finally:
-        ebi_search_ms = call_timing()[1]
+        timing = call_timing()
         _TOOL_CALL.reset(token)
         logger.log(
             logging.INFO if outcome == "success" else logging.WARNING,
@@ -137,7 +197,8 @@ def log_tool_call(tool: str, **arguments: Any) -> Iterator[dict[str, Any]]:
                 "arguments": arguments,
                 "outcome": outcome,
                 "duration_ms": round((time.perf_counter() - start) * 1000, 1),
-                "ebi_search_ms": ebi_search_ms,
+                "ebi_search_ms": timing.ebi_search_ms,
+                "queue_ms": timing.queue_ms,
                 **details,
             },
         )

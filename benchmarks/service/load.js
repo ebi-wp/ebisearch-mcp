@@ -1,0 +1,281 @@
+// Service-level load test: how many people the server can serve at once.
+//
+// Each iteration is one AI answer, made of the tool calls an AI makes for a
+// question (measured in our agent benchmark runs: 2.5 calls per answer on
+// average; global search first, then a search in the domains it found, then
+// sometimes the entries found and their cross-references). Each answer picks
+// one of about 1,500 searches (searches.txt): our own list of genes, proteins,
+// organisms, diseases, drugs, tools, topics and IDs, in about the mix real
+// people search for on the EBI Search website (seen in its logs; no real
+// person's searches are copied). With so many, the server's cache rarely
+// helps: the worst case.
+//
+// How many answers a second, from the EBI Search website's logs (Kibana,
+// 12-19 Nov 2026). Real people searched at most 1,169 times in an hour (0.33 a
+// second; only the website's first request per search, without EBI's own
+// machines, automated lookups, data centres and search-engine crawlers). The
+// website as a whole sent EBI Search 13 requests a second in its busiest hour.
+// The tests use that larger number, about 40 times real human traffic, so the
+// server is proven well past today's use, ready for SearchBot to grow:
+//
+//   smoke   1 answer a second for 30 seconds, to check the test itself works
+//   load    13 answers a second (40x real people's busiest hour) for 15 minutes
+//   stress  1x, 2x, 3x, 4x, 5x that, 3 minutes each, to find the limit
+//   spike   from nearly nothing to 13 answers a second in 10 seconds
+//   soak    4 answers a second (the website's average) for 1 hour
+//
+// Never run it on prod. Our server sends EBI Search at most
+// MAX_CONCURRENT_REQUESTS (10) requests at once per pod, whatever the load,
+// (about 20 a second), so EBI Search sees at most 2-3% more traffic than
+// usual. Ctrl+C stops it at once.
+//
+// From the project folder (k6 must be installed, e.g. `brew install k6`):
+//
+//     mkdir -p benchmarks/service/results/local
+//     k6 run -e TEST=load benchmarks/service/load.js            # practice run, on dev
+//     k6 run -e TEST=stress -e KEEP=1 benchmarks/service/load.js # a run to commit
+//     k6 run -e TEST=load -e URL=https://wwwint.ebi.ac.uk/ebisearch/mcp benchmarks/service/load.js
+//
+// While it runs, record the pod's CPU and memory in a second terminal:
+//
+//     while true; do kubectl --context docbot-dev -n ebisearch-mcp-dev top pod --no-headers; sleep 15; done
+//
+// Practice runs are saved in benchmarks/service/results/local/ (not
+// committed); kept runs in benchmarks/service/results/.
+
+import { SharedArray } from "k6/data";
+import exec from "k6/execution";
+import http from "k6/http";
+import { Rate, Trend } from "k6/metrics";
+
+import { callTool, PARTS, roundAll } from "./mcp.js";
+
+const URL = __ENV.URL || "https://wwwdev.ebi.ac.uk/ebisearch/mcp";
+if (URL.startsWith("https://www.ebi.ac.uk")) {
+  throw new Error("The load test must never run on prod: use dev or test.");
+}
+const TEST = __ENV.TEST || "load";
+
+// AI answers a second: the website's requests in its busiest hour, and on average.
+const BUSIEST = 13;
+const AVERAGE = 4;
+
+// One search per line; loaded once and shared by all virtual users.
+const SEARCHES = new SharedArray("searches", () =>
+  open("./searches.txt").split("\n").map((line) => line.trim()).filter(Boolean),
+);
+
+// Steps of the stress test, in answers a second.
+const STRESS_STEPS = [1, 2, 3, 4, 5].map((times) => BUSIEST * times);
+
+// The load at each moment of each test: k6 starts new answers at this rate,
+// whether or not earlier ones have finished, as real users do.
+const TESTS = {
+  smoke: [{ target: 1, duration: "30s" }],
+  load: [
+    { target: BUSIEST, duration: "2m" },
+    { target: BUSIEST, duration: "15m" },
+  ],
+  stress: STRESS_STEPS.flatMap((rate) => [
+    { target: rate, duration: "30s" },
+    { target: rate, duration: "2m30s" },
+  ]),
+  spike: [
+    { target: 1, duration: "1m" },
+    { target: BUSIEST, duration: "10s" },
+    { target: BUSIEST, duration: "3m" },
+    { target: 1, duration: "10s" },
+    { target: 1, duration: "2m" },
+  ],
+  soak: [
+    { target: AVERAGE, duration: "2m" },
+    { target: AVERAGE, duration: "60m" },
+  ],
+};
+if (!TESTS[TEST]) throw new Error(`TEST must be one of: ${Object.keys(TESTS).join(", ")}`);
+
+// The targets, set before running: fewer than 1 request in 100 fails because
+// of us, and our server's own work takes under 100 ms for 95 requests in 100.
+const TARGETS = {
+  failed_ours: ["rate<0.01"],
+  our_server: ["p(95)<100"],
+};
+
+const TOOLS = ["global_search", "multi_search", "get_entries", "get_cross_references"];
+const times = {};
+for (const tool of TOOLS) {
+  for (const part of PARTS) times[`${tool}_${part}`] = new Trend(`${tool}_${part}`, true);
+}
+// All tools together, for the targets and for each step of the stress test.
+const all = Object.fromEntries(PARTS.map((part) => [part, new Trend(part, true)]));
+const failedEbiSearch = new Rate("failed_ebi_search");
+const failedOurs = new Rate("failed_ours");
+
+// For the stress test, every number is also kept per step (tag "step"); k6
+// only reports a tagged number when it has a target, so these always pass.
+const stepThresholds = Object.fromEntries(
+  TEST === "stress"
+    ? STRESS_STEPS.flatMap((rate) => [
+        [`total{step:${rate}}`, ["p(95)>=0"]],
+        [`queue{step:${rate}}`, ["p(95)>=0"]],
+        [`our_server{step:${rate}}`, ["p(95)>=0"]],
+        [`ebi_search{step:${rate}}`, ["p(95)>=0"]],
+        [`failed_ours{step:${rate}}`, ["rate>=0"]],
+        [`failed_ebi_search{step:${rate}}`, ["rate>=0"]],
+      ])
+    : [],
+);
+
+export const options = {
+  scenarios: {
+    [TEST]: {
+      executor: "ramping-arrival-rate",
+      startRate: 0,
+      timeUnit: "1s",
+      stages: TESTS[TEST],
+      // Answers in progress at once; global search can take seconds.
+      preAllocatedVUs: 100,
+      maxVUs: 1500,
+    },
+  },
+  thresholds: {
+    ...TARGETS,
+    // The stress test stops once things are clearly broken: 1 request in 20 fails.
+    failed_ours: [
+      ...TARGETS.failed_ours,
+      ...(TEST === "stress" ? [{ threshold: "rate<0.05", abortOnFail: true, delayAbortEval: "30s" }] : []),
+    ],
+    ...stepThresholds,
+  },
+  summaryTrendStats: ["p(50)", "p(95)", "p(99)", "avg", "min", "max", "count"],
+};
+
+export function setup() {
+  const health = http.get(`${URL}/health`);
+  return { serverVersion: health.status === 200 ? health.json("version") : null };
+}
+
+// The stress step running now, from the time since the start.
+function currentStep() {
+  const seconds = (Date.now() - exec.scenario.startTime) / 1000;
+  return STRESS_STEPS[Math.min(Math.floor(seconds / 180), STRESS_STEPS.length - 1)];
+}
+
+// Calls one tool and records its time, split into parts. Returns its answer.
+function record(tool, args) {
+  const tags = TEST === "stress" ? { step: String(currentStep()) } : {};
+  const { times: parts, failed, answer } = callTool(URL, `ebisearch_${tool}`, args);
+  for (const [part, ms] of Object.entries(parts)) {
+    if (ms === null) continue;
+    times[`${tool}_${part}`].add(ms);
+    all[part].add(ms, tags);
+  }
+  failedEbiSearch.add(failed === "ebi_search", tags);
+  failedOurs.add(failed === "ours", tags);
+  return answer;
+}
+
+// One AI answer: search everywhere, then in the domains with results, then
+// sometimes read entries found and follow their cross-references.
+export default function () {
+  const query = SEARCHES[Math.floor(Math.random() * SEARCHES.length)];
+  const found = record("global_search", { query });
+  const domains = found
+    ? found.domains.filter((domain) => domain.hit_count > 0).slice(0, 3).map((domain) => domain.id)
+    : [];
+  if (!domains.length) return;
+  const searched = record("multi_search", { query, domains, entries_per_domain: 5 });
+  const hits = searched
+    ? searched.results.find((result) => result.entries && result.entries.length)
+    : null;
+  if (!hits || Math.random() >= 0.6) return;
+  const ids = hits.entries.slice(0, 3).map((entry) => entry.id);
+  record("get_entries", { domain: hits.domain, ids });
+  if (Math.random() >= 0.4) return;
+  record("get_cross_references", { domain: hits.domain, ids: ids.slice(0, 1) });
+}
+
+export function handleSummary(data) {
+  const runAt = new Date().toISOString().slice(0, 16) + "Z";
+  const metric = (name) => (data.metrics[name] ? roundAll(data.metrics[name].values) : {});
+  const result = {
+    tool: "k6",
+    level: "service",
+    test: TEST,
+    run_at: runAt,
+    server_url: URL,
+    server_version: data.setup_data ? data.setup_data.serverVersion : null,
+    settings: { stages: TESTS[TEST], searches: SEARCHES.length, targets: TARGETS },
+    passed: Object.keys(TARGETS).every((name) =>
+      Object.values((data.metrics[name] || {}).thresholds || {}).every((t) => t.ok),
+    ),
+    answers: count(data, "iterations", "count"),
+    requests: count(data, "failed_ours", "passes") + count(data, "failed_ours", "fails"),
+    requests_per_second: Math.round((data.metrics.http_reqs ? data.metrics.http_reqs.values.rate : 0) * 10) / 10,
+    // Answers k6 could not start on time because too many were in progress.
+    answers_not_started: count(data, "dropped_iterations", "count"),
+    failed_ebi_search: count(data, "failed_ebi_search", "passes"),
+    failed_ours: count(data, "failed_ours", "passes"),
+    // Milliseconds per request: p50 is the typical time, p95 what 1 request
+    // in 20 exceeds, p99 what 1 in 100 exceeds.
+    times_ms: {
+      all: Object.fromEntries(PARTS.map((part) => [part, metric(part)])),
+      ...Object.fromEntries(
+        TOOLS.map((tool) => [tool, Object.fromEntries(PARTS.map((part) => [part, metric(`${tool}_${part}`)]))]),
+      ),
+    },
+    steps:
+      TEST === "stress"
+        ? STRESS_STEPS.map((rate) => ({
+            answers_per_second: rate,
+            total_ms: metric(`total{step:${rate}}`),
+            queue_ms: metric(`queue{step:${rate}}`),
+            our_server_ms: metric(`our_server{step:${rate}}`),
+            ebi_search_ms: metric(`ebi_search{step:${rate}}`),
+            failed_ours: rate4(data, `failed_ours{step:${rate}}`),
+            failed_ebi_search: rate4(data, `failed_ebi_search{step:${rate}}`),
+          }))
+        : undefined,
+  };
+  const folder = __ENV.KEEP ? "benchmarks/service/results" : "benchmarks/service/results/local";
+  const path = `${folder}/${runAt.replace(/:/g, "-")}_${TEST}.json`;
+  return { stdout: report(result) + `Saved to ${path}\n`, [path]: JSON.stringify(result, null, 2) + "\n" };
+}
+
+function count(data, metric, field) {
+  return data.metrics[metric] ? data.metrics[metric].values[field] : 0;
+}
+
+function rate4(data, metric) {
+  return data.metrics[metric] ? Math.round(data.metrics[metric].values.rate * 10000) / 10000 : null;
+}
+
+function cell(values) {
+  return (values.p50 === undefined ? "-" : `${values.p50} / ${values.p95}`).padEnd(14);
+}
+
+function report(result) {
+  const lines = [
+    `\n${result.test} test of ${result.server_url} (version ${result.server_version}): ` +
+      `${result.passed ? "PASSED" : "FAILED"} the targets`,
+    `  ${result.answers} answers, ${result.requests} requests (${result.requests_per_second} a second), ` +
+      `${result.answers_not_started} answers not started in time`,
+    `  failed: ${result.failed_ebi_search} because of EBI Search, ${result.failed_ours} because of us`,
+    `  times in ms (p50 / p95):`,
+    `  ${"".padEnd(22)} ${PARTS.map((part) => part.padEnd(14)).join("")}`,
+  ];
+  for (const [name, parts] of Object.entries(result.times_ms)) {
+    lines.push(`  ${name.padEnd(22)} ${PARTS.map((part) => cell(parts[part])).join("")}`);
+  }
+  if (result.steps) {
+    lines.push(`  by step (answers a second): total, queue, our server, EBI Search (p50 / p95); failed`);
+    for (const step of result.steps) {
+      lines.push(
+        `  ${String(step.answers_per_second).padEnd(22)} ${cell(step.total_ms)}${cell(step.queue_ms)}` +
+          `${cell(step.our_server_ms)}${cell(step.ebi_search_ms)}` +
+          `ours ${step.failed_ours}, EBI Search ${step.failed_ebi_search}`,
+      );
+    }
+  }
+  return lines.join("\n") + "\n";
+}
