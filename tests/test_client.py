@@ -17,6 +17,7 @@ from ebisearch_mcp.exceptions import (
     UnexpectedResponseError,
 )
 from ebisearch_mcp.models.cross_references import MENTIONS_NOTE, ONE_WAY_NOTE
+from ebisearch_mcp.observability import CallTiming, call_timing, log_tool_call
 
 pytestmark = pytest.mark.anyio
 
@@ -364,6 +365,31 @@ async def test_simultaneous_requests_are_limited(
         await asyncio.gather(*(client.global_search(f"query {n}") for n in range(6)))
 
     assert most_at_once == 2
+
+
+async def test_waiting_for_a_turn_is_timed_apart_from_ebi_search(
+    fake_ebi: FakeEBI, brca1_response: Any
+) -> None:
+    # One request at a time: the second search must wait for the first.
+    async def slow(request: httpx2.Request) -> httpx2.Response:
+        await asyncio.sleep(0.05)
+        return httpx2.Response(200, json=brca1_response)
+
+    async def timed_search(client: EBISearchClient, query: str) -> CallTiming:
+        with log_tool_call("some_tool"):
+            await client.global_search(query)
+            return call_timing()
+
+    async with fake_ebi(slow, max_concurrent_requests=1) as client:
+        await client.catalogue()
+        first, second = await asyncio.gather(
+            timed_search(client, "brca1"), timed_search(client, "tp53")
+        )
+
+    assert first.queue_ms < 20
+    assert 40 <= second.queue_ms < 100
+    # The busy server shows up as queueing, not as a slow EBI Search.
+    assert 50 <= second.ebi_search_ms < 100
 
 
 # ---------- Domain catalogue ----------

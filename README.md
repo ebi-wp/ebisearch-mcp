@@ -192,8 +192,7 @@ takes to answer, with [k6](https://k6.io). It asks each tool 20 real searches, e
 twice (160 requests in all), one request at a time with a 1-second pause, so the extra
 traffic is about one person's worth: dev, test and prod all call the same EBI Search,
 which other people rely on. It runs against prod by default, because prod is what users
-get; change it with `-e URL=...`. A load test (many users at once) needs a limit agreed
-with the EBI Search team first.
+get; change it with `-e URL=...`.
 
 For each tool, the result gives the typical time (p50: half the requests were faster),
 the time only 1 request in 20 exceeded (p95) and 1 in 100 (p99), in milliseconds. Each
@@ -201,15 +200,65 @@ search is asked twice in a row: `_first` is not in the server's cache, `_repeat`
 Prod runs two copies of the server, each with its own cache, so a repeat can still miss
 it.
 
-Every tool's answer says how long the server took and how much of that it waited for
-EBI Search (`source.timing`), so each time is split into parts: `ebi_search`, `our_server`
-(the server's own work) and `network` (the rest: the network, the Traffic Manager and
-the cluster). A slow EBI Search therefore shows up in `ebi_search` only, never as a slow
-server. Failures are split the same way: `failed_ebi_search` when our tools report that
-EBI Search failed, `failed_ours` for anything else.
+Every tool's answer says how long the server took, how much of that it waited for EBI
+Search and how much it waited in its own queue for a turn to ask EBI Search
+(`source.timing`), so each time is split into parts: `ebi_search`, `queue` (the server
+was busy: at most `MAX_CONCURRENT_REQUESTS` requests go to EBI Search at once),
+`our_server` (the server's own work) and `network` (the rest: the network, the Traffic
+Manager and the cluster). A slow EBI Search therefore shows up in `ebi_search` only,
+never as a slow server, and a busy server in `queue`, never as a slow EBI Search.
+Failures are split the same way: `failed_ebi_search` when our tools report that EBI
+Search failed, `failed_ours` for anything else.
 
 In GitLab, the `speed_test` job runs it by hand from any pipeline, and weekly on a
 schedule; its results are kept for good (see below).
+
+### Load test
+
+[`benchmarks/service/load.js`](benchmarks/service/load.js) measures how many people the
+server can serve at once. The speed test keeps the same 20 searches every week so its
+runs can be compared; the load test instead picks from about 1,500 searches
+([`searches.txt`](benchmarks/service/searches.txt): our own genes, proteins, organisms,
+diseases, drugs, tools, topics and IDs, in about the mix people search for on the EBI
+Search website), so the server's cache rarely helps, as with real traffic.
+
+Each iteration is one AI answer: the tool calls an AI makes for a question, measured in
+our agent benchmark runs (2.5 calls per answer on average: global search, then a search
+in the domains it found, sometimes the entries found and their cross-references).
+
+How much load: in the EBI Search website's busiest hour (Kibana, 12-19 Nov 2026), real
+people searched 1,169 times (0.33 a second), while the website as a whole sent EBI
+Search 13 requests a second. The tests use the larger number, about 40 times real human
+traffic, so the server is proven well past today's use:
+
+| Test | What it sends | What it answers |
+|---|---|---|
+| `smoke` | 1 answer a second for 30 seconds | Does the test itself work? |
+| `load` | 13 answers a second for 15 minutes | Can it serve a busy hour, 40 times today's? |
+| `stress` | 13, 26, 39, 52, 65 answers a second, 3 minutes each | Where is the limit, and what breaks first? |
+| `spike` | from 1 to 13 answers a second in 10 seconds | Does it survive a sudden rush? |
+| `soak` | 4 answers a second for 1 hour | Does it slow down or use more memory over time? |
+
+A test passes when fewer than 1 request in 100 fails because of us, and the server's own
+work (`our_server`) takes under 100 ms for 95 requests in 100. The stress test stops by
+itself once 1 request in 20 fails, and reports each step separately.
+
+It runs on dev by default and refuses to run on prod. However much load it sends, each
+copy of the server sends EBI Search at most `MAX_CONCURRENT_REQUESTS` (10) requests at
+once, about 20 a second: 2-3% more than EBI Search's usual traffic. Ctrl+C stops it at
+once. From the project folder:
+
+```bash
+mkdir -p benchmarks/service/results/local
+k6 run -e TEST=smoke benchmarks/service/load.js            # practice run
+k6 run -e TEST=load -e KEEP=1 benchmarks/service/load.js   # a run to commit
+```
+
+While it runs, record the pod's CPU and memory in a second terminal:
+
+```bash
+while true; do kubectl --context docbot-dev -n ebisearch-mcp-dev top pod --no-headers; sleep 15; done
+```
 
 ### Results kept by CI
 

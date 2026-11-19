@@ -10,7 +10,8 @@ import json
 import logging
 import time
 from collections import OrderedDict
-from collections.abc import Awaitable, Hashable
+from collections.abc import AsyncIterator, Awaitable, Hashable
+from contextlib import asynccontextmanager
 from types import TracebackType
 from typing import Any, Self
 from urllib.parse import quote
@@ -47,7 +48,11 @@ from ebisearch_mcp.models.multi_search import (
     MultiSearchResult,
     domain_result_from_ebi,
 )
-from ebisearch_mcp.observability import VERSION, waiting_for_ebi_search
+from ebisearch_mcp.observability import (
+    VERSION,
+    waiting_for_ebi_search,
+    waiting_in_queue,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -833,21 +838,6 @@ class EBISearchClient:
         wait_seconds: float | None = None,
         deadline: float | None = None,
     ) -> Any:
-        """GET a JSON answer from EBI Search, timed as waiting for EBI Search
-        (retries and their pauses included)."""
-        with waiting_for_ebi_search():
-            return await self._fetch_json(
-                path, params, max_bytes, wait_seconds, deadline
-            )
-
-    async def _fetch_json(
-        self,
-        path: str,
-        params: dict[str, str],
-        max_bytes: int | None,
-        wait_seconds: float | None,
-        deadline: float | None,
-    ) -> Any:
         """GET a JSON answer from EBI Search, within all the limits.
 
         Timeouts, server errors and "too many requests" are retried
@@ -875,7 +865,9 @@ class EBISearchClient:
                     "retrying EBI Search request",
                     extra={"error_type": type(exc).__name__, "attempt": attempt + 1},
                 )
-                await asyncio.sleep(self._settings.retry_delay_seconds)
+                # The pause is EBI Search's doing, so it counts as waiting for it.
+                with waiting_for_ebi_search():
+                    await asyncio.sleep(self._settings.retry_delay_seconds)
 
         try:
             return json.loads(body)
@@ -892,7 +884,7 @@ class EBISearchClient:
         wait_seconds: float,
     ) -> bytes:
         """One request to EBI Search, with named errors for every problem."""
-        async with self._limit:
+        async with self._turn():
             try:
                 async with self._http.stream(
                     "GET",
@@ -927,6 +919,20 @@ class EBISearchClient:
                 raise EBISearchUnavailableError(
                     "EBI Search could not be reached."
                 ) from exc
+
+    @asynccontextmanager
+    async def _turn(self) -> AsyncIterator[None]:
+        """Wait for a turn to send a request to EBI Search (at most
+        MAX_CONCURRENT_REQUESTS at once), then time the request itself. The
+        wait is timed separately, so a busy server never looks like a slow
+        EBI Search."""
+        with waiting_in_queue():
+            await self._limit.acquire()
+        try:
+            with waiting_for_ebi_search():
+                yield
+        finally:
+            self._limit.release()
 
     @staticmethod
     async def _bad_request_reason(response: httpx2.Response) -> str:
