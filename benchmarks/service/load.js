@@ -27,7 +27,8 @@
 // Never run it on prod. Our server sends EBI Search at most
 // MAX_CONCURRENT_REQUESTS (10) requests at once per pod, whatever the load,
 // (about 20 a second), so EBI Search sees at most 2-3% more traffic than
-// usual. Ctrl+C stops it at once.
+// usual. It stops by itself once STOP_AFTER_FAILURES requests have failed, and
+// Ctrl+C stops it at once.
 //
 // From the project folder (k6 must be installed, e.g. `brew install k6`):
 //
@@ -46,7 +47,7 @@
 import { SharedArray } from "k6/data";
 import exec from "k6/execution";
 import http from "k6/http";
-import { Rate, Trend } from "k6/metrics";
+import { Counter, Rate, Trend } from "k6/metrics";
 
 import { callTool, PARTS, roundAll } from "./mcp.js";
 
@@ -101,6 +102,14 @@ const TARGETS = {
   our_server: ["p(95)<100"],
 };
 
+// The whole test stops within seconds once this many requests have failed,
+// whoever failed (EBI Search, the www front door or our server): a healthy run
+// has close to none, so something is broken, and more load would only add to
+// it. On 19 Nov 2026 the www front door failed for everyone during a load test,
+// and the test kept sending requests for minutes.
+const STOP_AFTER_FAILURES = 100;
+const failedRequests = new Counter("failed_requests");
+
 const TOOLS = ["global_search", "multi_search", "get_entries", "get_cross_references"];
 const times = {};
 for (const tool of TOOLS) {
@@ -145,6 +154,7 @@ export const options = {
       ...TARGETS.failed_ours,
       ...(TEST === "stress" ? [{ threshold: "rate<0.05", abortOnFail: true, delayAbortEval: "30s" }] : []),
     ],
+    failed_requests: [{ threshold: `count<${STOP_AFTER_FAILURES}`, abortOnFail: true }],
     ...stepThresholds,
   },
   summaryTrendStats: ["p(50)", "p(95)", "p(99)", "avg", "min", "max", "count"],
@@ -172,6 +182,7 @@ function record(tool, args) {
   }
   failedEbiSearch.add(failed === "ebi_search", tags);
   failedOurs.add(failed === "ours", tags);
+  if (failed) failedRequests.add(1);
   return answer;
 }
 
@@ -206,7 +217,8 @@ export function handleSummary(data) {
     server_url: URL,
     server_version: data.setup_data ? data.setup_data.serverVersion : null,
     settings: { stages: TESTS[TEST], searches: SEARCHES.length, targets: TARGETS },
-    passed: Object.keys(TARGETS).every((name) =>
+    stopped_on_failures: count(data, "failed_requests", "count") >= STOP_AFTER_FAILURES,
+    passed: count(data, "failed_requests", "count") < STOP_AFTER_FAILURES && Object.keys(TARGETS).every((name) =>
       Object.values((data.metrics[name] || {}).thresholds || {}).every((t) => t.ok),
     ),
     answers: count(data, "iterations", "count"),
@@ -258,6 +270,7 @@ function report(result) {
   const lines = [
     `\n${result.test} test of ${result.server_url} (version ${result.server_version}): ` +
       `${result.passed ? "PASSED" : "FAILED"} the targets`,
+    ...(result.stopped_on_failures ? [`  STOPPED EARLY: ${STOP_AFTER_FAILURES} requests failed`] : []),
     `  ${result.answers} answers, ${result.requests} requests (${result.requests_per_second} a second), ` +
       `${result.answers_not_started} answers not started in time`,
     `  failed: ${result.failed_ebi_search} because of EBI Search, ${result.failed_ours} because of us`,

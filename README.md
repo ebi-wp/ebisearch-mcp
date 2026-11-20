@@ -245,8 +245,10 @@ itself once 1 request in 20 fails, and reports each step separately.
 
 It runs on dev by default and refuses to run on prod. However much load it sends, each
 copy of the server sends EBI Search at most `MAX_CONCURRENT_REQUESTS` (10) requests at
-once, about 20 a second: 2-3% more than EBI Search's usual traffic. Ctrl+C stops it at
-once. From the project folder:
+once, about 20 a second: 2-3% more than EBI Search's usual traffic. It stops by itself
+within seconds once 100 requests have failed, whoever failed (EBI Search, the www front
+door or our server), so it never keeps adding load to something already broken. Ctrl+C
+stops it at once. From the project folder:
 
 ```bash
 mkdir -p benchmarks/service/results/local
