@@ -10,7 +10,13 @@ from mcp import Client
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.observability import VERSION
-from ebisearch_mcp.server import SERVER_NAME, create_http_app, create_server
+from ebisearch_mcp.server import (
+    SERVER_NAME,
+    browser_page,
+    create_http_app,
+    create_server,
+    wants_web_page,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -51,6 +57,48 @@ async def test_health_endpoint_reports_status_version_and_environment(
         "version": VERSION,
         "environment": "test",
     }
+
+
+# What Chrome, Firefox and Safari send when a person opens an address.
+BROWSER_ACCEPT = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+
+
+async def test_browsers_get_a_page_about_the_server(fake_ebi: FakeEBI) -> None:
+    settings = Settings(mcp_path="/ebisearch/mcp")
+
+    async with http_client(settings, "www.ebi.ac.uk", fake_ebi) as http:
+        response = await http.get("/ebisearch/mcp", headers={"Accept": BROWSER_ACCEPT})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert "EBI Search MCP server" in response.text
+    # The address to connect to: https, although the request arrived as http.
+    assert "<pre>https://www.ebi.ac.uk/ebisearch/mcp</pre>" in response.text
+
+
+async def test_ai_apps_still_reach_the_mcp_server_at_the_same_address(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with http_client(Settings(), "localhost:8000", fake_ebi) as http:
+        response = await http.post("/mcp", json=PING, headers=MCP_HEADERS)
+
+    assert response.status_code == 200
+    assert response.json()["result"] == {}
+
+
+def test_only_browsers_get_the_page() -> None:
+    assert wants_web_page(BROWSER_ACCEPT)
+    assert not wants_web_page(MCP_HEADERS["Accept"])
+    assert not wants_web_page("text/event-stream")
+    assert not wants_web_page("")
+
+
+def test_the_page_cannot_be_used_to_inject_html() -> None:
+    # The address comes from the request's Host header, which anyone can set.
+    page = browser_page("https://<script>alert(1)</script>/mcp")
+
+    assert "<script>" not in page
+    assert "&lt;script&gt;" in page
 
 
 async def test_mcp_path_moves_health_and_mcp_endpoints(fake_ebi: FakeEBI) -> None:
