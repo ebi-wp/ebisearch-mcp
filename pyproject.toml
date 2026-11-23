@@ -48,4 +48,6 @@ select = ["E", "W", "F", "I", "B", "UP", "ASYNC"]
 
 [tool.pytest]
 testpaths = ["tests"]
+# The project folder, so tests can import benchmarks.dashboard.
+pythonpath = ["."]
 addopts = ["-ra", "--strict-markers"]

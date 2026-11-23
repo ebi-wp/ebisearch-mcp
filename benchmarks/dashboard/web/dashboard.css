@@ -1,0 +1,148 @@
+/* Colours are tokens, redefined for dark mode; dashboard.js reads the chart
+   colours from here, so the charts follow the same theme. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --text: #1c2430;
+  --muted: #5b6676;
+  --border: #dde2e8;
+  --good: #1f7a4d;
+  --good-bg: #e3f4ea;
+  --bad: #b3261e;
+  --bad-bg: #fbe4e2;
+  --neutral-bg: #eef1f5;
+  --with-tools: #2563eb;
+  --without-tools: #9aa4b2;
+  --p50: #2563eb;
+  --p95: #93b4f5;
+  --repeat: #0f9d8a;
+  --part-ebi-search: #2563eb;
+  --part-queue: #e0912f;
+  --part-our-server: #7c3aed;
+  --part-network: #9aa4b2;
+  --grid: #e8ecf1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f141b;
+    --surface: #171e27;
+    --text: #e6eaf0;
+    --muted: #9aa6b6;
+    --border: #2a3441;
+    --good: #5fd39a;
+    --good-bg: #163325;
+    --bad: #ff8a80;
+    --bad-bg: #3a1a18;
+    --neutral-bg: #1f2833;
+    --with-tools: #6b9bff;
+    --without-tools: #6c7787;
+    --p50: #6b9bff;
+    --p95: #34548f;
+    --repeat: #3cc9b4;
+    --part-ebi-search: #6b9bff;
+    --part-queue: #f0aa55;
+    --part-our-server: #a78bfa;
+    --part-network: #6c7787;
+    --grid: #232c37;
+  }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+header, main, footer {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+header { padding-top: 32px; }
+h1 { font-size: 1.6rem; margin: 0 0 8px; }
+h2 { font-size: 1.2rem; margin: 0 0 4px; }
+h3 { font-size: 1rem; margin: 24px 0 8px; color: var(--muted); }
+.intro { margin: 0 0 4px; max-width: 70ch; }
+.built, .explain { color: var(--muted); margin: 0 0 16px; max-width: 75ch; }
+
+section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 20px;
+  margin: 20px 0;
+}
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  background: var(--neutral-bg);
+}
+.tile.good { background: var(--good-bg); }
+.tile.bad { background: var(--bad-bg); }
+.tile .level { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+.tile .title { font-weight: 600; }
+.tile .value { font-size: 1.6rem; font-weight: 700; margin: 4px 0; }
+.tile.good .value { color: var(--good); }
+.tile.bad .value { color: var(--bad); }
+.tile .note, .tile .meta { font-size: 0.85rem; color: var(--muted); }
+
+.warnings {
+  overflow-wrap: anywhere;
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: 0.9rem;
+}
+
+.controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.controls button {
+  font: inherit;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.controls button[aria-pressed="true"] {
+  background: var(--with-tools);
+  border-color: var(--with-tools);
+  color: #fff;
+}
+
+.chart { position: relative; height: 280px; }
+.chart.tall { height: 420px; }
+
+.table-wrap { overflow-x: auto; margin-top: 16px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+caption { text-align: left; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+th { color: var(--muted); font-weight: 600; }
+td.wrap { white-space: normal; min-width: 200px; }
+td.source { color: var(--muted); font-size: 0.8rem; }
+.tile .meta, .built { overflow-wrap: anywhere; }
+
+.chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; }
+.chip.good { background: var(--good-bg); color: var(--good); }
+.chip.bad { background: var(--bad-bg); color: var(--bad); }
+.chip.neutral { background: var(--neutral-bg); color: var(--muted); }
+
+.empty { color: var(--muted); font-style: italic; }
+
+footer { color: var(--muted); font-size: 0.85rem; padding-bottom: 32px; }
+footer a { color: inherit; }

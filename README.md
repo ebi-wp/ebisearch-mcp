@@ -123,6 +123,7 @@ src/ebisearch_mcp/
 tests/                 mirrors src/; EBI Search is never called in normal test runs
 benchmarks/            never part of the image:
   levels/              one folder per level (protocol/, service/, agent/) with its runner and results
+  dashboard/           the page showing every saved result (see Dashboard below)
 deploy/ebisearch-mcp/  Helm chart for dev, test and prod
 gitlab-ci/             CI helper scripts (versioning)
 ```
@@ -287,6 +288,33 @@ needs a project access token with `write_repository`, in the masked CI variable
 `BENCHMARK_RESULTS_TOKEN`, and the `benchmark-results` branch must exist and not be
 protected. The `conformance` job in every pipeline is different: it tests each push's
 own code before it is merged, and its results are not kept.
+
+### Dashboard
+
+One page shows every saved result over time: conformance, speed, load tests and agent
+runs (`benchmarks/dashboard/`). Each kind of result is read from its one home, and only
+from commits, so practice runs and uncommitted files never appear:
+
+| Results | Home |
+|---|---|
+| Conformance, speed | the `benchmark-results` branch (saved by CI) |
+| Agent, load tests | main (kept by hand) |
+
+To build it locally from the current commit and CI's latest results:
+
+```bash
+git fetch origin benchmark-results
+uv run python -m benchmarks.dashboard   # writes build/dashboard/index.html
+open build/dashboard/index.html
+```
+
+It is built in four separate parts, each with its own tests (`tests/dashboard/`):
+`sources.py` reads the files from Git, `results.py` checks each against a typed model
+for its kind (reading older formats too), `summary.py` turns them into what the page
+shows, and `page.py` writes the page. The page draws its charts in the browser with
+Chart.js 4.4.7, kept in `web/vendor/` so nothing is loaded from other sites. A result
+file that cannot be read is skipped, named in a warning on the page, and the rest is
+still built.
 
 ### Branches, commits and versions
 

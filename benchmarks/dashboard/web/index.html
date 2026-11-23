@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- The same rule as the server's (image/nginx.conf), so it also holds when
+     the page is opened as a file: only this page's own files may load. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>EBI Search MCP benchmarks</title>
+<link rel="stylesheet" href="dashboard.css">
+</head>
+<body>
+<header>
+  <h1>EBI Search MCP benchmarks</h1>
+  <p class="intro">Every saved benchmark result for the EBI Search MCP server, at three
+  levels: does it follow the MCP protocol, how fast does it answer, and does it help an
+  AI answer correctly.</p>
+  <p class="built" id="built"></p>
+</header>
+<main>
+  <section aria-labelledby="glance-title">
+    <h2 id="glance-title">At a glance</h2>
+    <div class="tiles" id="tiles"></div>
+    <div class="warnings" id="warnings" hidden></div>
+  </section>
+
+  <section aria-labelledby="protocol-title">
+    <h2 id="protocol-title">Protocol: does it follow MCP?</h2>
+    <p class="explain">The official MCP conformance test, plus a call to each of our
+    tools. Run by CI after every deploy to prod and every Monday.</p>
+    <div class="table-wrap"><table id="conformance-table"></table></div>
+  </section>
+
+  <section aria-labelledby="speed-title">
+    <h2 id="speed-title">Service: how fast does each tool answer?</h2>
+    <p class="explain">One request at a time on prod, every Monday. p50 is the typical
+    time; p95 is what 1 request in 20 takes longer than. "First" is a new search;
+    "repeat" is the same search again, often answered from the server's cache.</p>
+    <div class="controls" id="speed-tools" role="group" aria-label="Tool"></div>
+    <div class="chart"><canvas id="speed-chart" role="img"
+      aria-label="Answer time over time for the chosen tool"></canvas></div>
+    <h3>Where the time went (typical first call)</h3>
+    <div class="chart"><canvas id="speed-parts-chart" role="img"
+      aria-label="Answer time split into EBI Search, queue, our server and network"></canvas></div>
+    <div class="table-wrap"><table id="speed-table"></table></div>
+  </section>
+
+  <section aria-labelledby="load-title">
+    <h2 id="load-title">Service: how many users at once?</h2>
+    <p class="explain">Load tests, run by hand on dev (which uses the real EBI Search)
+    and kept when they are official runs. "Busy" answers are the server turning users
+    away to protect EBI Search, not failures.</p>
+    <div class="table-wrap"><table id="load-table"></table></div>
+  </section>
+
+  <section aria-labelledby="agent-title">
+    <h2 id="agent-title">Agent: does it help an AI answer correctly?</h2>
+    <p class="explain">An AI answers the benchmark questions with and without our tools,
+    and each answer is marked. The pass rate counts passed, failed and "did not know"
+    answers; answers spoilt by EBI Search being down are not counted.</p>
+    <div class="chart"><canvas id="agent-chart" role="img"
+      aria-label="Pass rate with and without our tools, per official run"></canvas></div>
+    <h3>By question type (latest run)</h3>
+    <div class="chart tall"><canvas id="agent-types-chart" role="img"
+      aria-label="Pass rate with and without our tools, per question type"></canvas></div>
+    <div class="table-wrap"><table id="agent-table"></table></div>
+  </section>
+</main>
+<footer>
+  <p>Charts by <a href="vendor/LICENSE.md">Chart.js</a> (MIT licence).</p>
+</footer>
+<script type="application/json" id="dashboard-data">__DASHBOARD_DATA__</script>
+<script src="vendor/chart.umd.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>
