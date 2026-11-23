@@ -11,11 +11,11 @@
 // From the project folder (k6 must be installed, e.g. `brew install k6`); k6
 // does not create folders, so make the results folder first:
 //
-//     mkdir -p benchmarks/service/results/local
-//     k6 run benchmarks/service/speed.js                 # on prod
-//     k6 run -e URL=https://wwwdev.ebi.ac.uk/ebisearch/mcp benchmarks/service/speed.js
+//     mkdir -p benchmarks/levels/service/results/local
+//     k6 run benchmarks/levels/service/speed.js                 # on prod
+//     k6 run -e URL=https://wwwdev.ebi.ac.uk/ebisearch/mcp benchmarks/levels/service/speed.js
 //
-// Each run is saved in benchmarks/service/results/local/ (not committed).
+// Each run is saved in benchmarks/levels/service/results/local/ (not committed).
 // Results are kept only by CI, on the benchmark-results branch (see README,
 // "Results kept by CI").
 
@@ -130,7 +130,7 @@ export function handleSummary(data) {
     failed_ebi_search: count(data, "failed_ebi_search", "passes"),
     failed_ours: count(data, "failed_ours", "passes"),
   };
-  const folder = "benchmarks/service/results/local";
+  const folder = "benchmarks/levels/service/results/local";
   const path = `${folder}/${runAt.replace(/:/g, "-")}_speed.json`;
   return { stdout: report(result) + `Saved to ${path}\n`, [path]: JSON.stringify(result, null, 2) + "\n" };
 }

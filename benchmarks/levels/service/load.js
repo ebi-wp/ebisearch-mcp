@@ -32,17 +32,17 @@
 //
 // From the project folder (k6 must be installed, e.g. `brew install k6`):
 //
-//     mkdir -p benchmarks/service/results/local
-//     k6 run -e TEST=load benchmarks/service/load.js            # practice run, on dev
-//     k6 run -e TEST=stress -e KEEP=1 benchmarks/service/load.js # a run to commit
-//     k6 run -e TEST=load -e URL=https://wwwint.ebi.ac.uk/ebisearch/mcp benchmarks/service/load.js
+//     mkdir -p benchmarks/levels/service/results/local
+//     k6 run -e TEST=load benchmarks/levels/service/load.js            # practice run, on dev
+//     k6 run -e TEST=stress -e KEEP=1 benchmarks/levels/service/load.js # a run to commit
+//     k6 run -e TEST=load -e URL=https://wwwint.ebi.ac.uk/ebisearch/mcp benchmarks/levels/service/load.js
 //
 // While it runs, record the pod's CPU and memory in a second terminal:
 //
 //     while true; do kubectl --context docbot-dev -n ebisearch-mcp-dev top pod --no-headers; sleep 15; done
 //
-// Practice runs are saved in benchmarks/service/results/local/ (not
-// committed); kept runs in benchmarks/service/results/.
+// Practice runs are saved in benchmarks/levels/service/results/local/ (not
+// committed); kept runs in benchmarks/levels/service/results/.
 
 import { SharedArray } from "k6/data";
 import exec from "k6/execution";
@@ -249,7 +249,7 @@ export function handleSummary(data) {
           }))
         : undefined,
   };
-  const folder = __ENV.KEEP ? "benchmarks/service/results" : "benchmarks/service/results/local";
+  const folder = __ENV.KEEP ? "benchmarks/levels/service/results" : "benchmarks/levels/service/results/local";
   const path = `${folder}/${runAt.replace(/:/g, "-")}_${TEST}.json`;
   return { stdout: report(result) + `Saved to ${path}\n`, [path]: JSON.stringify(result, null, 2) + "\n" };
 }

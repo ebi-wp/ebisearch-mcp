@@ -121,7 +121,8 @@ src/ebisearch_mcp/
 ├── models/            shapes of the data the tools return, and how EBI answers become them
 └── tools/             one file per MCP tool
 tests/                 mirrors src/; EBI Search is never called in normal test runs
-benchmarks/            one folder per level (protocol/, agent/, service/) with its results; never part of the image
+benchmarks/            never part of the image:
+  levels/              one folder per level (protocol/, service/, agent/) with its runner and results
 deploy/ebisearch-mcp/  Helm chart for dev, test and prod
 gitlab-ci/             CI helper scripts (versioning)
 ```
@@ -135,9 +136,9 @@ uv run pytest               # run the tests
 uv run ruff check           # check the code for problems
 uv run ruff format          # format the code
 uv audit --locked --preview-features audit-command   # check dependencies for known vulnerabilities
-uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --url https://www.ebi.ac.uk/ebisearch/mcp tests the deployed server
-uv run --group benchmark --env-file .env python benchmarks/agent/run_agent.py   # an AI answers the question set with and without the tools, a judge AI marks each answer; needs ANTHROPIC_API_KEY in .env; --keep saves a run to commit; --url tests a deployed server
-mkdir -p benchmarks/service/results/local && k6 run benchmarks/service/speed.js   # how fast each tool answers on prod (needs k6, e.g. brew install k6)
+uv run python benchmarks/levels/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --url https://www.ebi.ac.uk/ebisearch/mcp tests the deployed server
+uv run --group benchmark --env-file .env python benchmarks/levels/agent/run_agent.py   # an AI answers the question set with and without the tools, a judge AI marks each answer; needs ANTHROPIC_API_KEY in .env; --keep saves a run to commit; --url tests a deployed server
+mkdir -p benchmarks/levels/service/results/local && k6 run benchmarks/levels/service/speed.js   # how fast each tool answers on prod (needs k6, e.g. brew install k6)
 ```
 
 Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays
@@ -146,7 +147,7 @@ inside this project. Commit `uv.lock` whenever dependencies change.
 ### Benchmark questions
 
 The agent benchmark asks the questions in
-[`benchmarks/agent/questions.json`](benchmarks/agent/questions.json) (version 3, 93
+[`benchmarks/levels/agent/questions.json`](benchmarks/levels/agent/questions.json) (version 3, 93
 questions). Most are based on real searches typed on the EBI Search website, taken from
 its request logs, so the benchmark tests what people actually ask. Each question has a
 type, so a weak spot shows up as a low score for one type rather than being hidden in
@@ -187,7 +188,7 @@ run only some questions, pass their IDs, e.g. `--questions Q1,Q12,Q35`.
 
 ### Speed test
 
-[`benchmarks/service/speed.js`](benchmarks/service/speed.js) measures how long each tool
+[`benchmarks/levels/service/speed.js`](benchmarks/levels/service/speed.js) measures how long each tool
 takes to answer, with [k6](https://k6.io). It asks each tool 20 real searches, each
 twice (160 requests in all), one request at a time with a 1-second pause, so the extra
 traffic is about one person's worth: dev, test and prod all call the same EBI Search,
@@ -215,10 +216,10 @@ schedule; its results are kept for good (see below).
 
 ### Load test
 
-[`benchmarks/service/load.js`](benchmarks/service/load.js) measures how many people the
+[`benchmarks/levels/service/load.js`](benchmarks/levels/service/load.js) measures how many people the
 server can serve at once. The speed test keeps the same 20 searches every week so its
 runs can be compared; the load test instead picks from about 1,500 searches
-([`searches.txt`](benchmarks/service/searches.txt): our own genes, proteins, organisms,
+([`searches.txt`](benchmarks/levels/service/searches.txt): our own genes, proteins, organisms,
 diseases, drugs, tools, topics and IDs, in about the mix people search for on the EBI
 Search website), so the server's cache rarely helps, as with real traffic.
 
@@ -251,9 +252,9 @@ door or our server), so it never keeps adding load to something already broken. 
 stops it at once. From the project folder:
 
 ```bash
-mkdir -p benchmarks/service/results/local
-k6 run -e TEST=smoke benchmarks/service/load.js            # practice run
-k6 run -e TEST=load -e KEEP=1 benchmarks/service/load.js   # a run to commit
+mkdir -p benchmarks/levels/service/results/local
+k6 run -e TEST=smoke benchmarks/levels/service/load.js            # practice run
+k6 run -e TEST=load -e KEEP=1 benchmarks/levels/service/load.js   # a run to commit
 ```
 
 While it runs, record the pod's CPU and memory in a second terminal:
@@ -278,7 +279,7 @@ AI answers and the judge AI marks), and a load test puts heavy load on EBI Searc
 Their official runs are committed by hand to main (`--keep`, `-e KEEP=1`).
 
 Each result is added to the `benchmark-results` branch, in the same folder as on main
-(e.g. `benchmarks/service/results/`), so results are kept for good: a job's own copy is
+(e.g. `benchmarks/levels/service/results/`), so results are kept for good: a job's own copy is
 deleted after a year. Not main, because a commit there would start a release. The
 weekly runs come from a pipeline schedule (Build > Pipeline schedules: every Monday at
 07:00, London time, on main); a scheduled pipeline never releases or deploys. Saving

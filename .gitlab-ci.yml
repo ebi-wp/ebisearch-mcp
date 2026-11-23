@@ -89,7 +89,7 @@ unit_tests:
       junit: report.xml
 
 # The official MCP conformance test, plus a good and a bad call to each tool on
-# the real EBI Search (see benchmarks/protocol/). Exit code 2 means EBI Search
+# the real EBI Search (see benchmarks/levels/protocol/). Exit code 2 means EBI Search
 # was down, so our tools could not be checked: that must not fail the pipeline.
 # The runner reports every failing script as exit code 1, so
 # `allow_failure: exit_codes` cannot see the 2: the script handles it instead.
@@ -99,7 +99,7 @@ conformance:
   stage: test
   script:
     - status=0
-    - uv run python benchmarks/protocol/run_conformance.py || status=$?
+    - uv run python benchmarks/levels/protocol/run_conformance.py || status=$?
     - |
       if [ "$status" -eq 2 ]; then
         echo "EBI Search was unavailable, so not every tool could be checked."
@@ -110,9 +110,9 @@ conformance:
   artifacts:
     when: always
     paths:
-      - benchmarks/protocol/results/local/
+      - benchmarks/levels/protocol/results/local/
 
-# How fast each tool answers on prod (see benchmarks/service/). About 200 real
+# How fast each tool answers on prod (see benchmarks/levels/service/). About 200 real
 # requests to EBI Search, one at a time, so only by hand or weekly on a schedule
 # (Build > Pipeline schedules), never in every pipeline.
 speed_test:
@@ -125,14 +125,14 @@ speed_test:
     - when: manual
       allow_failure: true
   script:
-    - mkdir -p benchmarks/service/results/local
-    - k6 run benchmarks/service/speed.js
+    - mkdir -p benchmarks/levels/service/results/local
+    - k6 run benchmarks/levels/service/speed.js
   artifacts:
     when: always
     # A backup only: the result is kept for good on the benchmark-results branch.
     expire_in: 1 year
     paths:
-      - benchmarks/service/results/local/
+      - benchmarks/levels/service/results/local/
 
 # Adds a benchmark result to the benchmark-results branch, where results from
 # CI are kept for good (job artifacts expire), in the same folder as on main.
@@ -176,7 +176,7 @@ save_speed_result:
   stage: test
   needs: [speed_test]
   variables:
-    RESULTS: benchmarks/service/results
+    RESULTS: benchmarks/levels/service/results
     PATTERN: "*_speed.json"
 
 dependency_audit:
@@ -393,7 +393,7 @@ prod_conformance:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - status=0
-    - uv run python benchmarks/protocol/run_conformance.py
+    - uv run python benchmarks/levels/protocol/run_conformance.py
       --url https://www.ebi.ac.uk/ebisearch/mcp || status=$?
     - |
       if [ "$status" -eq 2 ]; then
@@ -405,7 +405,7 @@ prod_conformance:
     when: always
     expire_in: 1 year
     paths:
-      - benchmarks/protocol/results/local/
+      - benchmarks/levels/protocol/results/local/
 
 # Saved even when the test found problems: a failed result is a result too.
 save_conformance_result:
@@ -418,5 +418,5 @@ save_conformance_result:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: always
   variables:
-    RESULTS: benchmarks/protocol/results
+    RESULTS: benchmarks/levels/protocol/results
     PATTERN: "*_conformance.json"

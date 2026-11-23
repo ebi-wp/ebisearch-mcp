@@ -39,5 +39,5 @@ htmlcov/
 .uv-cache/
 .trivy-cache/
 
-# Benchmark practice runs (kept runs go in benchmarks/<level>/results/)
-benchmarks/*/results/local/
+# Benchmark practice runs (kept runs go in benchmarks/levels/<level>/results/)
+benchmarks/levels/*/results/local/

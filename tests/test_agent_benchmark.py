@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-AGENT = Path(__file__).parent.parent / "benchmarks" / "agent"
+AGENT = Path(__file__).parent.parent / "benchmarks" / "levels" / "agent"
 
 
 def load(name: str) -> Any:

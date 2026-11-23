@@ -24,7 +24,7 @@ requires = ["uv_build>=0.12.18,<0.13.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
-# The agent-level benchmark (benchmarks/agent/), only installed with
+# The agent-level benchmark (benchmarks/levels/agent/), only installed with
 # `--group benchmark`: never in the image, CI's checks or a plain `uv sync`.
 benchmark = [
     # inspect-ai 0.3.288 breaks with agent-client-protocol 1.0 (acp.helpers was

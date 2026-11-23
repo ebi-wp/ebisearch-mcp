@@ -7,9 +7,9 @@ Two parts, against the same running server:
 
 From the project folder:
 
-    uv run python benchmarks/protocol/run_conformance.py
+    uv run python benchmarks/levels/protocol/run_conformance.py
 
-Each run is saved in benchmarks/protocol/results/local/ (not committed). Results
+Each run is saved in benchmarks/levels/protocol/results/local/ (not committed). Results
 are kept only by CI, on the benchmark-results branch (see README, "Results kept
 by CI"). The server is started on a free port and stopped afterwards, unless
 --url points at one that is already running.
@@ -44,6 +44,8 @@ from ebisearch_mcp.tools import (
 
 CONFORMANCE_VERSION = "0.1.16"
 PROTOCOL = Path(__file__).parent
+# The project folder (benchmarks/levels/protocol/ is three levels down).
+PROJECT = PROTOCOL.parents[2]
 BASELINE = PROTOCOL / "conformance-baseline.yml"
 RESULTS = PROTOCOL / "results"
 # Scenarios the official test can only run against a server on this computer.
@@ -139,7 +141,7 @@ def main() -> int:
     path = folder / f"{run_at}_conformance.json"
     path.write_text(json.dumps(summary, indent=2) + "\n")
 
-    print(f"\n{_report(summary)}\nSaved to {path.relative_to(PROTOCOL.parent.parent)}")
+    print(f"\n{_report(summary)}\nSaved to {path.relative_to(PROJECT)}")
     return {"OK": 0, "PROBLEMS FOUND": 1, "EBI SEARCH UNAVAILABLE": 2}[
         summary["result"]
     ]
