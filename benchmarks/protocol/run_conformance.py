@@ -7,12 +7,12 @@ Two parts, against the same running server:
 
 From the project folder:
 
-    uv run python benchmarks/protocol/run_conformance.py          # practice run
-    uv run python benchmarks/protocol/run_conformance.py --keep   # a run to commit
+    uv run python benchmarks/protocol/run_conformance.py
 
-Practice runs are saved in benchmarks/protocol/results/local/ (not committed);
-kept runs in benchmarks/protocol/results/. The server is started on a free port and
-stopped afterwards, unless --url points at one that is already running.
+Each run is saved in benchmarks/protocol/results/local/ (not committed). Results
+are kept only by CI, on the benchmark-results branch (see README, "Results kept
+by CI"). The server is started on a free port and stopped afterwards, unless
+--url points at one that is already running.
 The official test runs with npx, from the nodejs-wheel dev dependency.
 """
 
@@ -86,7 +86,6 @@ TOOL_CHECKS: list[tuple[str, dict[str, Any], str]] = [
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--keep", action="store_true", help="save the run to commit")
     parser.add_argument("--url", help="MCP endpoint of a server already running")
     args = parser.parse_args()
 
@@ -134,7 +133,7 @@ def main() -> int:
     else:
         summary["result"] = "OK"
 
-    folder = RESULTS if args.keep else RESULTS / "local"
+    folder = RESULTS / "local"
     folder.mkdir(parents=True, exist_ok=True)
     run_at = summary["run_at"].replace(":", "-")
     path = folder / f"{run_at}_conformance.json"

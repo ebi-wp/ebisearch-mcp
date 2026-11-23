@@ -135,9 +135,9 @@ uv run pytest               # run the tests
 uv run ruff check           # check the code for problems
 uv run ruff format          # format the code
 uv audit --locked --preview-features audit-command   # check dependencies for known vulnerabilities
-uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --keep saves a run to commit; --url https://www.ebi.ac.uk/ebisearch/mcp tests the deployed server
+uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --url https://www.ebi.ac.uk/ebisearch/mcp tests the deployed server
 uv run --group benchmark --env-file .env python benchmarks/agent/run_agent.py   # an AI answers the question set with and without the tools, a judge AI marks each answer; needs ANTHROPIC_API_KEY in .env; --keep saves a run to commit; --url tests a deployed server
-mkdir -p benchmarks/service/results/local && k6 run benchmarks/service/speed.js   # how fast each tool answers on prod (needs k6, e.g. brew install k6); -e KEEP=1 saves a run to commit
+mkdir -p benchmarks/service/results/local && k6 run benchmarks/service/speed.js   # how fast each tool answers on prod (needs k6, e.g. brew install k6)
 ```
 
 Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays
@@ -272,8 +272,10 @@ do not depend on anyone remembering to run them:
 | Protocol | `prod_conformance` | After every deploy to prod, and weekly |
 | Service | `speed_test` | Weekly, and by hand from any pipeline |
 
-The agent level is not run by CI, because every run costs money (the AI answers and the
-judge AI marks); its kept runs are committed by hand, as described above.
+Conformance and speed results are kept only here; runs on a laptop are practice runs.
+The agent level and the load test are not run by CI: every agent run costs money (the
+AI answers and the judge AI marks), and a load test puts heavy load on EBI Search.
+Their official runs are committed by hand to main (`--keep`, `-e KEEP=1`).
 
 Each result is added to the `benchmark-results` branch, in the same folder as on main
 (e.g. `benchmarks/service/results/`), so results are kept for good: a job's own copy is
