@@ -337,11 +337,14 @@ Defined in [`.gitlab-ci.yml`](.gitlab-ci.yml).
 
 | When               | Jobs                                                                 |
 |--------------------|----------------------------------------------------------------------|
-| Every push and MR  | lint and format check, tests, dependency audit, secret detection, image build check |
-| Merge to `main`    | work out version → build and push image → scan image (fails on fixable HIGH/CRITICAL issues) → tag release |
+| Every push and MR  | lint and format check, tests, dependency audit, secret detection, image build check, dashboard page and image build check |
+| Merge to `main`    | work out version → build and push image → scan image (fails on fixable HIGH/CRITICAL issues) → tag release → deploy; then the dashboard is rebuilt and deployed |
+| Weekly schedule    | speed and conformance tests on prod → save results → rebuild and deploy the dashboard (never releases or deploys the server) |
 
 Images are published as `dockerhub.ebi.ac.uk/ebi-wp/ebisearch-mcp:<version>` and are
 always referenced by version, never `latest`. Image builds run on runners tagged `dind`.
+The dashboard's image changes with its data, not with releases, so it is published as
+`dockerhub.ebi.ac.uk/ebi-wp/ebisearch-mcp/dashboard:p<pipeline ID>`.
 
 ## Deployment
 
@@ -357,6 +360,17 @@ per environment:
 The pods run as non-root with a read-only file system, no extra Linux capabilities,
 CPU and memory limits, and health checks. The chart refuses to deploy without a
 version (`image.tag`).
+
+The benchmark dashboard (see "Dashboard" above) has its own chart,
+[`deploy/ebisearch-mcp-dashboard`](deploy/ebisearch-mcp-dashboard), and is deployed in
+the same namespaces, next to the server, at `<host>/ebisearch/mcp/dashboard/` (e.g.
+`https://www.ebi.ac.uk/ebisearch/mcp/dashboard/`), with a health check at
+`/ebisearch/mcp/dashboard/health`. It is a static page served by unprivileged nginx
+([`benchmarks/dashboard/image/`](benchmarks/dashboard/image)), with the same security
+settings as the server and a strict content security policy: the page may only load its
+own files. EBI's front door already sends everything under `/ebisearch/mcp` to our
+cluster, and the cluster's entrance sends the longer path `/ebisearch/mcp/dashboard` to
+the dashboard, so neither needed changing.
 
 ### How it is deployed
 

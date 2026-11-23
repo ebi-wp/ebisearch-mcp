@@ -12,6 +12,8 @@
 #   Weekly on a schedule: the speed test and the conformance test against prod
 #   By hand from any pipeline: the speed test
 #   Results from prod are kept for good on the benchmark-results branch
+#   Benchmark dashboard: built in every pipeline; on main and weekly, its image
+#                   is built, scanned and deployed to dev, then test, then prod
 
 workflow:
   auto_cancel:
@@ -41,10 +43,13 @@ include:
 
 variables:
   FF_SCRIPT_SECTIONS: "true" # Show log output for multi-line scripts
+  # The dashboard's image changes with its data, not with releases: one per pipeline.
+  DASHBOARD_TAG: "p${CI_PIPELINE_ID}"
 
 .main_only:
   rules:
-    # A scheduled pipeline is for the speed test only: never release or deploy.
+    # A scheduled pipeline is for the weekly benchmarks: it never releases or
+    # deploys the server (it only refreshes the dashboard, below).
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -194,12 +199,15 @@ chart_check:
     entrypoint: [""]
   script:
     - helm lint deploy/ebisearch-mcp --set image.tag=check
+    - helm lint deploy/ebisearch-mcp-dashboard --set image.tag=check
     - |
-      for env in dev test prod; do
-        helm template ebisearch-mcp deploy/ebisearch-mcp \
-          --values "deploy/ebisearch-mcp/values.${env}.yaml" \
-          --set image.tag=check > /dev/null
-        echo "Chart renders for ${env}"
+      for chart in ebisearch-mcp ebisearch-mcp-dashboard; do
+        for env in dev test prod; do
+          helm template "${chart}" "deploy/${chart}" \
+            --values "deploy/${chart}/values.${env}.yaml" \
+            --set image.tag=check > /dev/null
+          echo "Chart ${chart} renders for ${env}"
+        done
       done
 
 # ---------- Images: built with rootless BuildKit, as in DocBot ----------
@@ -420,3 +428,131 @@ save_conformance_result:
   variables:
     RESULTS: benchmarks/levels/protocol/results
     PATTERN: "*_conformance.json"
+
+# ---------- Benchmark dashboard (benchmarks/dashboard/) ----------
+
+# Builds the dashboard page from every saved result (see README, "Dashboard").
+# The results saved by CI are on their own branch, which CI does not clone.
+.dashboard_page:
+  extends: .uv
+  stage: deploy
+  script:
+    - git fetch --quiet --depth 1 origin
+      "+refs/heads/benchmark-results:refs/remotes/origin/benchmark-results"
+    - uv run python -m benchmarks.dashboard --out benchmarks/dashboard/image/site
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - benchmarks/dashboard/image/site/
+
+# In merge requests a check (download the page from the job to preview it);
+# on main after the deploy's conformance result is saved.
+dashboard_page:
+  extends: .dashboard_page
+  needs:
+    - job: save_conformance_result
+      optional: true # Only on main.
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: always # A failed result is a result too: show it.
+
+# Weekly, once both scheduled results are saved.
+dashboard_page_weekly:
+  extends: .dashboard_page
+  needs: [save_conformance_result, save_speed_result]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: always
+
+# Only main and the weekly schedule publish and deploy the dashboard.
+.dashboard_release:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# The page as a small nginx image (benchmarks/dashboard/image/). Built in
+# merge requests as a check; pushed on main and weekly.
+dashboard_image:
+  extends: .buildkit
+  stage: deploy
+  needs:
+    - job: dashboard_page
+      optional: true
+    - job: dashboard_page_weekly
+      optional: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        PUSH: "true"
+    - variables:
+        PUSH: "false"
+  script:
+    - echo "Building ${CI_REGISTRY_IMAGE}/dashboard:${DASHBOARD_TAG} (push=${PUSH})"
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=benchmarks/dashboard/image \
+        --local dockerfile=benchmarks/dashboard/image \
+        --output type=image,name="${CI_REGISTRY_IMAGE}/dashboard:${DASHBOARD_TAG}",push="${PUSH}"
+
+# The same scan as the server's image: no fixable HIGH or CRITICAL problems.
+dashboard_scan:
+  extends:
+    - container_scan
+    - .dashboard_release
+  needs: [dashboard_image]
+  stage: deploy
+  dependencies: []
+  script:
+    - |
+      trivy image \
+        --scanners vuln \
+        --severity HIGH,CRITICAL \
+        --ignore-unfixed \
+        --exit-code 1 \
+        "${CI_REGISTRY_IMAGE}/dashboard:${DASHBOARD_TAG}"
+
+# Deployed with its own chart, next to the server, through the same agent.
+.dashboard_deploy:
+  extends:
+    - .deploy
+    - .dashboard_release
+  script:
+    - echo "Deploying the dashboard ${DASHBOARD_TAG} to ebisearch-mcp-${DEPLOY_ENV}"
+    - |
+      helm upgrade --install ebisearch-mcp-dashboard deploy/ebisearch-mcp-dashboard \
+        --namespace "ebisearch-mcp-${DEPLOY_ENV}" \
+        --values "deploy/ebisearch-mcp-dashboard/values.${DEPLOY_ENV}.yaml" \
+        --set image.tag="${DASHBOARD_TAG}" \
+        --wait --timeout 5m --rollback-on-failure
+
+dashboard_deploy_dev:
+  extends: .dashboard_deploy
+  needs: [dashboard_scan]
+  variables:
+    DEPLOY_ENV: dev
+  environment:
+    name: dashboard/dev
+    url: https://wwwdev.ebi.ac.uk/ebisearch/mcp/dashboard/
+  resource_group: dev
+
+dashboard_deploy_test:
+  extends: .dashboard_deploy
+  needs: [dashboard_deploy_dev]
+  variables:
+    DEPLOY_ENV: test
+  environment:
+    name: dashboard/test
+    url: https://wwwint.ebi.ac.uk/ebisearch/mcp/dashboard/
+  resource_group: test
+
+dashboard_deploy_prod:
+  extends: .dashboard_deploy
+  needs: [dashboard_deploy_test]
+  variables:
+    DEPLOY_ENV: prod
+  environment:
+    name: dashboard/prod
+    url: https://www.ebi.ac.uk/ebisearch/mcp/dashboard/
+  resource_group: prod

@@ -1,0 +1,28 @@
+# Defaults shared by every environment. values.<env>.yaml overrides these;
+# CI sets image.tag to the dashboard image it built (e.g. p860042) when deploying.
+
+replicaCount: 1
+
+image:
+  repository: dockerhub.ebi.ac.uk/ebi-wp/ebisearch-mcp/dashboard
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+ingress:
+  enabled: true
+  className: nginx
+  host: ""
+  # Next to the MCP server, under the path EBI's front door sends to our cluster.
+  # The longer path wins over the server's /ebisearch/mcp.
+  path: /ebisearch/mcp/dashboard
+
+# nginx serving a few hundred KB of static files.
+resources:
+  requests:
+    cpu: 10m
+    memory: 16Mi
+  limits:
+    cpu: 100m
+    memory: 64Mi
