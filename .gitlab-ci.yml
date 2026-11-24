@@ -179,10 +179,15 @@ speed_test:
       done
       exit 1
 
+# Only the weekly run is kept (pressing Run on the schedule counts), so each
+# run on the dashboard compares with the week before. A run started by hand in
+# another pipeline is a check only: its result stays in the job's artifacts.
 save_speed_result:
   extends: .save_result
   stage: test
   needs: [speed_test]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
   variables:
     RESULTS: benchmarks/levels/service/results
     PATTERN: "*_speed.json"

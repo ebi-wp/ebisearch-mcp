@@ -80,23 +80,27 @@
       <div>
         <p class="level">Service</p>
         <h2 id="speed-title">How fast does each tool answer?</h2>
-        <p class="explain">One request at a time on prod, every Monday at 07:00 UK time. The line is the typical
-        time (p50); the band reaches the slow time that 1 request in 20 exceeds (p95). The time
-        scale is logarithmic, so both fast and very slow weeks stay readable.</p>
+        <p class="explain">Every Monday at 07:00 UK time, CI sends each tool 20 searches on prod,
+        one at a time, and times each answer.</p>
       </div>
-      <div class="segmented" role="group" aria-label="Which call" id="speed-call">
-        <button type="button" data-call="first" aria-pressed="true">First call</button>
-        <button type="button" data-call="repeat" aria-pressed="false">Repeat</button>
+      <div class="switch">
+        <span id="speed-call-label">Show times for</span>
+        <div class="segmented" role="group" aria-labelledby="speed-call-label" id="speed-call">
+          <button type="button" data-call="first" aria-pressed="true">New searches</button>
+          <button type="button" data-call="repeat" aria-pressed="false">Same search again</button>
+        </div>
       </div>
+    </div>
+    <div class="legend chart-key">
+      <span><i class="swatch part-1"></i>Line: median (p50), half the searches were faster</span>
+      <span><i class="swatch wash"></i>Band: up to p95, only 1 in 20 was slower</span>
+      <span>Each search is sent twice. The second time tests our server's cache: it should be faster, because the server can reuse its first answer.</span>
     </div>
     <div class="multiples" id="speed-multiples"></div>
     <div class="sub-head">
-      <h3>Where the time went, latest run</h3>
-      <div class="legend">
-        <span><i class="swatch part-1"></i>EBI Search</span>
-        <span><i class="swatch part-2"></i>Waiting in our queue</span>
-        <span><i class="swatch part-3"></i>Our server</span>
-        <span><i class="swatch part-4"></i>Network</span>
+      <div>
+        <h3>Where the time went, latest run</h3>
+        <p class="sub-note">Median of each part, from new searches</p>
       </div>
     </div>
     <div id="speed-parts"></div>
@@ -112,15 +116,14 @@
       <div>
         <p class="level">Service</p>
         <h2 id="load-title">How many people can it serve at once?</h2>
-        <p class="explain">Official load tests, run by hand on dev (which uses the real EBI
-        Search). Busy answers (counted from SEAR-43 on) are the server turning requests away
-        when too many are waiting, so they are shown apart from failures.</p>
+        <p class="explain">A load test sends many requests at once, as if many people were using
+        the server at the same time, and measures how many get an answer and how fast. It is run
+        by hand on the dev server, which uses the real EBI Search.</p>
       </div>
-      <div class="legend">
-        <span><i class="swatch part-1"></i>Typical (p50)</span>
-        <span><i class="swatch wash"></i>1 in 20 (p95)</span>
-        <span>Line at 30 s: calls got no reply beyond it in the Nov 2026 runs</span>
-      </div>
+    </div>
+    <div class="legend chart-key">
+      <span><i class="swatch part-1"></i>Median (p50): half the requests were faster</span>
+      <span><i class="swatch wash"></i>Band: up to p95, only 1 in 20 was slower</span>
     </div>
     <div id="load-runs"></div>
     <div class="card-foot"><button type="button" class="toggle" aria-expanded="false" aria-controls="load-table">Show table</button></div>
@@ -132,18 +135,20 @@
       <div>
         <p class="level">Agent</p>
         <h2 id="agent-title">Does it help an AI answer correctly?</h2>
-        <p class="explain">An AI answers the benchmark questions with and without our tools, and
-        each answer is marked by code or by a judge AI. Answers spoilt by EBI Search being down
-        are not counted.</p>
+        <p class="explain">An AI answers each benchmark question twice: once with our tools and once
+        without. Each answer is checked against the correct answer, by code where possible and
+        otherwise by a second AI. Answers that failed only because EBI Search was unavailable are
+        left out.</p>
       </div>
-      <div class="legend">
-        <span><i class="swatch part-1"></i>With our tools</span>
-        <span><i class="swatch deemph"></i>Without tools</span>
-      </div>
+    </div>
+    <div class="legend chart-key">
+      <span><i class="swatch part-1"></i>With our tools</span>
+      <span><i class="swatch deemph"></i>Without tools</span>
+      <span>Share of answers that passed</span>
     </div>
     <div class="agent-grid">
       <div>
-        <h3>Pass rate per official run</h3>
+        <h3>Pass rate per run</h3>
         <div class="chart-frame" id="agent-frame"><canvas id="agent-chart"></canvas></div>
       </div>
       <div>
