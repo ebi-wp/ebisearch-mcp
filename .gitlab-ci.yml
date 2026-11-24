@@ -454,10 +454,15 @@ save_conformance_result:
       - benchmarks/dashboard/image/site/
 
 # In merge requests a check (download the page from the job to preview it);
-# on main, rebuilt with every change to it.
+# on main, rebuilt with every change to it, last: a job failing on main cancels
+# the rest of the pipeline (workflow: auto_cancel), so the dashboard waits until
+# the server is deployed and checked, and can then never stop a server release
+# (as its failed image scan did in pipeline 861120 on 24 Nov 2026).
 dashboard_page:
   extends: .dashboard_page
-  needs: []
+  needs:
+    - job: prod_conformance
+      optional: true # Only on main.
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
