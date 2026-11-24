@@ -83,9 +83,9 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `MCP_PATH`                | `/mcp`                                      | MCP endpoint path, e.g. `/ebisearch/mcp`; health check at `<MCP_PATH>/health` |
 | `ALLOWED_HOSTS`           | `[]`                                        | JSON list of accepted hostnames (DNS rebinding protection) |
 | `EBISEARCH_BASE_URL`      | `https://www.ebi.ac.uk/ebisearch/ws/rest/`  | EBI Search REST API                                 |
-| `HTTP_TIMEOUT_SECONDS`    | `30`                                        | Timeout for calls to EBI Search                     |
-| `GLOBAL_SEARCH_TIMEOUT_SECONDS` | `45`                                  | Timeout for global search, which can be slow for new words |
-| `TOOL_TIME_LIMIT_SECONDS` | `50`                                        | Most time one tool call may take, retries included; below the 60 s most AI apps wait |
+| `HTTP_TIMEOUT_SECONDS`    | `20`                                        | Timeout for calls to EBI Search                     |
+| `GLOBAL_SEARCH_TIMEOUT_SECONDS` | `24`                                  | Timeout for global search, which can be slow for new words |
+| `TOOL_TIME_LIMIT_SECONDS` | `25`                                        | Most time one tool call may take, retries included; well under the ~30 s after which calls through www.ebi.ac.uk got no reply in Nov 2026 tests |
 | `HTTP_RETRIES`            | `1`                                         | Retries after a timeout, server error or "too many requests" |
 | `RETRY_DELAY_SECONDS`     | `1`                                         | Pause before a retry                                |
 | `MAX_CONCURRENT_REQUESTS` | `10`                                        | Limit on simultaneous calls to EBI Search           |
@@ -121,7 +121,9 @@ src/ebisearch_mcp/
 ├── models/            shapes of the data the tools return, and how EBI answers become them
 └── tools/             one file per MCP tool
 tests/                 mirrors src/; EBI Search is never called in normal test runs
-benchmarks/            one folder per level (protocol/, agent/, service/) with its results; never part of the image
+benchmarks/            never part of the image:
+  levels/              one folder per level (protocol/, service/, agent/) with its runner and results
+  dashboard/           the page showing every saved result (see Dashboard below)
 deploy/ebisearch-mcp/  Helm chart for dev, test and prod
 gitlab-ci/             CI helper scripts (versioning)
 ```
@@ -135,9 +137,9 @@ uv run pytest               # run the tests
 uv run ruff check           # check the code for problems
 uv run ruff format          # format the code
 uv audit --locked --preview-features audit-command   # check dependencies for known vulnerabilities
-uv run python benchmarks/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --keep saves a run to commit; --url https://www.ebi.ac.uk/ebisearch/mcp tests the deployed server
-uv run --group benchmark --env-file .env python benchmarks/agent/run_agent.py   # an AI answers the question set with and without the tools, a judge AI marks each answer; needs ANTHROPIC_API_KEY in .env; --keep saves a run to commit; --url tests a deployed server
-mkdir -p benchmarks/service/results/local && k6 run benchmarks/service/speed.js   # how fast each tool answers on prod (needs k6, e.g. brew install k6); -e KEEP=1 saves a run to commit
+uv run python benchmarks/levels/protocol/run_conformance.py   # MCP conformance test plus calls to each tool on the real EBI Search; --url https://www.ebi.ac.uk/ebisearch/mcp tests the deployed server
+uv run --group benchmark --env-file .env python benchmarks/levels/agent/run_agent.py   # an AI answers the question set with and without the tools, a judge AI marks each answer; needs ANTHROPIC_API_KEY in .env; --keep saves a run to commit; --url tests a deployed server
+mkdir -p benchmarks/levels/service/results/local && k6 run benchmarks/levels/service/speed.js   # how fast each tool answers on prod (needs k6, e.g. brew install k6)
 ```
 
 Always use `uv add`, `uv sync` and `uv run`, never plain `pip`, so everything stays
@@ -146,7 +148,7 @@ inside this project. Commit `uv.lock` whenever dependencies change.
 ### Benchmark questions
 
 The agent benchmark asks the questions in
-[`benchmarks/agent/questions.json`](benchmarks/agent/questions.json) (version 3, 93
+[`benchmarks/levels/agent/questions.json`](benchmarks/levels/agent/questions.json) (version 3, 93
 questions). Most are based on real searches typed on the EBI Search website, taken from
 its request logs, so the benchmark tests what people actually ask. Each question has a
 type, so a weak spot shows up as a low score for one type rather than being hidden in
@@ -187,11 +189,11 @@ run only some questions, pass their IDs, e.g. `--questions Q1,Q12,Q35`.
 
 ### Speed test
 
-[`benchmarks/service/speed.js`](benchmarks/service/speed.js) measures how long each tool
+[`benchmarks/levels/service/speed.js`](benchmarks/levels/service/speed.js) measures how long each tool
 takes to answer, with [k6](https://k6.io). It asks each tool 20 real searches, each
-twice (160 requests in all), one request at a time with a 1-second pause, so the extra
-traffic is about one person's worth: dev, test and prod all call the same EBI Search,
-which other people rely on. It runs against prod by default, because prod is what users
+twice (160 requests in all), one request at a time with a 1-second pause, to keep the
+extra load on EBI Search small: dev, test and prod all call the same EBI Search, which
+other people rely on. It runs against prod by default, because prod is what users
 get; change it with `-e URL=...`.
 
 For each tool, the result gives the typical time (p50: half the requests were faster),
@@ -215,10 +217,10 @@ schedule; its results are kept for good (see below).
 
 ### Load test
 
-[`benchmarks/service/load.js`](benchmarks/service/load.js) measures how many people the
+[`benchmarks/levels/service/load.js`](benchmarks/levels/service/load.js) measures how many people the
 server can serve at once. The speed test keeps the same 20 searches every week so its
 runs can be compared; the load test instead picks from about 1,500 searches
-([`searches.txt`](benchmarks/service/searches.txt): our own genes, proteins, organisms,
+([`searches.txt`](benchmarks/levels/service/searches.txt): our own genes, proteins, organisms,
 diseases, drugs, tools, topics and IDs, in about the mix people search for on the EBI
 Search website), so the server's cache rarely helps, as with real traffic.
 
@@ -229,7 +231,7 @@ in the domains it found, sometimes the entries found and their cross-references)
 How much load: in the EBI Search website's busiest hour (Kibana, 12-19 Nov 2026), real
 people searched 1,169 times (0.33 a second), while the website as a whole sent EBI
 Search 13 requests a second. The tests use the larger number, about 40 times real human
-traffic, so the server is proven well past today's use:
+traffic, to test the server well past today's use:
 
 | Test | What it sends | What it answers |
 |---|---|---|
@@ -243,17 +245,20 @@ A test passes when fewer than 1 request in 100 fails because of us, and the serv
 work (`our_server`) takes under 100 ms for 95 requests in 100. The stress test stops by
 itself once 1 request in 20 fails, and reports each step separately.
 
-It runs on dev by default and refuses to run on prod. However much load it sends, each
-copy of the server sends EBI Search at most `MAX_CONCURRENT_REQUESTS` (10) requests at
-once, about 20 a second: 2-3% more than EBI Search's usual traffic. It stops by itself
-within seconds once 100 requests have failed, whoever failed (EBI Search, the www front
-door or our server), so it never keeps adding load to something already broken. Ctrl+C
+It runs on dev by default and refuses to run on prod. Dev calls the real EBI Search, and
+each copy of the server sends it at most `MAX_CONCURRENT_REQUESTS` (10) requests at once.
+That does not make the load small: in the 19-20 Nov 2026 runs, EBI Search slowed down
+for its other users while the test ran (in Kibana, 13-14% of their requests took over
+10 seconds, against none just before), with only about 2 of our requests a second
+getting through. Check Kibana while it runs. It stops by itself within seconds once 100
+requests have failed, whatever failed, so it never keeps adding load to something
+already broken. Ctrl+C
 stops it at once. From the project folder:
 
 ```bash
-mkdir -p benchmarks/service/results/local
-k6 run -e TEST=smoke benchmarks/service/load.js            # practice run
-k6 run -e TEST=load -e KEEP=1 benchmarks/service/load.js   # a run to commit
+mkdir -p benchmarks/levels/service/results/local
+k6 run -e TEST=smoke benchmarks/levels/service/load.js            # practice run
+k6 run -e TEST=load -e KEEP=1 benchmarks/levels/service/load.js   # a run to commit
 ```
 
 While it runs, record the pod's CPU and memory in a second terminal:
@@ -262,6 +267,29 @@ While it runs, record the pod's CPU and memory in a second terminal:
 while true; do kubectl --context docbot-dev -n ebisearch-mcp-dev top pod --no-headers; sleep 15; done
 ```
 
+### Whose fault a failure was
+
+Every benchmark separates our server's faults from everything else, so EBI Search
+being down never shows up as our server failing:
+
+| Outcome | Meaning | Counts against our server |
+|---|---|---|
+| Passed | The tool worked | — |
+| Ours | Our server answered wrongly (red on the dashboard) | Yes |
+| EBI Search | EBI Search was down or too slow, and our server said so (amber) | No |
+| No reply | The call ended without a reply from our server, e.g. after about 30 s through www.ebi.ac.uk (cause not confirmed) | No |
+
+This is read, not guessed: every tool error carries its cause, machine-readably, in the
+result's `_meta` under `ebisearch-mcp/cause` (`ebi_search`, `request` or `server`), and so
+does every failed domain or entry in a partial answer (`cause`); see
+[`tools/errors.py`](src/ebisearch_mcp/tools/errors.py). The server answers within
+`TOOL_TIME_LIMIT_SECONDS` (25), well under the ~30 s after which calls through
+www.ebi.ac.uk got no reply in the Nov 2026 runs, so its cause should always come back.
+"No reply" is recorded as it happened, without a cause, and is not counted against our
+server; a crash of the whole server would also end a call without a reply, so a run of
+"no reply" results is worth checking in the server's own log. Results saved before the
+cause tag are sorted by the same rules from what they recorded.
+
 ### Results kept by CI
 
 GitLab CI runs the benchmarks that cost nothing against prod by itself, so their results
@@ -269,14 +297,16 @@ do not depend on anyone remembering to run them:
 
 | Level | Job | When |
 |---|---|---|
-| Protocol | `prod_conformance` | After every deploy to prod, and weekly |
+| Protocol | `prod_conformance` | Weekly (kept); also after every deploy to prod, as a check only |
 | Service | `speed_test` | Weekly, and by hand from any pipeline |
 
-The agent level is not run by CI, because every run costs money (the AI answers and the
-judge AI marks); its kept runs are committed by hand, as described above.
+Conformance and speed results are kept only here; runs on a laptop are practice runs.
+The agent level and the load test are not run by CI: every agent run costs money (the
+AI answers and the judge AI marks), and a load test puts heavy load on EBI Search.
+Their official runs are committed by hand to main (`--keep`, `-e KEEP=1`).
 
 Each result is added to the `benchmark-results` branch, in the same folder as on main
-(e.g. `benchmarks/service/results/`), so results are kept for good: a job's own copy is
+(e.g. `benchmarks/levels/service/results/`), so results are kept for good: a job's own copy is
 deleted after a year. Not main, because a commit there would start a release. The
 weekly runs come from a pipeline schedule (Build > Pipeline schedules: every Monday at
 07:00, London time, on main); a scheduled pipeline never releases or deploys. Saving
@@ -284,6 +314,39 @@ needs a project access token with `write_repository`, in the masked CI variable
 `BENCHMARK_RESULTS_TOKEN`, and the `benchmark-results` branch must exist and not be
 protected. The `conformance` job in every pipeline is different: it tests each push's
 own code before it is merged, and its results are not kept.
+
+### Dashboard
+
+One page shows every saved result over time: conformance, speed, load tests and agent
+runs (`benchmarks/dashboard/`). Each kind of result is read from its one home, and only
+from commits, so practice runs and uncommitted files never appear:
+
+| Results | Home |
+|---|---|
+| Conformance, speed | the `benchmark-results` branch (saved by CI) |
+| Agent, load tests | main (kept by hand) |
+
+To build it locally from the current commit and CI's latest results:
+
+```bash
+git fetch origin benchmark-results
+uv run python -m benchmarks.dashboard   # writes build/dashboard/index.html
+open build/dashboard/index.html
+```
+
+It is built in four separate parts, each with its own tests (`tests/dashboard/`):
+`sources.py` reads the files from Git, `results.py` checks each against a typed model
+for its kind (reading older formats too), `summary.py` turns them into what the page
+shows, and `page.py` writes the page. The page draws its charts in the browser with
+Chart.js 4.4.7, kept in `web/vendor/` so nothing is loaded from other sites. A result
+file that cannot be read is skipped, named in a warning on the page, and the rest is
+still built.
+
+Every section is drawn from whatever results exist, one or many; a section with none
+says so in place of its chart. Light or dark follows the system setting, and the switch
+in the page's header overrides it (remembered in that browser only). Every chart has a
+"Show table" view with all its values, 20 runs a page; the conformance strip shows the
+last 10 runs.
 
 ### Branches, commits and versions
 
@@ -306,11 +369,14 @@ Defined in [`.gitlab-ci.yml`](.gitlab-ci.yml).
 
 | When               | Jobs                                                                 |
 |--------------------|----------------------------------------------------------------------|
-| Every push and MR  | lint and format check, tests, dependency audit, secret detection, image build check |
-| Merge to `main`    | work out version → build and push image → scan image (fails on fixable HIGH/CRITICAL issues) → tag release |
+| Every push and MR  | lint and format check, tests, dependency audit, secret detection, image build check, dashboard page and image build check |
+| Merge to `main`    | work out version → build and push image → scan image (fails on fixable HIGH/CRITICAL issues) → tag release → deploy; then the dashboard is rebuilt and deployed |
+| Weekly schedule    | speed and conformance tests on prod → save results → rebuild and deploy the dashboard (never releases or deploys the server) |
 
 Images are published as `dockerhub.ebi.ac.uk/ebi-wp/ebisearch-mcp:<version>` and are
 always referenced by version, never `latest`. Image builds run on runners tagged `dind`.
+The dashboard's image changes with its data, not with releases, so it is published as
+`dockerhub.ebi.ac.uk/ebi-wp/ebisearch-mcp/dashboard:p<pipeline ID>`.
 
 ## Deployment
 
@@ -326,6 +392,18 @@ per environment:
 The pods run as non-root with a read-only file system, no extra Linux capabilities,
 CPU and memory limits, and health checks. The chart refuses to deploy without a
 version (`image.tag`).
+
+The benchmark dashboard (see "Dashboard" above) has its own chart,
+[`deploy/ebisearch-mcp-dashboard`](deploy/ebisearch-mcp-dashboard), and is deployed in
+the same namespaces, next to the server, at `<host>/ebisearch/mcp/benchmarks/dashboard/` (e.g.
+`https://www.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/`), with a health check at
+`/ebisearch/mcp/benchmarks/dashboard/health`. It is a static page served by unprivileged nginx
+([`benchmarks/dashboard/image/`](benchmarks/dashboard/image)), with the same security
+settings as the server and a strict content security policy: the page may only load its
+own files. EBI's front door already sends `/ebisearch/mcp/benchmarks/dashboard` to our cluster on
+www, wwwint and wwwdev (checked 24 Nov 2026: a request to it reached each environment's
+server), so it needed no change. The cluster's entrance (ingress-nginx) should send that
+longer path to the dashboard rather than to the server; check this on the first deploy.
 
 ### How it is deployed
 

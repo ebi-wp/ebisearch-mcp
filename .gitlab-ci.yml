@@ -8,10 +8,12 @@
 #   main branch:    the same checks, then version -> build and push image
 #                   -> scan image -> tag release -> deploy to dev, then test,
 #                   then prod
-#   After each deploy to prod: the conformance test against prod
-#   Weekly on a schedule: the speed test and the conformance test against prod
+#   After each deploy to prod: the conformance test against prod, as a check
+#   Weekly on a schedule: the speed test and the conformance test against prod,
+#                   their results kept for good on the benchmark-results branch
 #   By hand from any pipeline: the speed test
-#   Results from prod are kept for good on the benchmark-results branch
+#   Benchmark dashboard: built in every pipeline; on main and weekly, its image
+#                   is built, scanned and deployed to dev, then test, then prod
 
 workflow:
   auto_cancel:
@@ -41,10 +43,13 @@ include:
 
 variables:
   FF_SCRIPT_SECTIONS: "true" # Show log output for multi-line scripts
+  # The dashboard's image changes with its data, not with releases: one per pipeline.
+  DASHBOARD_TAG: "p${CI_PIPELINE_ID}"
 
 .main_only:
   rules:
-    # A scheduled pipeline is for the speed test only: never release or deploy.
+    # A scheduled pipeline is for the weekly benchmarks: it never releases or
+    # deploys the server (it only refreshes the dashboard, below).
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
@@ -82,6 +87,9 @@ unit_tests:
   extends: .uv
   stage: test
   script:
+    # The dashboard's tests read results with git, which the uv image does not have.
+    - apt-get update --quiet
+    - DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet --no-install-recommends git
     - uv run pytest --junitxml=report.xml
   artifacts:
     when: always
@@ -89,7 +97,7 @@ unit_tests:
       junit: report.xml
 
 # The official MCP conformance test, plus a good and a bad call to each tool on
-# the real EBI Search (see benchmarks/protocol/). Exit code 2 means EBI Search
+# the real EBI Search (see benchmarks/levels/protocol/). Exit code 2 means EBI Search
 # was down, so our tools could not be checked: that must not fail the pipeline.
 # The runner reports every failing script as exit code 1, so
 # `allow_failure: exit_codes` cannot see the 2: the script handles it instead.
@@ -99,7 +107,7 @@ conformance:
   stage: test
   script:
     - status=0
-    - uv run python benchmarks/protocol/run_conformance.py || status=$?
+    - uv run python benchmarks/levels/protocol/run_conformance.py || status=$?
     - |
       if [ "$status" -eq 2 ]; then
         echo "EBI Search was unavailable, so not every tool could be checked."
@@ -110,9 +118,9 @@ conformance:
   artifacts:
     when: always
     paths:
-      - benchmarks/protocol/results/local/
+      - benchmarks/levels/protocol/results/local/
 
-# How fast each tool answers on prod (see benchmarks/service/). About 200 real
+# How fast each tool answers on prod (see benchmarks/levels/service/). About 200 real
 # requests to EBI Search, one at a time, so only by hand or weekly on a schedule
 # (Build > Pipeline schedules), never in every pipeline.
 speed_test:
@@ -125,14 +133,14 @@ speed_test:
     - when: manual
       allow_failure: true
   script:
-    - mkdir -p benchmarks/service/results/local
-    - k6 run benchmarks/service/speed.js
+    - mkdir -p benchmarks/levels/service/results/local
+    - k6 run benchmarks/levels/service/speed.js
   artifacts:
     when: always
     # A backup only: the result is kept for good on the benchmark-results branch.
     expire_in: 1 year
     paths:
-      - benchmarks/service/results/local/
+      - benchmarks/levels/service/results/local/
 
 # Adds a benchmark result to the benchmark-results branch, where results from
 # CI are kept for good (job artifacts expire), in the same folder as on main.
@@ -176,7 +184,7 @@ save_speed_result:
   stage: test
   needs: [speed_test]
   variables:
-    RESULTS: benchmarks/service/results
+    RESULTS: benchmarks/levels/service/results
     PATTERN: "*_speed.json"
 
 dependency_audit:
@@ -194,12 +202,15 @@ chart_check:
     entrypoint: [""]
   script:
     - helm lint deploy/ebisearch-mcp --set image.tag=check
+    - helm lint deploy/ebisearch-mcp-dashboard --set image.tag=check
     - |
-      for env in dev test prod; do
-        helm template ebisearch-mcp deploy/ebisearch-mcp \
-          --values "deploy/ebisearch-mcp/values.${env}.yaml" \
-          --set image.tag=check > /dev/null
-        echo "Chart renders for ${env}"
+      for chart in ebisearch-mcp ebisearch-mcp-dashboard; do
+        for env in dev test prod; do
+          helm template "${chart}" "deploy/${chart}" \
+            --values "deploy/${chart}/values.${env}.yaml" \
+            --set image.tag=check > /dev/null
+          echo "Chart ${chart} renders for ${env}"
+        done
       done
 
 # ---------- Images: built with rootless BuildKit, as in DocBot ----------
@@ -376,12 +387,13 @@ deploy_prod:
     url: https://www.ebi.ac.uk/ebisearch/mcp/health
   resource_group: prod
 
-# ---------- After each release, and weekly: results kept for good ----------
+# ---------- After each release: a check; weekly: results kept for good ----------
 
 # The conformance test against prod, as users get it: after every deploy to
-# prod, and in the weekly scheduled pipeline. (The conformance job above tests
-# each push's own code before it is merged.) Exit code 2 means EBI Search was
-# down, which is not counted as a failure (see the conformance job).
+# prod, as a check that the new version still follows MCP (the pipeline fails if
+# not), and in the weekly scheduled pipeline, whose result is kept. (The
+# conformance job above tests each push's own code before it is merged.) Exit
+# code 2 means EBI Search was down, which is not counted as a failure.
 prod_conformance:
   extends: .uv
   stage: deploy
@@ -393,7 +405,7 @@ prod_conformance:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - status=0
-    - uv run python benchmarks/protocol/run_conformance.py
+    - uv run python benchmarks/levels/protocol/run_conformance.py
       --url https://www.ebi.ac.uk/ebisearch/mcp || status=$?
     - |
       if [ "$status" -eq 2 ]; then
@@ -405,9 +417,11 @@ prod_conformance:
     when: always
     expire_in: 1 year
     paths:
-      - benchmarks/protocol/results/local/
+      - benchmarks/levels/protocol/results/local/
 
-# Saved even when the test found problems: a failed result is a result too.
+# Only the weekly run is kept, so the results are one run a week, like the
+# speed test's. Saved even when the test found problems: a failed result is a
+# result too.
 save_conformance_result:
   extends: .save_result
   stage: deploy
@@ -415,8 +429,136 @@ save_conformance_result:
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: always
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
-      when: always
   variables:
-    RESULTS: benchmarks/protocol/results
+    RESULTS: benchmarks/levels/protocol/results
     PATTERN: "*_conformance.json"
+
+# ---------- Benchmark dashboard (benchmarks/dashboard/) ----------
+
+# Builds the dashboard page from every saved result (see README, "Dashboard").
+# The results saved by CI are on their own branch, which CI does not clone.
+.dashboard_page:
+  extends: .uv
+  stage: deploy
+  script:
+    # The dashboard reads the results with git, which the uv image does not have.
+    - apt-get update --quiet
+    - DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet --no-install-recommends git
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
+    - git fetch --quiet --depth 1 origin
+      "+refs/heads/benchmark-results:refs/remotes/origin/benchmark-results"
+    - uv run python -m benchmarks.dashboard --out benchmarks/dashboard/image/site
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - benchmarks/dashboard/image/site/
+
+# In merge requests a check (download the page from the job to preview it);
+# on main, rebuilt with every change to it.
+dashboard_page:
+  extends: .dashboard_page
+  needs: []
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: always # A failed result is a result too: show it.
+
+# Weekly, once both scheduled results are saved.
+dashboard_page_weekly:
+  extends: .dashboard_page
+  needs: [save_conformance_result, save_speed_result]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: always
+
+# Only main and the weekly schedule publish and deploy the dashboard.
+.dashboard_release:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+# The page as a small nginx image (benchmarks/dashboard/image/). Built in
+# merge requests as a check; pushed on main and weekly.
+dashboard_image:
+  extends: .buildkit
+  stage: deploy
+  needs:
+    - job: dashboard_page
+      optional: true
+    - job: dashboard_page_weekly
+      optional: true
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      variables:
+        PUSH: "true"
+    - variables:
+        PUSH: "false"
+  script:
+    - echo "Building ${CI_REGISTRY_IMAGE}/dashboard:${DASHBOARD_TAG} (push=${PUSH})"
+    - |
+      buildctl-daemonless.sh build \
+        --frontend dockerfile.v0 \
+        --local context=benchmarks/dashboard/image \
+        --local dockerfile=benchmarks/dashboard/image \
+        --output type=image,name="${CI_REGISTRY_IMAGE}/dashboard:${DASHBOARD_TAG}",push="${PUSH}"
+
+# The same scan as the server's image: no fixable HIGH or CRITICAL problems.
+dashboard_scan:
+  extends:
+    - container_scan
+    - .dashboard_release
+  needs: [dashboard_image]
+  stage: deploy
+  dependencies: []
+  script:
+    - |
+      trivy image \
+        --scanners vuln \
+        --severity HIGH,CRITICAL \
+        --ignore-unfixed \
+        --exit-code 1 \
+        "${CI_REGISTRY_IMAGE}/dashboard:${DASHBOARD_TAG}"
+
+# Deployed with its own chart, next to the server, through the same agent.
+.dashboard_deploy:
+  extends:
+    - .deploy
+    - .dashboard_release
+  script:
+    - echo "Deploying the dashboard ${DASHBOARD_TAG} to ebisearch-mcp-${DEPLOY_ENV}"
+    - |
+      helm upgrade --install ebisearch-mcp-dashboard deploy/ebisearch-mcp-dashboard \
+        --namespace "ebisearch-mcp-${DEPLOY_ENV}" \
+        --values "deploy/ebisearch-mcp-dashboard/values.${DEPLOY_ENV}.yaml" \
+        --set image.tag="${DASHBOARD_TAG}" \
+        --wait --timeout 5m --rollback-on-failure
+
+dashboard_deploy_dev:
+  extends: .dashboard_deploy
+  needs: [dashboard_scan]
+  variables:
+    DEPLOY_ENV: dev
+  environment:
+    name: dashboard/dev
+    url: https://wwwdev.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/
+  resource_group: dev
+
+dashboard_deploy_test:
+  extends: .dashboard_deploy
+  needs: [dashboard_deploy_dev]
+  variables:
+    DEPLOY_ENV: test
+  environment:
+    name: dashboard/test
+    url: https://wwwint.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/
+  resource_group: test
+
+dashboard_deploy_prod:
+  extends: .dashboard_deploy
+  needs: [dashboard_deploy_test]
+  variables:
+    DEPLOY_ENV: prod
+  environment:
+    name: dashboard/prod
+    url: https://www.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/
+  resource_group: prod

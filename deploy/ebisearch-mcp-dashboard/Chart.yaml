@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ebisearch-mcp-dashboard
+description: The benchmark dashboard for the ebi-search MCP server, a static page served by nginx.
+type: application
+# Version of this chart. Bump it when the templates change.
+version: 0.1.0

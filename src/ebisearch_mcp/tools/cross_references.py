@@ -4,16 +4,16 @@ from typing import Annotated
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import Field
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
-from ebisearch_mcp.exceptions import InvalidQueryError
+from ebisearch_mcp.exceptions import EBISearchError
 from ebisearch_mcp.models.cross_references import CrossReferencesResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
+from ebisearch_mcp.tools.errors import tool_error
 
 TOOL_NAME = "ebisearch_get_cross_references"
 
@@ -67,7 +67,7 @@ def register(server: MCPServer, settings: Settings) -> None:
                 "entry, for getting more: use `next_start`, with only that ID.",
             ),
         ] = 0,
-    ) -> CrossReferencesResult:
+    ) -> Annotated[CallToolResult, CrossReferencesResult]:
         """Follow links from EMBL-EBI entries to related entries in other domains.
 
         Use this for questions about how entries are connected across
@@ -102,10 +102,8 @@ def register(server: MCPServer, settings: Settings) -> None:
                 result = await client.get_cross_references(
                     domain, ids, target_domain, entries_per_page, start
                 )
-            except InvalidQueryError as exc:
-                raise ToolError(
-                    f"{exc} Please adjust the request and try again."
-                ) from exc
+            except EBISearchError as exc:
+                return tool_error(exc, details, what="request")
 
             targets = [r.target for r in result.results if r.target is not None]
             details["entries_found"] = len(result.results)

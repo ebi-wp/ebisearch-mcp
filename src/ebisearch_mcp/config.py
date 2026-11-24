@@ -32,16 +32,19 @@ class Settings(BaseSettings):
 
     # EBI Search
     ebisearch_base_url: HttpUrl = HttpUrl("https://www.ebi.ac.uk/ebisearch/ws/rest/")
-    http_timeout_seconds: float = Field(default=30.0, gt=0, le=120)
+    http_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
     # Global search counts across every domain and can be slow for a word EBI
     # Search has not seen recently, so it gets longer.
-    global_search_timeout_seconds: float = Field(default=45.0, gt=0, le=300)
-    # Most time one tool call may take, retries included. AI apps commonly stop
-    # waiting after 60 seconds, so the answer must come before that.
-    tool_time_limit_seconds: float = Field(default=50.0, gt=0, le=300)
+    global_search_timeout_seconds: float = Field(default=24.0, gt=0, le=300)
+    # Most time one tool call may take, retries included. In the 19-20 Nov and
+    # 23 Nov 2026 runs, calls through www.ebi.ac.uk that took about 30 seconds
+    # got no reply from this server (the cause, most likely EBI's front door,
+    # is not confirmed). Answering well within that, the server's own message
+    # and cause (e.g. EBI Search did not answer in time) always reach the caller.
+    tool_time_limit_seconds: float = Field(default=25.0, gt=0, le=300)
     # Retries after a timeout, server error or "too many requests" from EBI
-    # Search. EBI Search keeps working on a request after a timeout, so a
-    # retry is usually quick.
+    # Search. EBI Search keeps working on a request after this server stops
+    # waiting (seen in Kibana, Nov 2026), so a retry adds to its load.
     http_retries: int = Field(default=1, ge=0, le=3)
     retry_delay_seconds: float = Field(default=1.0, ge=0, le=30)
     max_concurrent_requests: int = Field(default=10, ge=1, le=100)

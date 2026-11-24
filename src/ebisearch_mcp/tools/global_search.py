@@ -4,20 +4,16 @@ from typing import Annotated
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import Field
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
-from ebisearch_mcp.exceptions import (
-    EBISearchUnavailableError,
-    InvalidQueryError,
-    UnexpectedResponseError,
-)
+from ebisearch_mcp.exceptions import EBISearchError
 from ebisearch_mcp.models.global_search import GlobalSearchResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
+from ebisearch_mcp.tools.errors import tool_error
 
 TOOL_NAME = "ebisearch_global_search"
 
@@ -41,7 +37,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             ),
         ],
         ctx: Context,
-    ) -> GlobalSearchResult:
+    ) -> Annotated[CallToolResult, GlobalSearchResult]:
         """Find which EMBL-EBI databases ("domains") have results, and how many.
 
         Search even when the text looks misspelt, unusual or meaningless: it
@@ -59,8 +55,8 @@ def register(server: MCPServer, settings: Settings) -> None:
 
         If EBI Search cannot count hits this time, `counts_available` is false,
         the counts are null and `unavailable_domains` lists every domain. That
-        does not mean there are no results, and searching domains usually
-        still works: choose the relevant domains by their descriptions and
+        does not mean there are no results, and searching domains may still
+        work: choose the relevant domains by their descriptions and
         search them with ebisearch_multi_search.
         """
         client: EBISearchClient = ctx.request_context.lifespan_context
@@ -68,18 +64,8 @@ def register(server: MCPServer, settings: Settings) -> None:
         with log_tool_call(TOOL_NAME, query=query) as details:
             try:
                 result = await client.global_search(query)
-            except InvalidQueryError as exc:
-                raise ToolError(
-                    f"{exc} Please adjust the search and try again."
-                ) from exc
-            except EBISearchUnavailableError as exc:
-                raise ToolError(
-                    f"{exc} EBI Search may be busy; try again in a moment."
-                ) from exc
-            except UnexpectedResponseError as exc:
-                raise ToolError(
-                    f"{exc} This is a problem on the server side, not with the search."
-                ) from exc
+            except EBISearchError as exc:
+                return tool_error(exc, details, what="search")
 
             details["total_hits"] = result.total_hits
             details["domains_with_hits"] = result.domains_with_hits

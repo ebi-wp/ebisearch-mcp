@@ -12,7 +12,16 @@ import http from "k6/http";
 // Each request's time, and its parts.
 export const PARTS = ["total", "ebi_search", "queue", "our_server", "network"];
 
-// How our tools say that EBI Search itself failed (see client.py).
+// Whose fault a failure was. Our server tags every tool error with its cause
+// (`_meta["ebisearch-mcp/cause"]`, see tools/errors.py), so this is read, not
+// guessed. A request that ended without a reply from our server is "no_reply":
+// recorded as such, with no cause guessed, and never counted as our tool failing.
+const CAUSE_KEY = "ebisearch-mcp/cause";
+// No reply from our server: the connection failed (status 0), or a gateway or
+// proxy in between answered instead (HTTP's 502, 503 and 504). Our own server
+// answers 200, with any tool error inside; 500 if it crashes, counted as ours.
+const NO_REPLY_STATUSES = [0, 502, 503, 504];
+// Servers released before the cause tag are recognised by their messages.
 const EBI_SEARCH_FAILURES = [
   "EBI Search had a server error",
   "EBI Search did not answer in time",
@@ -21,8 +30,8 @@ const EBI_SEARCH_FAILURES = [
 ];
 
 // Calls one tool, exactly as an AI app does. Returns the request's time in
-// parts (null where unknown), who failed if it failed ("ebi_search" or "ours";
-// null if it did not), and the tool's answer.
+// parts (null where unknown), who failed if it failed ("ebi_search", "no_reply"
+// or "ours"; null if it did not), and the tool's answer.
 export function callTool(url, name, args) {
   const response = http.post(
     url,
@@ -42,13 +51,19 @@ export function callTool(url, name, args) {
     },
   );
   const total = response.timings.duration;
-  const body = response.status === 200 ? response.json() : null;
+  if (NO_REPLY_STATUSES.includes(response.status)) {
+    return { times: { total }, failed: "no_reply", answer: null };
+  }
+  let body = null;
+  try {
+    body = response.status === 200 ? response.json() : null;
+  } catch {
+    body = null;
+  }
   const result = body && body.result;
   if (!result || result.isError) {
     // A tool error (e.g. EBI Search down) is an answer too, but counts as failed.
-    const text = JSON.stringify(result || body || response.status);
-    const ebiSearch = EBI_SEARCH_FAILURES.some((failure) => text.includes(failure));
-    return { times: { total }, failed: ebiSearch ? "ebi_search" : "ours", answer: null };
+    return { times: { total }, failed: whoseFault(result), answer: null };
   }
   const answer = result.structuredContent || JSON.parse(result.content[0].text);
   // Servers before version 0.22 do not report it, and before 0.24 not the
@@ -67,6 +82,14 @@ export function callTool(url, name, args) {
     failed: null,
     answer,
   };
+}
+
+// "ebi_search" or "ours" for a failed tool call (no result at all: ours).
+function whoseFault(result) {
+  const cause = result && result._meta && result._meta[CAUSE_KEY];
+  if (cause) return cause === "ebi_search" ? "ebi_search" : "ours";
+  const text = JSON.stringify(result || "");
+  return EBI_SEARCH_FAILURES.some((failure) => text.includes(failure)) ? "ebi_search" : "ours";
 }
 
 export function roundAll(values) {

@@ -7,13 +7,13 @@ marking.py). Each question is asked several times, because answers vary.
 
 From the project folder, with ANTHROPIC_API_KEY set (e.g. in .env):
 
-    uv run --group benchmark --env-file .env python benchmarks/agent/run_agent.py
+    uv run --group benchmark --env-file .env python benchmarks/levels/agent/run_agent.py
     ... run_agent.py --keep                 # a run to commit
     ... run_agent.py --questions Q1,Q7      # only some questions
     ... run_agent.py --repeats 1            # each question once (default 3)
 
-Practice runs are saved in benchmarks/agent/results/local/ (not committed); kept
-runs in benchmarks/agent/results/. Inspect AI's own logs, with every
+Practice runs are saved in benchmarks/levels/agent/results/local/ (not committed); kept
+runs in benchmarks/levels/agent/results/. Inspect AI's own logs, with every
 conversation, go to results/local/logs/: open them with `inspect view`. The
 server is started on a free port and stopped afterwards, unless --url points at
 one that is already running.
@@ -32,6 +32,8 @@ from pathlib import Path
 from typing import Any
 
 AGENT = Path(__file__).parent
+# The project folder (benchmarks/levels/agent/ is three levels down).
+PROJECT = AGENT.parents[2]
 QUESTIONS = AGENT / "questions.json"
 RESULTS = AGENT / "results"
 DEFAULT_MODEL = "anthropic/claude-haiku-4-5"
@@ -121,7 +123,7 @@ def main() -> int:
     path = folder / f"{run_at}_agent.json"
     path.write_text(json.dumps(summary, indent=2) + "\n")
 
-    print(f"\n{report(runs)}\nSaved to {path.relative_to(AGENT.parent.parent)}")
+    print(f"\n{report(runs)}\nSaved to {path.relative_to(PROJECT)}")
     return 0
 
 

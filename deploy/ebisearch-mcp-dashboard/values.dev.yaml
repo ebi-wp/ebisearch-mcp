@@ -1,0 +1,5 @@
+imagePullSecrets:
+  - name: regcred
+
+ingress:
+  host: wwwdev.ebi.ac.uk

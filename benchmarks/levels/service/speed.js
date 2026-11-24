@@ -1,8 +1,8 @@
 // Service-level speed test: how long each tool takes to answer.
 //
 // Calls each tool through the MCP endpoint, one request at a time with a pause
-// in between, so the extra traffic is about one person's worth: every
-// environment calls the same EBI Search, so it must never be strained. Each
+// in between, to keep the extra load on EBI Search small: every environment
+// calls the same EBI Search, which other people rely on. Each
 // search is asked twice in a row, to see what the server's cache saves.
 //
 // Each request's time is split into EBI Search's part, our server's queue,
@@ -11,13 +11,13 @@
 // From the project folder (k6 must be installed, e.g. `brew install k6`); k6
 // does not create folders, so make the results folder first:
 //
-//     mkdir -p benchmarks/service/results/local
-//     k6 run benchmarks/service/speed.js                 # practice run, on prod
-//     k6 run -e KEEP=1 benchmarks/service/speed.js       # a run to commit
-//     k6 run -e URL=https://wwwdev.ebi.ac.uk/ebisearch/mcp benchmarks/service/speed.js
+//     mkdir -p benchmarks/levels/service/results/local
+//     k6 run benchmarks/levels/service/speed.js                 # on prod
+//     k6 run -e URL=https://wwwdev.ebi.ac.uk/ebisearch/mcp benchmarks/levels/service/speed.js
 //
-// Practice runs are saved in benchmarks/service/results/local/ (not
-// committed); kept runs in benchmarks/service/results/.
+// Each run is saved in benchmarks/levels/service/results/local/ (not committed).
+// Results are kept only by CI, on the benchmark-results branch (see README,
+// "Results kept by CI").
 
 import { sleep } from "k6";
 import http from "k6/http";
@@ -26,7 +26,7 @@ import { Rate, Trend } from "k6/metrics";
 import { callTool, PARTS, roundAll } from "./mcp.js";
 
 const URL = __ENV.URL || "https://www.ebi.ac.uk/ebisearch/mcp";
-// Seconds between requests, so EBI Search sees about one person's traffic.
+// Seconds between requests, to keep the extra load on EBI Search small.
 const PAUSE = 1;
 
 // Real searches, most from the EBI Search website's logs (see questions.json).
@@ -62,6 +62,8 @@ for (const call of CALLS) {
 // error) or ours (anything else, e.g. our server not answering).
 const failedEbiSearch = new Rate("failed_ebi_search");
 const failedOurs = new Rate("failed_ours");
+// Ended without a reply from our server (see mcp.js).
+const failedNoReply = new Rate("failed_no_reply");
 
 export const options = {
   // One request at a time, each search once: light on EBI Search.
@@ -102,6 +104,7 @@ function record(name, args, call) {
   }
   failedEbiSearch.add(failed === "ebi_search");
   failedOurs.add(failed === "ours");
+  failedNoReply.add(failed === "no_reply");
 }
 
 export function handleSummary(data) {
@@ -129,8 +132,9 @@ export function handleSummary(data) {
     requests: count(data, "failed_ours", "passes") + count(data, "failed_ours", "fails"),
     failed_ebi_search: count(data, "failed_ebi_search", "passes"),
     failed_ours: count(data, "failed_ours", "passes"),
+    failed_no_reply: count(data, "failed_no_reply", "passes"),
   };
-  const folder = __ENV.KEEP ? "benchmarks/service/results" : "benchmarks/service/results/local";
+  const folder = "benchmarks/levels/service/results/local";
   const path = `${folder}/${runAt.replace(/:/g, "-")}_speed.json`;
   return { stdout: report(result) + `Saved to ${path}\n`, [path]: JSON.stringify(result, null, 2) + "\n" };
 }
@@ -153,7 +157,8 @@ function report(result) {
   }
   lines.push(
     `  failed: ${result.failed_ebi_search} because of EBI Search, ` +
-      `${result.failed_ours} because of us, of ${result.requests} requests`,
+      `${result.failed_ours} because of us, ${result.failed_no_reply} no reply, ` +
+      `of ${result.requests} requests`,
   );
   return lines.join("\n") + "\n";
 }

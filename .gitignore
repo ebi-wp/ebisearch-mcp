@@ -39,5 +39,8 @@ htmlcov/
 .uv-cache/
 .trivy-cache/
 
-# Benchmark practice runs (kept runs go in benchmarks/<level>/results/)
-benchmarks/*/results/local/
+# Benchmark practice runs (kept runs go in benchmarks/levels/<level>/results/)
+benchmarks/levels/*/results/local/
+
+# The built dashboard page, copied into its image by CI
+benchmarks/dashboard/image/site/
