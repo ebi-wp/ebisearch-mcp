@@ -196,7 +196,7 @@ extra load on EBI Search small: dev, test and prod all call the same EBI Search,
 other people rely on. It runs against prod by default, because prod is what users
 get; change it with `-e URL=...`.
 
-For each tool, the result gives the typical time (p50: half the requests were faster),
+For each tool, the result gives the median time (p50: half the requests were faster),
 the time only 1 request in 20 exceeded (p95) and 1 in 100 (p99), in milliseconds. Each
 search is asked twice in a row: `_first` is not in the server's cache, `_repeat` may be.
 Prod runs two copies of the server, each with its own cache, so a repeat can still miss
@@ -298,7 +298,7 @@ do not depend on anyone remembering to run them:
 | Level | Job | When |
 |---|---|---|
 | Protocol | `prod_conformance` | Weekly (kept); also after every deploy to prod, as a check only |
-| Service | `speed_test` | Weekly, and by hand from any pipeline |
+| Service | `speed_test` | Weekly (kept); also by hand from any pipeline, as a check only |
 
 Conformance and speed results are kept only here; runs on a laptop are practice runs.
 The agent level and the load test are not run by CI: every agent run costs money (the

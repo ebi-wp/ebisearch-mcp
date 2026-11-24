@@ -41,7 +41,7 @@ class _Model(BaseModel):
 
 
 class Stats(_Model):
-    """Times in milliseconds: p50 is typical, p95 what 1 request in 20 exceeds."""
+    """Times in milliseconds: p50 is the median, p95 what 1 request in 20 exceeds."""
 
     p50: float | None = None
     p95: float | None = None

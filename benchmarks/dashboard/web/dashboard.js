@@ -22,14 +22,10 @@ const TOOL_NAMES = {
 // [key, name, colour, short name for one-line summaries].
 const PARTS = [
   ["ebi_search", "EBI Search", "accent", "EBI Search"],
-  ["queue", "Waiting in our queue", "part-2", "queue"],
-  ["our_server", "Our server", "part-3", "ours"],
+  ["queue", "Waiting in the queue", "part-2", "queue"],
+  ["our_server", "MCP server", "part-3", "MCP server"],
   ["network", "Network", "part-4", "network"],
 ];
-// In the 19-20 Nov 2026 load tests, calls through www.ebi.ac.uk got no reply
-// beyond about 30 seconds (cause not confirmed); load-test times are drawn
-// against that line.
-const NO_REPLY_AFTER_MS = 30000;
 // How many recent conformance runs the strip shows and the headline counts;
 // every run stays in the table.
 const RECENT_RUNS = 10;
@@ -83,6 +79,25 @@ const percent = (rate) => (rate === null || rate === undefined ? "–" : `${Math
 const version = (meta) => (meta.server_version ? `v${meta.server_version}` : "unknown version");
 const metaLine = (meta) => `${version(meta)} · ${meta.environment} · ${shortDayTime(meta.run_at)}`;
 const prettyType = (name) => name.replaceAll("_", " ").replace(/\bid\b/g, "ID");
+// An example question of each type (from questions.json), shown on hover.
+const TYPE_EXAMPLES = {
+  ambiguous_organism: "What does the Zbed4 gene do? (no species given)",
+  chat: "hello",
+  complex: "Give the Ensembl gene ID and the HGNC ID of the human insulin gene.",
+  drug: "Find amprenavir in ChEMBL.",
+  entry_name: "What is P53_HUMAN?",
+  general_knowledge: "What is DNA?",
+  known_id: "What is P69905?",
+  known_id_not_found: "What is UniProt entry Q9ZZZ9? (does not exist)",
+  links_between_entries: "Which 3D structures exist for protein P42212?",
+  misspelt: "green flourescent protein",
+  no_results: "xqzvbnwplk",
+  person: "Who was John Sulston? Find an obituary.",
+  recent_data: "What is the EverGreen fluorescent protein?",
+  simple: "What is green fluorescent protein?",
+  tool_lookup: "Where can I find Clustal Omega?",
+  very_long: "A long question of several sentences, e.g. preparing a teaching session",
+};
 
 // The newest row on prod, or the newest of any environment if none is.
 function latest(rows) {
@@ -245,7 +260,7 @@ const newest = [...data.conformance, ...data.speed_runs, ...data.load, ...data.a
   .map((row) => row.meta.run_at).sort().at(-1);
 const total = data.conformance.length + data.speed_runs.length + data.load.length + data.agent.length;
 document.getElementById("updated").textContent = newest
-  ? `${total} saved results · newest ${dayTime(newest)}`
+  ? `${total} saved ${total === 1 ? "result" : "results"} · newest ${dayTime(newest)}`
   : "No saved results yet";
 document.getElementById("sources").textContent =
   `Built ${dayTime(data.built_at)} from ${data.sources.kept} (kept by hand) and ${data.sources.saved} (saved by CI).`;
@@ -290,7 +305,7 @@ function drawTiles() {
 
   const run = latest(data.speed_runs);
   if (run) {
-    // Each tool's middle time for a new search in that run, and its change
+    // Each tool's median time for a new search in that run, and its change
     // since the run before.
     const rows = toolNames().map((tool) => {
       const points = (data.speed[tool] || {}).first || [];
@@ -304,15 +319,24 @@ function drawTiles() {
         el("span", { class: change === null ? "change" : change > 0 ? "change worse" : "change better" },
           change === null ? "" : `${change > 0 ? "▲" : "▼"} ${duration(Math.abs(change))}`));
     });
-    const counts = toolNames().map((tool) => (((data.speed[tool] || {}).first || []).find((p) => p.meta.source === run.meta.source) || {}).count);
-    const fewest = Math.min(...counts.filter((n) => n !== null && n !== undefined));
+    // How many new searches each median time is from: the same for every tool
+    // unless some failed, which are left out.
+    const counts = toolNames()
+      .map((tool) => (((data.speed[tool] || {}).first || []).find((p) => p.meta.source === run.meta.source) || {}).count)
+      .filter((n) => n !== null && n !== undefined);
+    const fewest = Math.min(...counts);
+    const sameCount = counts.every((n) => n === fewest);
+    // The arrows are only explained once there is a run before to compare with.
+    const anyChange = rows.some((row) => row.lastChild.textContent !== "");
     const notOk = unsuccessful(run);
     tiles.push(tile("Latest speed test",
       el("span", { class: "value small-value" }, statusIcon(failureKind(run), 22), notOk ? `${notOk} of ${run.requests} requests did not succeed` : `All ${run.requests} requests succeeded`),
       [
+        el("span", { class: "rows-head" }, "Median time per tool"),
         el("div", { class: "tool-rows" }, ...rows),
         notOk ? el("span", { class: "detail" }, causesRecorded(run) ? failureText(run) : "Cause not recorded: saved before failures carried a cause") : null,
-        el("span", { class: "detail" }, `Middle time of each tool's new searches that got an answer (at least ${fewest} per tool); ▲▼ change since the run before`),
+        el("span", { class: "detail" }, `From ${sameCount ? "" : "at least "}${fewest} new searches per tool`),
+        anyChange ? el("span", { class: "detail" }, "▲ slower, ▼ faster than the run before") : null,
       ],
       run.meta));
   } else tiles.push(noneTile("Latest speed test", "No results yet"));
@@ -324,7 +348,7 @@ function drawTiles() {
       el("span", { class: "value" }, statusIcon(load.passed), label),
       [el("span", { class: "detail" }, `${load.requests_per_second} requests a second got through · ${failureText(load)}`)],
       load.meta));
-  } else tiles.push(noneTile("Latest load test", "No official run yet"));
+  } else tiles.push(noneTile("Latest load test", "No results yet"));
 
   const agent = latest(data.agent);
   if (agent) {
@@ -344,7 +368,7 @@ function drawTiles() {
         el("div", { class: "bars" }, bar(agent.with_tools_rate, "accent"), bar(agent.without_tools_rate, "deemph")),
       ],
       agent.meta));
-  } else tiles.push(noneTile("Latest agent benchmark", "No official run yet"));
+  } else tiles.push(noneTile("Latest agent benchmark", "No results yet"));
 
   document.getElementById("tiles").replaceChildren(...tiles);
 }
@@ -426,10 +450,10 @@ function drawSpeed() {
   for (const tool of tools) {
     const points = data.speed[tool][speedCall] || [];
     const now = points.at(-1);
-    const canvas = el("canvas", { role: "img", "aria-label": `${TOOL_NAMES[tool] || tool}: typical and slow answer times per speed run` });
+    const canvas = el("canvas", { role: "img", "aria-label": `${TOOL_NAMES[tool] || tool}: median and slow answer times per speed run` });
     box.append(el("div", { class: "multiple" },
       el("span", { class: "name" }, TOOL_NAMES[tool] || tool),
-      el("span", { class: "now" }, now ? duration(now.p50) : "–", el("small", {}, now ? `typical, ${day(now.meta.run_at)}` : "no runs")),
+      el("span", { class: "now" }, now ? duration(now.p50) : "–", el("small", {}, now ? `median${speedCall === "repeat" ? " (same search again)" : ""}, ${day(now.meta.run_at)}` : "no runs")),
       el("div", { class: "chart-frame" }, canvas)));
     const metas = points.map((point) => point.meta);
     charts.push(new Chart(canvas, {
@@ -448,7 +472,7 @@ function drawSpeed() {
             spanGaps: true,
           },
           {
-            label: "Typical (p50)",
+            label: "Median (p50)",
             data: points.map((point) => point.p50),
             borderColor: colour("accent"),
             backgroundColor: colour("accent"),
@@ -508,6 +532,12 @@ for (const button of document.querySelectorAll("#speed-call button")) {
   });
 }
 
+const swatch = (colourName) => {
+  const dot = el("i", { class: "swatch" });
+  dot.style.background = `var(--${colourName})`;
+  return dot;
+};
+
 function drawParts() {
   const box = document.getElementById("speed-parts");
   const rows = toolNames()
@@ -519,7 +549,11 @@ function drawParts() {
   }
   const totalOf = (point) => PARTS.reduce((sum, [key]) => sum + (point.parts[key] || 0), 0);
   const longest = Math.max(...rows.map(([, point]) => totalOf(point)), 1);
-  box.replaceChildren(...rows.map(([tool, point]) => {
+  // A table: the column headings carry the colours, so no separate legend.
+  const head = el("div", { class: "part-row part-head", "aria-hidden": "true" },
+    el("span", {}, ""), el("span", {}, ""),
+    ...PARTS.map(([, name, colourName, short]) => el("span", { class: "num", title: name }, swatch(colourName), short[0].toUpperCase() + short.slice(1))));
+  box.replaceChildren(head, ...rows.map(([tool, point]) => {
     const stack = el("div", { class: "stack" });
     stack.style.width = `${Math.max((totalOf(point) / longest) * 100, 2)}%`;
     for (const [key, name, colourName] of PARTS) {
@@ -530,12 +564,11 @@ function drawParts() {
       part.style.background = `var(--${colourName})`;
       stack.append(part);
     }
-    const text = PARTS.map(([key, , , short]) =>
-      `${point.parts[key] === null ? "not measured" : duration(point.parts[key])} ${short}`).join(" · ");
     return el("div", { class: "part-row" },
       el("span", { class: "name" }, TOOL_NAMES[tool] || tool),
       el("div", {}, stack),
-      el("span", { class: "text" }, text));
+      ...PARTS.map(([key, name]) => el("span", { class: "num", "data-label": name },
+        point.parts[key] === null ? "–" : duration(point.parts[key]))));
   }));
 
   const run = latest(data.speed_runs);
@@ -557,26 +590,21 @@ function drawLoad() {
   const box = document.getElementById("load-runs");
   const rows = [...data.load].reverse();
   if (!rows.length) {
-    box.replaceChildren(empty("No official load test kept yet. Official runs are kept with KEEP=1 and committed to main."));
+    box.replaceChildren(empty("No load test results yet."));
     return;
   }
-  const scale = Math.max(NO_REPLY_AFTER_MS * 1.33, ...rows.map((row) => (row.total.p95 || 0) * 1.1));
+  const scale = Math.max(1, ...rows.map((row) => (row.total.p95 || 0) * 1.1));
   const width = (ms) => `${Math.min(((ms || 0) / scale) * 100, 100)}%`;
   const head = el("div", { class: "load-head" },
-    el("span", {}, "Run"), el("span", {}, "Time per request (line: 30 s)"), el("span", {}, "Got through"));
+    el("span", {}, "Run"), el("span", {}, "Time per request"), el("span", {}, "Requests per second"));
   box.replaceChildren(head, ...rows.map((row) => {
     const bars = el("div", { class: "load-bars" });
-    const p50 = withTip(el("span", { class: "p50", tabindex: "0" }), [`Typical (p50): ${duration(row.total.p50)}`]);
+    const p50 = withTip(el("span", { class: "p50", tabindex: "0" }), [`Median (p50): ${duration(row.total.p50)}`]);
     const p95 = withTip(el("span", { class: "p95", tabindex: "0" }), [`1 in 20 (p95): ${duration(row.total.p95)}`]);
     p50.style.width = width(row.total.p50);
     p95.style.width = width(row.total.p95);
-    const cutoff = el("span", { class: "cutoff" });
-    const label = el("span", { class: "cutoff-label" }, "30 s");
-    cutoff.style.left = width(NO_REPLY_AFTER_MS);
-    label.style.left = width(NO_REPLY_AFTER_MS);
-    bars.append(p95, p50, cutoff, label);
+    bars.append(p95, p50);
     const result = row.passed ? "Passed" : row.stopped_early ? "Stopped early" : "Failed";
-    const busy = row.busy === null ? "busy not counted" : `${row.busy} busy`;
     return el("div", { class: "load-row" },
       el("div", {},
         el("div", { class: "when" }, `${shortDayTime(row.meta.run_at)} · ${row.test}`),
@@ -584,7 +612,7 @@ function drawLoad() {
       bars,
       el("div", { class: "rate" },
         el("b", {}, `${row.requests_per_second} req/s`),
-        el("span", {}, `${failureText(row)} · ${busy}`)));
+        el("span", {}, row.busy ? `${failureText(row)} · ${row.busy} turned away as busy` : failureText(row))));
   }));
 }
 
@@ -613,7 +641,7 @@ function drawAgent() {
   const frame = document.getElementById("agent-frame");
   const rows = data.agent;
   if (!rows.length) {
-    frame.replaceChildren(empty("No official agent run kept yet."));
+    frame.replaceChildren(empty("No agent results yet."));
   } else {
     const canvas = el("canvas", { role: "img", "aria-label": "Pass rate with and without our tools, per official run" });
     frame.replaceChildren(canvas);
@@ -661,6 +689,7 @@ function drawAgent() {
       },
       plugins: [valueLabels],
     }));
+    if (rows.length < 2) frame.after(el("p", { class: "sub-note agent-note" }, "One run so far: a trend shows once there are more."));
   }
 
   const box = document.getElementById("agent-types");
@@ -669,10 +698,14 @@ function drawAgent() {
     box.replaceChildren(empty("No question types yet."));
     return;
   }
-  document.getElementById("types-title").textContent = `By question type, ${day(run.meta.run_at)} run (biggest gain first)`;
+  document.getElementById("types-title").textContent = `By question type, ${day(run.meta.run_at)} run`;
   const gain = (type) => (type.with_tools ?? 0) - (type.without_tools ?? 0);
   const types = [...run.by_type].sort((a, b) => gain(b) - gain(a) || a.question_type.localeCompare(b.question_type));
-  box.replaceChildren(...types.map((type) => {
+  const head = el("div", { class: "type-row type-head", "aria-hidden": "true" },
+    el("span", {}, "Biggest gain first"), el("span", {}, ""),
+    el("span", { class: "num" }, swatch("accent"), "With tools"),
+    el("span", { class: "num" }, swatch("deemph"), "Without"));
+  box.replaceChildren(head, ...types.map((type) => {
     const bars = el("div", { class: "type-bars" });
     for (const [rate, colourName, name] of [[type.with_tools, "accent", "With our tools"], [type.without_tools, "deemph", "Without tools"]]) {
       const line = withTip(el("span", { tabindex: "0" }), [`${name}: ${percent(rate)}`, prettyType(type.question_type)]);
@@ -680,10 +713,13 @@ function drawAgent() {
       line.style.background = `var(--${colourName})`;
       bars.append(line);
     }
+    const example = TYPE_EXAMPLES[type.question_type];
+    const name = el("span", { class: "name", tabindex: example ? "0" : null }, prettyType(type.question_type));
     return el("div", { class: "type-row" },
-      el("span", { class: "name" }, prettyType(type.question_type)),
+      example ? withTip(name, [`e.g. ${example}`]) : name,
       bars,
-      el("span", { class: "values" }, `${percent(type.with_tools)} · ${percent(type.without_tools)}`));
+      el("span", { class: "num strong" }, percent(type.with_tools)),
+      el("span", { class: "num" }, percent(type.without_tools)));
   }));
 }
 
@@ -738,7 +774,7 @@ function drawTables() {
   fillTable("speed-table", data.speed_runs, [
     ["Run", (row) => dayTime(row.meta.run_at)],
     ["Version", (row) => version(row.meta)],
-    ...tools.map((tool) => [`${TOOL_NAMES[tool] || tool} p50 / p95 (first · repeat)`, (row) => {
+    ...tools.map((tool) => [`${TOOL_NAMES[tool] || tool} p50 / p95 (new · same again)`, (row) => {
       const first = point(tool, "first", row);
       const repeat = point(tool, "repeat", row);
       return `${first ? `${duration(first.p50)} / ${duration(first.p95)}` : "–"} · ${repeat ? `${duration(repeat.p50)} / ${duration(repeat.p95)}` : "–"}`;
