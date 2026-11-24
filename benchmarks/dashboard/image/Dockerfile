@@ -4,7 +4,7 @@
 # `python -m benchmarks.dashboard --out benchmarks/dashboard/image/site`, served
 # by nginx as a non-root user. Only static files: no Python, no build tools.
 # Build it from this folder, which is also the whole build context.
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine
+FROM nginxinc/nginx-unprivileged:1.31.7-alpine
 
 # The operating system's latest security updates, then back to nginx's own
 # non-root user (101).
