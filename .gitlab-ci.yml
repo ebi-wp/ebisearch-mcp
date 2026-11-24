@@ -87,6 +87,9 @@ unit_tests:
   extends: .uv
   stage: test
   script:
+    # The dashboard's tests read results with git, which the uv image does not have.
+    - apt-get update --quiet
+    - DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet --no-install-recommends git
     - uv run pytest --junitxml=report.xml
   artifacts:
     when: always
