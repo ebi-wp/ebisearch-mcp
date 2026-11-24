@@ -245,8 +245,8 @@ async def test_global_search_waits_longer_than_other_requests(
         await client.multi_search("brca1", ["uniprot"])
 
     global_request, domain_request = recorder.requests
-    assert global_request.extensions["timeout"]["read"] == 45
-    assert domain_request.extensions["timeout"]["read"] == 30
+    assert global_request.extensions["timeout"]["read"] == 24
+    assert domain_request.extensions["timeout"]["read"] == 20
 
 
 async def slow_answer(request: httpx2.Request) -> httpx2.Response:

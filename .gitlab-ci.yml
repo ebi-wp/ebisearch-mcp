@@ -8,10 +8,10 @@
 #   main branch:    the same checks, then version -> build and push image
 #                   -> scan image -> tag release -> deploy to dev, then test,
 #                   then prod
-#   After each deploy to prod: the conformance test against prod
-#   Weekly on a schedule: the speed test and the conformance test against prod
+#   After each deploy to prod: the conformance test against prod, as a check
+#   Weekly on a schedule: the speed test and the conformance test against prod,
+#                   their results kept for good on the benchmark-results branch
 #   By hand from any pipeline: the speed test
-#   Results from prod are kept for good on the benchmark-results branch
 #   Benchmark dashboard: built in every pipeline; on main and weekly, its image
 #                   is built, scanned and deployed to dev, then test, then prod
 
@@ -384,12 +384,13 @@ deploy_prod:
     url: https://www.ebi.ac.uk/ebisearch/mcp/health
   resource_group: prod
 
-# ---------- After each release, and weekly: results kept for good ----------
+# ---------- After each release: a check; weekly: results kept for good ----------
 
 # The conformance test against prod, as users get it: after every deploy to
-# prod, and in the weekly scheduled pipeline. (The conformance job above tests
-# each push's own code before it is merged.) Exit code 2 means EBI Search was
-# down, which is not counted as a failure (see the conformance job).
+# prod, as a check that the new version still follows MCP (the pipeline fails if
+# not), and in the weekly scheduled pipeline, whose result is kept. (The
+# conformance job above tests each push's own code before it is merged.) Exit
+# code 2 means EBI Search was down, which is not counted as a failure.
 prod_conformance:
   extends: .uv
   stage: deploy
@@ -415,15 +416,15 @@ prod_conformance:
     paths:
       - benchmarks/levels/protocol/results/local/
 
-# Saved even when the test found problems: a failed result is a result too.
+# Only the weekly run is kept, so the results are one run a week, like the
+# speed test's. Saved even when the test found problems: a failed result is a
+# result too.
 save_conformance_result:
   extends: .save_result
   stage: deploy
   needs: [prod_conformance]
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
-      when: always
-    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
       when: always
   variables:
     RESULTS: benchmarks/levels/protocol/results
@@ -446,12 +447,10 @@ save_conformance_result:
       - benchmarks/dashboard/image/site/
 
 # In merge requests a check (download the page from the job to preview it);
-# on main after the deploy's conformance result is saved.
+# on main, rebuilt with every change to it.
 dashboard_page:
   extends: .dashboard_page
-  needs:
-    - job: save_conformance_result
-      optional: true # Only on main.
+  needs: []
   rules:
     - if: $CI_PIPELINE_SOURCE == "schedule"
       when: never

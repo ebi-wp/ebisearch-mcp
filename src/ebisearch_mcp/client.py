@@ -245,7 +245,9 @@ class EBISearchClient:
             if problem is None and catalogue is not None and fields:
                 problem = catalogue.field_problem(domain, fields)
             if problem:
-                failures.append(DomainFailure(domain=domain, reason=problem))
+                failures.append(
+                    DomainFailure(domain=domain, reason=problem, cause="request")
+                )
             else:
                 valid.append(domain)
 
@@ -272,7 +274,11 @@ class EBISearchClient:
                 if fields_left_out:
                     reduced.append(domain)
             elif isinstance(outcome, EBISearchError):
-                failures.append(DomainFailure(domain=domain, reason=str(outcome)))
+                failures.append(
+                    DomainFailure(
+                        domain=domain, reason=str(outcome), cause=outcome.cause
+                    )
+                )
             else:
                 raise outcome
         if reduced:
@@ -631,7 +637,9 @@ class EBISearchClient:
                 # every entry: an error to fix, not one entry's failure.
                 raise outcome
             elif isinstance(outcome, EBISearchError):
-                failures.append(EntryFailure(id=entry_id, reason=str(outcome)))
+                failures.append(
+                    EntryFailure(id=entry_id, reason=str(outcome), cause=outcome.cause)
+                )
             else:
                 raise outcome
 

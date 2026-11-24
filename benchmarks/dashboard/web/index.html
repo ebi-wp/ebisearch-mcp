@@ -10,65 +10,157 @@
 <link rel="stylesheet" href="dashboard.css">
 </head>
 <body>
-<header>
-  <h1>EBI Search MCP benchmarks</h1>
-  <p class="intro">Every saved benchmark result for the EBI Search MCP server, at three
-  levels: does it follow the MCP protocol, how fast does it answer, and does it help an
-  AI answer correctly.</p>
-  <p class="built" id="built"></p>
-</header>
-<main>
-  <section aria-labelledby="glance-title">
-    <h2 id="glance-title">At a glance</h2>
+<div class="page">
+  <header class="top">
+    <div class="intro">
+      <p class="eyebrow">EMBL-EBI · EBI Search MCP server</p>
+      <h1>Benchmarks</h1>
+      <p class="lede">Does the server follow the MCP protocol, how fast does it answer, how
+      many people can it serve, and does it help an AI answer correctly?</p>
+    </div>
+    <div class="top-side">
+      <div class="segmented" role="group" aria-label="Colour theme" id="theme">
+        <button type="button" data-theme-choice="auto">Auto</button>
+        <button type="button" data-theme-choice="light">Light</button>
+        <button type="button" data-theme-choice="dark">Dark</button>
+      </div>
+      <p class="pill" id="updated"></p>
+    </div>
+  </header>
+
+  <section aria-labelledby="latest-title">
+    <div class="section-head">
+      <h2 id="latest-title">Latest results</h2>
+      <p class="explain">The most recent run of each benchmark. History and details are below.</p>
+    </div>
     <div class="tiles" id="tiles"></div>
-    <div class="warnings" id="warnings" hidden></div>
+  </section>
+  <div class="warnings" id="warnings" hidden></div>
+
+  <section class="card" aria-labelledby="protocol-title">
+    <div class="card-head">
+      <div>
+        <p class="level">Protocol</p>
+        <h2 id="protocol-title">Does it follow the MCP protocol?</h2>
+        <p class="explain">Every Monday at 07:00 UK time, CI runs the conformance test against
+        the live server on prod. The test has two parts, explained below. Each block is one
+        scheduled run, newest on the right.</p>
+      </div>
+    </div>
+    <div class="explainers">
+      <div>
+        <h3>1. The official MCP test</h3>
+        <p>Written by the MCP project, not by us. It connects like an AI app and checks the
+        server speaks MCP correctly: the opening handshake, listing the tools, calling them and
+        returning errors. It also tests optional MCP features this server does not offer
+        (prompts, resources, images and others); those are expected to fail.</p>
+      </div>
+      <div>
+        <h3>2. Our tool checks</h3>
+        <p>One good and one bad call to each of the four tools, using the real EBI Search. The
+        good call must return a proper answer; the bad one a clear error for the AI. A check
+        that EBI Search couldn't answer, or whose request timed out before the server
+        answered, is shown as not completed rather than failed.</p>
+      </div>
+      <div class="key">
+        <p><i class="swatch good"></i><b>Green:</b> all passed.</p>
+        <p><i class="swatch bad"></i><b>Red:</b> a check failed.</p>
+        <p><i class="swatch warn"></i><b>Amber:</b> not completed, with the reason: our server
+        reported EBI Search unavailable, or a call got no reply.</p>
+        <p>Point at a block to see the details.</p>
+      </div>
+    </div>
+    <div id="conformance-strip"></div>
+    <div class="card-foot"><button type="button" class="toggle" aria-expanded="false" aria-controls="conformance-table">Show table</button></div>
+    <div class="table-wrap" id="conformance-table" hidden></div>
   </section>
 
-  <section aria-labelledby="protocol-title">
-    <h2 id="protocol-title">Protocol: does it follow MCP?</h2>
-    <p class="explain">The official MCP conformance test, plus a call to each of our
-    tools. Run by CI after every deploy to prod and every Monday.</p>
-    <div class="table-wrap"><table id="conformance-table"></table></div>
+  <section class="card" aria-labelledby="speed-title">
+    <div class="card-head">
+      <div>
+        <p class="level">Service</p>
+        <h2 id="speed-title">How fast does each tool answer?</h2>
+        <p class="explain">One request at a time on prod, every Monday at 07:00 UK time. The line is the typical
+        time (p50); the band reaches the slow time that 1 request in 20 exceeds (p95). The time
+        scale is logarithmic, so both fast and very slow weeks stay readable.</p>
+      </div>
+      <div class="segmented" role="group" aria-label="Which call" id="speed-call">
+        <button type="button" data-call="first" aria-pressed="true">First call</button>
+        <button type="button" data-call="repeat" aria-pressed="false">Repeat</button>
+      </div>
+    </div>
+    <div class="multiples" id="speed-multiples"></div>
+    <div class="sub-head">
+      <h3>Where the time went, latest run</h3>
+      <div class="legend">
+        <span><i class="swatch part-1"></i>EBI Search</span>
+        <span><i class="swatch part-2"></i>Waiting in our queue</span>
+        <span><i class="swatch part-3"></i>Our server</span>
+        <span><i class="swatch part-4"></i>Network</span>
+      </div>
+    </div>
+    <div id="speed-parts"></div>
+    <div class="card-foot">
+      <p class="note" id="speed-note"></p>
+      <button type="button" class="toggle" aria-expanded="false" aria-controls="speed-table">Show table</button>
+    </div>
+    <div class="table-wrap" id="speed-table" hidden></div>
   </section>
 
-  <section aria-labelledby="speed-title">
-    <h2 id="speed-title">Service: how fast does each tool answer?</h2>
-    <p class="explain">One request at a time on prod, every Monday. p50 is the typical
-    time; p95 is what 1 request in 20 takes longer than. "First" is a new search;
-    "repeat" is the same search again, often answered from the server's cache.</p>
-    <div class="controls" id="speed-tools" role="group" aria-label="Tool"></div>
-    <div class="chart"><canvas id="speed-chart" role="img"
-      aria-label="Answer time over time for the chosen tool"></canvas></div>
-    <h3>Where the time went (typical first call)</h3>
-    <div class="chart"><canvas id="speed-parts-chart" role="img"
-      aria-label="Answer time split into EBI Search, queue, our server and network"></canvas></div>
-    <div class="table-wrap"><table id="speed-table"></table></div>
+  <section class="card" aria-labelledby="load-title">
+    <div class="card-head">
+      <div>
+        <p class="level">Service</p>
+        <h2 id="load-title">How many people can it serve at once?</h2>
+        <p class="explain">Official load tests, run by hand on dev (which uses the real EBI
+        Search). Busy answers (counted from SEAR-43 on) are the server turning requests away
+        when too many are waiting, so they are shown apart from failures.</p>
+      </div>
+      <div class="legend">
+        <span><i class="swatch part-1"></i>Typical (p50)</span>
+        <span><i class="swatch wash"></i>1 in 20 (p95)</span>
+        <span>Line at 30 s: calls got no reply beyond it in the Nov 2026 runs</span>
+      </div>
+    </div>
+    <div id="load-runs"></div>
+    <div class="card-foot"><button type="button" class="toggle" aria-expanded="false" aria-controls="load-table">Show table</button></div>
+    <div class="table-wrap" id="load-table" hidden></div>
   </section>
 
-  <section aria-labelledby="load-title">
-    <h2 id="load-title">Service: how many users at once?</h2>
-    <p class="explain">Load tests, run by hand on dev (which uses the real EBI Search)
-    and kept when they are official runs. "Busy" answers are the server turning users
-    away to protect EBI Search, not failures.</p>
-    <div class="table-wrap"><table id="load-table"></table></div>
+  <section class="card" aria-labelledby="agent-title">
+    <div class="card-head">
+      <div>
+        <p class="level">Agent</p>
+        <h2 id="agent-title">Does it help an AI answer correctly?</h2>
+        <p class="explain">An AI answers the benchmark questions with and without our tools, and
+        each answer is marked by code or by a judge AI. Answers spoilt by EBI Search being down
+        are not counted.</p>
+      </div>
+      <div class="legend">
+        <span><i class="swatch part-1"></i>With our tools</span>
+        <span><i class="swatch deemph"></i>Without tools</span>
+      </div>
+    </div>
+    <div class="agent-grid">
+      <div>
+        <h3>Pass rate per official run</h3>
+        <div class="chart-frame" id="agent-frame"><canvas id="agent-chart"></canvas></div>
+      </div>
+      <div>
+        <h3 id="types-title">By question type</h3>
+        <div id="agent-types"></div>
+      </div>
+    </div>
+    <div class="card-foot"><button type="button" class="toggle" aria-expanded="false" aria-controls="agent-table">Show table</button></div>
+    <div class="table-wrap" id="agent-table" hidden></div>
   </section>
 
-  <section aria-labelledby="agent-title">
-    <h2 id="agent-title">Agent: does it help an AI answer correctly?</h2>
-    <p class="explain">An AI answers the benchmark questions with and without our tools,
-    and each answer is marked. The pass rate counts passed, failed and "did not know"
-    answers; answers spoilt by EBI Search being down are not counted.</p>
-    <div class="chart"><canvas id="agent-chart" role="img"
-      aria-label="Pass rate with and without our tools, per official run"></canvas></div>
-    <h3>By question type (latest run)</h3>
-    <div class="chart tall"><canvas id="agent-types-chart" role="img"
-      aria-label="Pass rate with and without our tools, per question type"></canvas></div>
-    <div class="table-wrap"><table id="agent-table"></table></div>
-  </section>
-</main>
-<footer>
-  <p>Charts by <a href="vendor/LICENSE.md">Chart.js</a> (MIT licence).</p>
-</footer>
+  <footer>
+    <p id="sources"></p>
+    <p>Charts by <a href="vendor/LICENSE.md">Chart.js</a> (MIT licence).</p>
+  </footer>
+</div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
 <script type="application/json" id="dashboard-data">__DASHBOARD_DATA__</script>
 <script src="vendor/chart.umd.js"></script>
 <script src="dashboard.js"></script>

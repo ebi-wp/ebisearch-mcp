@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 
+import pytest
 from dashboard_factories import QUESTIONS, agent, conformance, load, result_file, speed
 
 from benchmarks.dashboard.results import check_all
@@ -30,10 +31,68 @@ def test_conformance_rows_count_scenarios_and_name_problems() -> None:
 
     [row] = build(result_file("conformance", failing)).conformance
 
-    assert not row.ok
+    assert row.status == "problems"
     assert (row.scenarios_passed, row.scenarios_expected_to_fail) == (1, 1)
     assert (row.tool_checks_passed, row.tool_checks) == (1, 2)
-    assert row.problems == ["tool check: ebisearch_multi_search"]
+    assert row.problems == ["multi search"]
+
+
+def checks(*outcomes: dict) -> list[dict]:
+    return [{"tool": "ebisearch_global_search", "passed": True}, *outcomes]
+
+
+@pytest.mark.parametrize(
+    ("tool_check", "status", "not_counted"),
+    [
+        # Recorded by the runner (since the cause tag).
+        (
+            {"tool": "t", "outcome": "ebi_search", "passed": None},
+            "ebi_search",
+            ["t: our server reported EBI Search unavailable"],
+        ),
+        (
+            {"tool": "t", "outcome": "no_reply", "passed": None, "seconds": 2.1},
+            "no_reply",
+            ["t: no reply after 2.1 s"],
+        ),
+        # Saved before: not counted (None) was EBI Search being unavailable ...
+        (
+            {"tool": "t", "passed": None, "got": "error"},
+            "ebi_search",
+            ["t: our server reported EBI Search unavailable"],
+        ),
+        # ... and an exception (as on 23 Nov 2026, after 30.6 s) was no reply.
+        (
+            {"tool": "t", "passed": False, "got": "exception", "seconds": 30.6},
+            "no_reply",
+            ["t: no reply after 30.6 s"],
+        ),
+    ],
+)
+def test_checks_that_did_not_complete_are_never_shown_as_failed(
+    tool_check: dict, status: str, not_counted: list[str]
+) -> None:
+    run = conformance(result="PROBLEMS FOUND", tool_checks=checks(tool_check))
+
+    [row] = build(result_file("conformance", run)).conformance
+
+    assert row.status == status
+    assert row.problems == []
+    assert row.not_counted == not_counted
+
+
+def test_a_fault_of_ours_outweighs_one_that_is_not() -> None:
+    run = conformance(
+        tool_checks=checks(
+            {"tool": "a", "outcome": "ebi_search", "passed": None},
+            {"tool": "b", "outcome": "ours", "passed": False},
+        )
+    )
+
+    [row] = build(result_file("conformance", run)).conformance
+
+    assert row.status == "problems"
+    assert row.problems == ["b"]
 
 
 def test_speed_points_are_per_tool_and_call_with_unmeasured_parts_unknown() -> None:
@@ -45,6 +104,7 @@ def test_speed_points_are_per_tool_and_call_with_unmeasured_parts_unknown() -> N
     old, new = dashboard.speed["global_search"]["first"]
     assert set(dashboard.speed["global_search"]) == {"first", "repeat"}
     assert (new.p50, new.p95) == (700, 1800)
+    assert new.count == 10
     # Not measured before 0.24: unknown, never 0.
     assert old.parts["queue"] is None
     assert new.parts["queue"] == 0
@@ -83,27 +143,8 @@ def test_every_value_carries_its_date_version_environment_and_source() -> None:
     assert row.meta.source == "main @ abc1234: benchmarks/x/load.json"
 
 
-def test_tiles_show_the_latest_result_at_each_level_prod_first() -> None:
-    newer_on_dev = conformance(
-        "2026-11-24T09:00Z", server_url="https://wwwdev.ebi.ac.uk/x"
-    )
-    dashboard = build(
-        result_file("conformance", conformance("2026-11-23T07:21Z")),
-        result_file("conformance", newer_on_dev),
-        result_file("speed", speed()),
-        result_file("load", load()),
-        result_file("agent", agent()),
-    )
-
-    tiles = {tile.title: tile for tile in dashboard.tiles}
-    assert tiles["Conformance"].meta.environment == "prod"
-    assert tiles["Global search, typical first answer"].value == "0.7 s"
-    assert tiles["Load test (real)"].value == "Passed"
-    assert tiles["Answers passed with our tools"].value == "100%"
-
-
 def test_an_empty_dashboard_still_builds() -> None:
     dashboard = build()
 
-    assert dashboard.tiles == []
+    assert dashboard.conformance == [] and dashboard.agent == []
     assert dashboard.speed == {}

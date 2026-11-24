@@ -66,7 +66,14 @@ class Run(_Model):
 
 class ToolCheck(_Model):
     tool: str
+    # passed, ours, ebi_search or no_reply, recorded by the runner since the
+    # cause tag; older results only say passed (True/False) or not counted
+    # (None) and what came back (`got`), from which summary.py works it out.
+    outcome: str | None = None
     passed: bool | None = None
+    got: str | None = None
+    # How long the call took, in seconds.
+    seconds: float | None = None
 
 
 class Scenario(_Model):
@@ -77,6 +84,7 @@ class Scenario(_Model):
 class ConformanceRun(Run):
     result: str
     unexpected_failures: list[str] = []
+    untested_tools: list[str] = []
     scenarios: list[Scenario] = []
     tool_checks: list[ToolCheck] = []
 
@@ -85,6 +93,8 @@ class SpeedRun(Run):
     requests: int
     failed_ebi_search: int = 0
     failed_ours: int = 0
+    # Calls that ended without a reply from our server; counted since the cause tag.
+    failed_no_reply: int | None = None
     # "<tool>_first" / "<tool>_repeat" -> part (total, ebi_search, ...) -> stats.
     times_ms: dict[str, dict[str, Stats]]
 
@@ -99,6 +109,8 @@ class LoadRun(Run):
     answers_not_started: int = 0
     failed_ebi_search: int = 0
     failed_ours: int = 0
+    # Calls that ended without a reply from our server; counted since the cause tag.
+    failed_no_reply: int | None = None
     # "Busy" answers are counted since SEAR-43; unknown in older runs.
     busy: int | None = None
     times_ms: dict[str, dict[str, Stats]]

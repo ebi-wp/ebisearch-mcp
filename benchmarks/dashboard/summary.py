@@ -1,15 +1,15 @@
 """Part 3: turning the checked runs into what the page shows.
 
 Pure functions, no files or Git: the summary is a typed model, written into the
-page as data. Every value carries `Meta` (date, server version, environment,
+page as data; how it is shown (headline tiles, charts, tables) is the page's
+job (web/dashboard.js). Every value carries `Meta` (date, server version, environment,
 source file), so anything on the page can be traced back to its file.
 """
 
 import json
 from collections import defaultdict
-from collections.abc import Sequence
 from datetime import datetime
-from typing import Protocol
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -21,6 +21,7 @@ from benchmarks.dashboard.results import (
     LoadRun,
     SpeedRun,
     Stats,
+    ToolCheck,
 )
 
 # Parts of each request's time, as the speed and load tests split it.
@@ -37,28 +38,28 @@ class Meta(BaseModel):
     source: str
 
 
-class Tile(BaseModel):
-    """One headline number at the top of the page."""
-
-    level: str
-    title: str
-    value: str
-    status: str  # "good", "bad" or "neutral"
-    note: str
-    meta: Meta | None
+# A conformance run, from its tool checks: ok; problems (a check failed: our
+# server answered wrongly, or an MCP scenario failed); ebi_search (our server
+# reported EBI Search unavailable, so not every check completed); no_reply (a
+# call ended without a reply from our server, so not every check completed).
+Status = Literal["ok", "problems", "ebi_search", "no_reply"]
 
 
 class ConformanceRow(BaseModel):
     meta: Meta
     result: str
-    ok: bool
-    # Official MCP scenarios: passed, and failed as expected (features we do
-    # not offer, listed in conformance-baseline.yml).
+    status: Status
+    # Official MCP scenarios for features this server offers: passed and
+    # failed; and those for features it does not offer (failing as expected,
+    # listed in conformance-baseline.yml), which are not counted.
     scenarios_passed: int
+    scenarios_failed: int
     scenarios_expected_to_fail: int
     tool_checks_passed: int
     tool_checks: int
+    # Faults in our server, and checks not counted (whose fault, and which tool).
     problems: list[str]
+    not_counted: list[str]
 
 
 class SpeedPoint(BaseModel):
@@ -67,6 +68,8 @@ class SpeedPoint(BaseModel):
     meta: Meta
     p50: float | None
     p95: float | None
+    # How many calls p50 and p95 are taken from: those that got an answer.
+    count: int | None
     parts: dict[str, float | None]
 
 
@@ -75,6 +78,7 @@ class SpeedRow(BaseModel):
     requests: int
     failed_ebi_search: int
     failed_ours: int
+    failed_no_reply: int | None
 
 
 class LoadRow(BaseModel):
@@ -88,6 +92,7 @@ class LoadRow(BaseModel):
     answers_not_started: int
     failed_ebi_search: int
     failed_ours: int
+    failed_no_reply: int | None
     busy: int | None
     total: Stats
     queue: Stats | None
@@ -131,7 +136,6 @@ class Dashboard(BaseModel):
     built_at: datetime
     sources: dict[str, str]
     warnings: list[str]
-    tiles: list[Tile]
     conformance: list[ConformanceRow]
     speed_runs: list[SpeedRow]
     # tool -> "first" / "repeat" -> one point per speed run.
@@ -149,23 +153,69 @@ def meta(item: Checked) -> Meta:
     )
 
 
+def check_outcome(check: ToolCheck) -> str:
+    """passed, ours, ebi_search or no_reply, by the conformance runner's rules,
+    also for results saved before it recorded the outcome itself."""
+    if check.outcome:
+        return check.outcome
+    if check.passed is True:
+        return "passed"
+    if check.passed is None:
+        return "ebi_search"
+    # The call ended without a reply from our server (as on 23 Nov 2026, after
+    # 30.6 s), rather than with a wrong answer from our tool.
+    return "no_reply" if check.got == "exception" else "ours"
+
+
+def conformance_status(run: ConformanceRun, outcomes: list[str]) -> Status:
+    if run.unexpected_failures or run.untested_tools or "ours" in outcomes:
+        return "problems"
+    if "ebi_search" in outcomes:
+        return "ebi_search"
+    if "no_reply" in outcomes:
+        return "no_reply"
+    return "ok"
+
+
+def not_completed_reason(outcome: str, seconds: float | None) -> str:
+    """Why a check did not complete: only what was recorded, never a guess."""
+    if outcome == "ebi_search":
+        return "our server reported EBI Search unavailable"
+    if seconds is not None:
+        return f"no reply after {seconds:g} s"
+    return "no reply"
+
+
+def tool_name(tool: str) -> str:
+    """A tool as people say it: ebisearch_multi_search -> multi search."""
+    return tool.removeprefix("ebisearch_").replace("_", " ")
+
+
 def conformance_row(item: Checked) -> ConformanceRow:
     run = item.run
     assert isinstance(run, ConformanceRun)
-    failed_tools = [check.tool for check in run.tool_checks if check.passed is False]
+    outcomes = [check_outcome(check) for check in run.tool_checks]
+    checks = list(zip(run.tool_checks, outcomes, strict=True))
     return ConformanceRow(
         meta=meta(item),
         result=run.result,
-        ok=run.result == "OK",
+        status=conformance_status(run, outcomes),
         scenarios_passed=sum(s.status == "passed" for s in run.scenarios),
+        scenarios_failed=len(run.unexpected_failures),
         scenarios_expected_to_fail=sum(
             s.status == "expected_failure" for s in run.scenarios
         ),
         tool_checks_passed=sum(check.passed is True for check in run.tool_checks),
         tool_checks=len(run.tool_checks),
         problems=[
-            *run.unexpected_failures,
-            *(f"tool check: {t}" for t in failed_tools),
+            *(f"MCP scenario: {name}" for name in run.unexpected_failures),
+            *(f"tool not checked: {name}" for name in run.untested_tools),
+            *(tool_name(c.tool) for c, o in checks if o == "ours"),
+        ],
+        not_counted=[
+            f"{tool_name(c.tool)}: {not_completed_reason(o, c.seconds)}"
+            for c, o in checks
+            if o in ("ebi_search", "no_reply")
         ],
     )
 
@@ -183,6 +233,7 @@ def speed_points(items: list[Checked]) -> dict[str, dict[str, list[SpeedPoint]]]
                     meta=meta(item),
                     p50=total.p50,
                     p95=total.p95,
+                    count=total.count,
                     parts={part: _p50(parts.get(part)) for part in PARTS},
                 )
             )
@@ -201,6 +252,7 @@ def speed_row(item: Checked) -> SpeedRow:
         requests=run.requests,
         failed_ebi_search=run.failed_ebi_search,
         failed_ours=run.failed_ours,
+        failed_no_reply=run.failed_no_reply,
     )
 
 
@@ -219,6 +271,7 @@ def load_row(item: Checked) -> LoadRow:
         answers_not_started=run.answers_not_started,
         failed_ebi_search=run.failed_ebi_search,
         failed_ours=run.failed_ours,
+        failed_no_reply=run.failed_no_reply,
         busy=run.busy,
         total=everything.get("total", Stats()),
         queue=everything.get("queue"),
@@ -281,75 +334,6 @@ def _add(counts: Counts, result: str) -> None:
     setattr(counts, field, getattr(counts, field) + 1)
 
 
-def _percent(rate: float | None) -> str:
-    return "–" if rate is None else f"{rate:.0%}"
-
-
-class _HasMeta(Protocol):
-    meta: Meta
-
-
-def latest[T: _HasMeta](rows: Sequence[T]) -> T | None:
-    """The newest row on prod, or the newest of any environment if none is."""
-    prod = [row for row in rows if row.meta.environment == "prod"]
-    return (prod or list(rows) or [None])[-1]
-
-
-def tiles(dashboard: Dashboard) -> list[Tile]:
-    """The latest result at each level."""
-    out: list[Tile] = []
-    if row := latest(dashboard.conformance):
-        out.append(
-            Tile(
-                level="Protocol",
-                title="Conformance",
-                value=row.result,
-                status="good" if row.ok else "bad",
-                note=f"{row.tool_checks_passed} of {row.tool_checks} tool checks "
-                "passed",
-                meta=row.meta,
-            )
-        )
-    if (points := dashboard.speed.get("global_search", {}).get("first")) and (
-        point := latest(points)
-    ):
-        value = "–" if point.p50 is None else f"{point.p50 / 1000:.1f} s"
-        out.append(
-            Tile(
-                level="Service",
-                title="Global search, typical first answer",
-                value=value,
-                status="neutral",
-                note="p95 "
-                + ("–" if point.p95 is None else f"{point.p95 / 1000:.1f} s"),
-                meta=point.meta,
-            )
-        )
-    if row := latest(dashboard.load):
-        out.append(
-            Tile(
-                level="Service",
-                title=f"Load test ({row.test})",
-                value="Passed" if row.passed else "Failed",
-                status="good" if row.passed else "bad",
-                note=f"{row.requests_per_second} requests a second got through",
-                meta=row.meta,
-            )
-        )
-    if row := latest(dashboard.agent):
-        out.append(
-            Tile(
-                level="Agent",
-                title="Answers passed with our tools",
-                value=_percent(row.with_tools_rate),
-                status="neutral",
-                note=f"without tools: {_percent(row.without_tools_rate)}",
-                meta=row.meta,
-            )
-        )
-    return out
-
-
 def summarise(
     checked: list[Checked],
     warnings: list[str],
@@ -363,15 +347,13 @@ def summarise(
     for item in checked:
         by_kind[item.file.kind].append(item)
     types = question_types(questions_json)
-    dashboard = Dashboard(
+    return Dashboard(
         built_at=built_at,
         sources=sources,
         warnings=warnings,
-        tiles=[],
         conformance=[conformance_row(item) for item in by_kind["conformance"]],
         speed_runs=[speed_row(item) for item in by_kind["speed"]],
         speed=speed_points(by_kind["speed"]),
         load=[load_row(item) for item in by_kind["load"]],
         agent=[agent_row(item, types) for item in by_kind["agent"]],
     )
-    return dashboard.model_copy(update={"tiles": tiles(dashboard)})

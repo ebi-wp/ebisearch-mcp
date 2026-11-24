@@ -4,16 +4,16 @@ from typing import Annotated
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import Field
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
-from ebisearch_mcp.exceptions import InvalidQueryError
+from ebisearch_mcp.exceptions import EBISearchError
 from ebisearch_mcp.models.multi_search import MultiSearchResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
+from ebisearch_mcp.tools.errors import tool_error
 
 TOOL_NAME = "ebisearch_multi_search"
 
@@ -68,7 +68,7 @@ def register(server: MCPServer, settings: Settings) -> None:
                 "entries: use a domain's `next_start`, with only that domain.",
             ),
         ] = 0,
-    ) -> MultiSearchResult:
+    ) -> Annotated[CallToolResult, MultiSearchResult]:
         """Get entries from chosen EMBL-EBI databases ("domains"), in parallel.
 
         Use ebisearch_global_search first to see which domains have results,
@@ -101,10 +101,8 @@ def register(server: MCPServer, settings: Settings) -> None:
                 result = await client.multi_search(
                     query, domains, entries_per_domain, start
                 )
-            except InvalidQueryError as exc:
-                raise ToolError(
-                    f"{exc} Please adjust the request and try again."
-                ) from exc
+            except EBISearchError as exc:
+                return tool_error(exc, details, what="search")
 
             details["entries_returned"] = sum(r.returned for r in result.results)
             details["domains_searched"] = len(result.results)

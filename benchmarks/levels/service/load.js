@@ -15,8 +15,8 @@
 // second; only the website's first request per search, without EBI's own
 // machines, automated lookups, data centres and search-engine crawlers). The
 // website as a whole sent EBI Search 13 requests a second in its busiest hour.
-// The tests use that larger number, about 40 times real human traffic, so the
-// server is proven well past today's use, ready for SearchBot to grow:
+// The tests use that larger number, about 40 times real human traffic, to test
+// the server well past today's use, ready for SearchBot to grow:
 //
 //   smoke   1 answer a second for 30 seconds, to check the test itself works
 //   load    13 answers a second (40x real people's busiest hour) for 15 minutes
@@ -24,10 +24,11 @@
 //   spike   from nearly nothing to 13 answers a second in 10 seconds
 //   soak    4 answers a second (the website's average) for 1 hour
 //
-// Never run it on prod. Our server sends EBI Search at most
-// MAX_CONCURRENT_REQUESTS (10) requests at once per pod, whatever the load,
-// (about 20 a second), so EBI Search sees at most 2-3% more traffic than
-// usual. It stops by itself once STOP_AFTER_FAILURES requests have failed, and
+// Never run it on prod. Dev calls the real EBI Search, at most
+// MAX_CONCURRENT_REQUESTS (10) requests at once per pod; that does not keep the
+// load small: in the 19-20 Nov 2026 runs, EBI Search slowed down for its other
+// users while the test ran (see README, "Load test"). Check Kibana while it
+// runs. It stops by itself once STOP_AFTER_FAILURES requests have failed, and
 // Ctrl+C stops it at once.
 //
 // From the project folder (k6 must be installed, e.g. `brew install k6`):
@@ -103,10 +104,10 @@ const TARGETS = {
 };
 
 // The whole test stops within seconds once this many requests have failed,
-// whoever failed (EBI Search, the www front door or our server): a healthy run
-// has close to none, so something is broken, and more load would only add to
-// it. On 19 Nov 2026 the www front door failed for everyone during a load test,
-// and the test kept sending requests for minutes.
+// whatever failed: a healthy run has close to none, so something is broken, and
+// more load would only add to it. On 19 Nov 2026, during a load test, requests
+// to EBI Search got HTML error pages that did not come from EBI Search itself
+// (their source was not confirmed), and the test kept sending for minutes.
 const STOP_AFTER_FAILURES = 100;
 const failedRequests = new Counter("failed_requests");
 
@@ -119,6 +120,8 @@ for (const tool of TOOLS) {
 const all = Object.fromEntries(PARTS.map((part) => [part, new Trend(part, true)]));
 const failedEbiSearch = new Rate("failed_ebi_search");
 const failedOurs = new Rate("failed_ours");
+// Ended without a reply from our server (see mcp.js).
+const failedNoReply = new Rate("failed_no_reply");
 
 // For the stress test, every number is also kept per step (tag "step"); k6
 // only reports a tagged number when it has a target, so these always pass.
@@ -131,6 +134,7 @@ const stepThresholds = Object.fromEntries(
         [`ebi_search{step:${rate}}`, ["p(95)>=0"]],
         [`failed_ours{step:${rate}}`, ["rate>=0"]],
         [`failed_ebi_search{step:${rate}}`, ["rate>=0"]],
+        [`failed_no_reply{step:${rate}}`, ["rate>=0"]],
       ])
     : [],
 );
@@ -182,6 +186,7 @@ function record(tool, args) {
   }
   failedEbiSearch.add(failed === "ebi_search", tags);
   failedOurs.add(failed === "ours", tags);
+  failedNoReply.add(failed === "no_reply", tags);
   if (failed) failedRequests.add(1);
   return answer;
 }
@@ -228,6 +233,7 @@ export function handleSummary(data) {
     answers_not_started: count(data, "dropped_iterations", "count"),
     failed_ebi_search: count(data, "failed_ebi_search", "passes"),
     failed_ours: count(data, "failed_ours", "passes"),
+    failed_no_reply: count(data, "failed_no_reply", "passes"),
     // Milliseconds per request: p50 is the typical time, p95 what 1 request
     // in 20 exceeds, p99 what 1 in 100 exceeds.
     times_ms: {
@@ -246,6 +252,7 @@ export function handleSummary(data) {
             ebi_search_ms: metric(`ebi_search{step:${rate}}`),
             failed_ours: rate4(data, `failed_ours{step:${rate}}`),
             failed_ebi_search: rate4(data, `failed_ebi_search{step:${rate}}`),
+            failed_no_reply: rate4(data, `failed_no_reply{step:${rate}}`),
           }))
         : undefined,
   };
@@ -273,7 +280,8 @@ function report(result) {
     ...(result.stopped_on_failures ? [`  STOPPED EARLY: ${STOP_AFTER_FAILURES} requests failed`] : []),
     `  ${result.answers} answers, ${result.requests} requests (${result.requests_per_second} a second), ` +
       `${result.answers_not_started} answers not started in time`,
-    `  failed: ${result.failed_ebi_search} because of EBI Search, ${result.failed_ours} because of us`,
+    `  failed: ${result.failed_ebi_search} because of EBI Search, ${result.failed_ours} because of us, ` +
+      `${result.failed_no_reply} no reply`,
     `  times in ms (p50 / p95):`,
     `  ${"".padEnd(22)} ${PARTS.map((part) => part.padEnd(14)).join("")}`,
   ];
@@ -286,7 +294,7 @@ function report(result) {
       lines.push(
         `  ${String(step.answers_per_second).padEnd(22)} ${cell(step.total_ms)}${cell(step.queue_ms)}` +
           `${cell(step.our_server_ms)}${cell(step.ebi_search_ms)}` +
-          `ours ${step.failed_ours}, EBI Search ${step.failed_ebi_search}`,
+          `ours ${step.failed_ours}, EBI Search ${step.failed_ebi_search}, no_reply ${step.failed_no_reply}`,
       );
     }
   }

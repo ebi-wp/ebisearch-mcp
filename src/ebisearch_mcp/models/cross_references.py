@@ -10,7 +10,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field, ValidationError
 
-from ebisearch_mcp.exceptions import UnexpectedResponseError
+from ebisearch_mcp.exceptions import Cause, UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
 from ebisearch_mcp.models.entries import EBIEntry, Entry, build_entry
 from ebisearch_mcp.models.multi_search import EBI_MAX_RETRIEVABLE
@@ -84,6 +84,10 @@ class EntryFailure(BaseModel):
 
     id: str
     reason: str
+    cause: Cause = Field(
+        description="Whose fault: ebi_search (EBI Search failed or was too slow), "
+        "request (the request was invalid) or server (this server)."
+    )
 
 
 class CrossReferencesResult(BaseModel):

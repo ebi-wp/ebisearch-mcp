@@ -147,7 +147,7 @@ class GlobalSearchResult(BaseModel):
             counts_available=False,
             notes=[
                 f"{reason} Hits could not be counted this time. This does not mean "
-                "there are no results, and searching domains usually still works: "
+                "there are no results, and searching domains may still work: "
                 "choose the domains relevant to the question from "
                 "unavailable_domains by their descriptions and search them with "
                 "ebisearch_multi_search."

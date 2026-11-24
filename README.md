@@ -83,9 +83,9 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `MCP_PATH`                | `/mcp`                                      | MCP endpoint path, e.g. `/ebisearch/mcp`; health check at `<MCP_PATH>/health` |
 | `ALLOWED_HOSTS`           | `[]`                                        | JSON list of accepted hostnames (DNS rebinding protection) |
 | `EBISEARCH_BASE_URL`      | `https://www.ebi.ac.uk/ebisearch/ws/rest/`  | EBI Search REST API                                 |
-| `HTTP_TIMEOUT_SECONDS`    | `30`                                        | Timeout for calls to EBI Search                     |
-| `GLOBAL_SEARCH_TIMEOUT_SECONDS` | `45`                                  | Timeout for global search, which can be slow for new words |
-| `TOOL_TIME_LIMIT_SECONDS` | `50`                                        | Most time one tool call may take, retries included; below the 60 s most AI apps wait |
+| `HTTP_TIMEOUT_SECONDS`    | `20`                                        | Timeout for calls to EBI Search                     |
+| `GLOBAL_SEARCH_TIMEOUT_SECONDS` | `24`                                  | Timeout for global search, which can be slow for new words |
+| `TOOL_TIME_LIMIT_SECONDS` | `25`                                        | Most time one tool call may take, retries included; well under the ~30 s after which calls through www.ebi.ac.uk got no reply in Nov 2026 tests |
 | `HTTP_RETRIES`            | `1`                                         | Retries after a timeout, server error or "too many requests" |
 | `RETRY_DELAY_SECONDS`     | `1`                                         | Pause before a retry                                |
 | `MAX_CONCURRENT_REQUESTS` | `10`                                        | Limit on simultaneous calls to EBI Search           |
@@ -191,9 +191,9 @@ run only some questions, pass their IDs, e.g. `--questions Q1,Q12,Q35`.
 
 [`benchmarks/levels/service/speed.js`](benchmarks/levels/service/speed.js) measures how long each tool
 takes to answer, with [k6](https://k6.io). It asks each tool 20 real searches, each
-twice (160 requests in all), one request at a time with a 1-second pause, so the extra
-traffic is about one person's worth: dev, test and prod all call the same EBI Search,
-which other people rely on. It runs against prod by default, because prod is what users
+twice (160 requests in all), one request at a time with a 1-second pause, to keep the
+extra load on EBI Search small: dev, test and prod all call the same EBI Search, which
+other people rely on. It runs against prod by default, because prod is what users
 get; change it with `-e URL=...`.
 
 For each tool, the result gives the typical time (p50: half the requests were faster),
@@ -231,7 +231,7 @@ in the domains it found, sometimes the entries found and their cross-references)
 How much load: in the EBI Search website's busiest hour (Kibana, 12-19 Nov 2026), real
 people searched 1,169 times (0.33 a second), while the website as a whole sent EBI
 Search 13 requests a second. The tests use the larger number, about 40 times real human
-traffic, so the server is proven well past today's use:
+traffic, to test the server well past today's use:
 
 | Test | What it sends | What it answers |
 |---|---|---|
@@ -245,11 +245,14 @@ A test passes when fewer than 1 request in 100 fails because of us, and the serv
 work (`our_server`) takes under 100 ms for 95 requests in 100. The stress test stops by
 itself once 1 request in 20 fails, and reports each step separately.
 
-It runs on dev by default and refuses to run on prod. However much load it sends, each
-copy of the server sends EBI Search at most `MAX_CONCURRENT_REQUESTS` (10) requests at
-once, about 20 a second: 2-3% more than EBI Search's usual traffic. It stops by itself
-within seconds once 100 requests have failed, whoever failed (EBI Search, the www front
-door or our server), so it never keeps adding load to something already broken. Ctrl+C
+It runs on dev by default and refuses to run on prod. Dev calls the real EBI Search, and
+each copy of the server sends it at most `MAX_CONCURRENT_REQUESTS` (10) requests at once.
+That does not make the load small: in the 19-20 Nov 2026 runs, EBI Search slowed down
+for its other users while the test ran (in Kibana, 13-14% of their requests took over
+10 seconds, against none just before), with only about 2 of our requests a second
+getting through. Check Kibana while it runs. It stops by itself within seconds once 100
+requests have failed, whatever failed, so it never keeps adding load to something
+already broken. Ctrl+C
 stops it at once. From the project folder:
 
 ```bash
@@ -264,6 +267,29 @@ While it runs, record the pod's CPU and memory in a second terminal:
 while true; do kubectl --context docbot-dev -n ebisearch-mcp-dev top pod --no-headers; sleep 15; done
 ```
 
+### Whose fault a failure was
+
+Every benchmark separates our server's faults from everything else, so EBI Search
+being down never shows up as our server failing:
+
+| Outcome | Meaning | Counts against our server |
+|---|---|---|
+| Passed | The tool worked | — |
+| Ours | Our server answered wrongly (red on the dashboard) | Yes |
+| EBI Search | EBI Search was down or too slow, and our server said so (amber) | No |
+| No reply | The call ended without a reply from our server, e.g. after about 30 s through www.ebi.ac.uk (cause not confirmed) | No |
+
+This is read, not guessed: every tool error carries its cause, machine-readably, in the
+result's `_meta` under `ebisearch-mcp/cause` (`ebi_search`, `request` or `server`), and so
+does every failed domain or entry in a partial answer (`cause`); see
+[`tools/errors.py`](src/ebisearch_mcp/tools/errors.py). The server answers within
+`TOOL_TIME_LIMIT_SECONDS` (25), well under the ~30 s after which calls through
+www.ebi.ac.uk got no reply in the Nov 2026 runs, so its cause should always come back.
+"No reply" is recorded as it happened, without a cause, and is not counted against our
+server; a crash of the whole server would also end a call without a reply, so a run of
+"no reply" results is worth checking in the server's own log. Results saved before the
+cause tag are sorted by the same rules from what they recorded.
+
 ### Results kept by CI
 
 GitLab CI runs the benchmarks that cost nothing against prod by itself, so their results
@@ -271,7 +297,7 @@ do not depend on anyone remembering to run them:
 
 | Level | Job | When |
 |---|---|---|
-| Protocol | `prod_conformance` | After every deploy to prod, and weekly |
+| Protocol | `prod_conformance` | Weekly (kept); also after every deploy to prod, as a check only |
 | Service | `speed_test` | Weekly, and by hand from any pipeline |
 
 Conformance and speed results are kept only here; runs on a laptop are practice runs.
@@ -315,6 +341,12 @@ shows, and `page.py` writes the page. The page draws its charts in the browser w
 Chart.js 4.4.7, kept in `web/vendor/` so nothing is loaded from other sites. A result
 file that cannot be read is skipped, named in a warning on the page, and the rest is
 still built.
+
+Every section is drawn from whatever results exist, one or many; a section with none
+says so in place of its chart. Light or dark follows the system setting, and the switch
+in the page's header overrides it (remembered in that browser only). Every chart has a
+"Show table" view with all its values, 20 runs a page; the conformance strip shows the
+last 10 runs.
 
 ### Branches, commits and versions
 
@@ -368,9 +400,10 @@ the same namespaces, next to the server, at `<host>/ebisearch/mcp/dashboard/` (e
 `/ebisearch/mcp/dashboard/health`. It is a static page served by unprivileged nginx
 ([`benchmarks/dashboard/image/`](benchmarks/dashboard/image)), with the same security
 settings as the server and a strict content security policy: the page may only load its
-own files. EBI's front door already sends everything under `/ebisearch/mcp` to our
-cluster, and the cluster's entrance sends the longer path `/ebisearch/mcp/dashboard` to
-the dashboard, so neither needed changing.
+own files. EBI's front door already sends `/ebisearch/mcp/dashboard` to our cluster on
+www, wwwint and wwwdev (checked 24 Nov 2026: a request to it reached each environment's
+server), so it needed no change. The cluster's entrance (ingress-nginx) should send that
+longer path to the dashboard rather than to the server; check this on the first deploy.
 
 ### How it is deployed
 

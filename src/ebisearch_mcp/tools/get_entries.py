@@ -4,20 +4,16 @@ from typing import Annotated
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
-from mcp.server.mcpserver.exceptions import ToolError
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, ToolAnnotations
 from pydantic import Field
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
-from ebisearch_mcp.exceptions import (
-    EBISearchUnavailableError,
-    InvalidQueryError,
-    UnexpectedResponseError,
-)
+from ebisearch_mcp.exceptions import EBISearchError
 from ebisearch_mcp.models.get_entries import GetEntriesResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call
+from ebisearch_mcp.tools.errors import tool_error
 
 TOOL_NAME = "ebisearch_get_entries"
 
@@ -63,7 +59,7 @@ def register(server: MCPServer, settings: Settings) -> None:
                 "given in `fields_continued`.",
             ),
         ] = 0,
-    ) -> GetEntriesResult:
+    ) -> Annotated[CallToolResult, GetEntriesResult]:
         """Get whole entries from one EMBL-EBI database ("domain") by their IDs.
 
         Use this for the few entries needed to answer the question: when
@@ -88,18 +84,8 @@ def register(server: MCPServer, settings: Settings) -> None:
         ) as details:
             try:
                 result = await client.get_entries(domain, ids, field, start)
-            except InvalidQueryError as exc:
-                raise ToolError(
-                    f"{exc} Please adjust the request and try again."
-                ) from exc
-            except EBISearchUnavailableError as exc:
-                raise ToolError(
-                    f"{exc} EBI Search may be busy; try again in a moment."
-                ) from exc
-            except UnexpectedResponseError as exc:
-                raise ToolError(
-                    f"{exc} This is a problem on the server side, not with the request."
-                ) from exc
+            except EBISearchError as exc:
+                return tool_error(exc, details, what="request")
 
             details["entries_returned"] = len(result.entries)
             details["not_found"] = len(result.not_found)

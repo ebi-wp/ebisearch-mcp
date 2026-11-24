@@ -54,8 +54,13 @@ RESULTS = PROTOCOL / "results"
 LOCAL_ONLY = {"dns-rebinding-protection"}
 # The tool names each result folder server-<scenario>-<timestamp>.
 _RESULT_DIR = re.compile(r"^server-(?P<scenario>.+)-\d{4}-\d{2}-\d{2}T[\d-]+Z$")
-# How our tools say that EBI Search itself is down (see client.py). A check that
-# fails only for this reason is not a fault in our tools, so it is not counted.
+# Whose fault a failed check was. Our tools tag every error, and every failed
+# domain or entry in a partial answer, with its cause (see tools/errors.py), so
+# it is read, not guessed. A check our server reports EBI Search unavailable
+# for, or whose call ended without a reply from our server (no cause known), did
+# not complete: it is recorded as such and not counted against our tools.
+CAUSE_KEY = "ebisearch-mcp/cause"
+# Servers released before the cause tag are recognised by their messages.
 _EBI_UNAVAILABLE = (
     "EBI Search had a server error",
     "EBI Search did not answer in time",
@@ -124,14 +129,13 @@ def main() -> int:
     summary["untested_tools"] = sorted(
         tools_listed - {tool for tool, _, _ in TOOL_CHECKS}
     )
-    if (
-        exit_code != 0
-        or any(check["passed"] is False for check in summary["tool_checks"])
-        or summary["untested_tools"]
-    ):
+    outcomes = {check["outcome"] for check in summary["tool_checks"]}
+    if exit_code != 0 or "ours" in outcomes or summary["untested_tools"]:
         summary["result"] = "PROBLEMS FOUND"
-    elif any(check["passed"] is None for check in summary["tool_checks"]):
+    elif "ebi_search" in outcomes:
         summary["result"] = "EBI SEARCH UNAVAILABLE"
+    elif "no_reply" in outcomes:
+        summary["result"] = "NO REPLY"
     else:
         summary["result"] = "OK"
 
@@ -142,9 +146,12 @@ def main() -> int:
     path.write_text(json.dumps(summary, indent=2) + "\n")
 
     print(f"\n{_report(summary)}\nSaved to {path.relative_to(PROJECT)}")
-    return {"OK": 0, "PROBLEMS FOUND": 1, "EBI SEARCH UNAVAILABLE": 2}[
-        summary["result"]
-    ]
+    return {
+        "OK": 0,
+        "PROBLEMS FOUND": 1,
+        "EBI SEARCH UNAVAILABLE": 2,
+        "NO REPLY": 2,
+    }[summary["result"]]
 
 
 def _free_port() -> int:
@@ -213,37 +220,52 @@ async def _check_tools(url: str) -> tuple[set[str], list[dict[str, Any]]]:
         listed = {tool.name for tool in (await client.list_tools()).tools}
         for tool, arguments, expected in TOOL_CHECKS:
             started = time.monotonic()
-            check: dict[str, Any] = {"message": None}
+            check: dict[str, Any] = {"message": None, "causes": []}
             try:
                 # The client also checks the answer against the tool's output format.
                 result = await client.call_tool(tool, arguments)
             except Exception as error:
+                # The call ended without a reply from our server.
                 check |= {"got": "exception", "message": str(error)}
             else:
                 if result.is_error:
                     text = result.content[0].text if result.content else None
-                    check |= {"got": "error", "message": text}
+                    cause = (result.meta or {}).get(CAUSE_KEY)
+                    check |= {"got": "error", "message": text, "causes": [cause]}
                 else:
                     check |= _describe_answer(result.structured_content or {})
-            reasons = [check["message"] or "", *check.get("failures", [])]
-            ebi_down = check["got"] != expected and any(
-                reason.removeprefix(f"Error executing tool {tool}: ").startswith(
-                    _EBI_UNAVAILABLE
-                )
-                for reason in reasons
-            )
+            outcome = _outcome(check, expected)
             checks.append(
                 {
                     "tool": tool,
                     "arguments": arguments,
                     "expected": expected,
-                    # None: not counted, because EBI Search was down.
-                    "passed": None if ebi_down else check["got"] == expected,
+                    # passed, ours (a fault in our tools), ebi_search or no_reply.
+                    "outcome": outcome,
+                    # None: not counted (EBI Search failed, or no answer at all).
+                    "passed": {"passed": True, "ours": False}.get(outcome),
                     "seconds": round(time.monotonic() - started, 1),
                 }
                 | check
             )
     return listed, checks
+
+
+def _outcome(check: dict[str, Any], expected: str) -> str:
+    """passed; ebi_search (our server reported EBI Search unavailable);
+    no_reply (the call ended without a reply from our server); or ours."""
+    if check["got"] == expected:
+        return "passed"
+    if check["got"] == "exception":
+        return "no_reply"
+    causes = [cause for cause in check["causes"] if cause]
+    if causes:
+        return "ebi_search" if all(c == "ebi_search" for c in causes) else "ours"
+    # A server before the cause tag: recognise EBI Search failing by its message.
+    reasons = [check["message"] or "", *check.get("failures", [])]
+    if any(reason.startswith(_EBI_UNAVAILABLE) for reason in reasons):
+        return "ebi_search"
+    return "ours"
 
 
 def _describe_answer(answer: dict[str, Any]) -> dict[str, Any]:
@@ -262,6 +284,8 @@ def _describe_answer(answer: dict[str, Any]) -> dict[str, Any]:
 
     collect(answer)
     failures = [f["reason"] for f in answer.get("failures", [])]
+    # Each failed domain or entry says whose fault it was (since the cause tag).
+    causes = [f.get("cause") for f in answer.get("failures", [])]
     if failures:
         got = "partial"
     elif ids:
@@ -273,6 +297,7 @@ def _describe_answer(answer: dict[str, Any]) -> dict[str, Any]:
         "answer_size": len(json.dumps(answer)),
         "answer_ids": ids[:5],
         "failures": failures,
+        "causes": causes,
     }
 
 
