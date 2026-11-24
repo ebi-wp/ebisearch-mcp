@@ -438,6 +438,10 @@ save_conformance_result:
   extends: .uv
   stage: deploy
   script:
+    # The dashboard reads the results with git, which the uv image does not have.
+    - apt-get update --quiet
+    - DEBIAN_FRONTEND=noninteractive apt-get install --yes --quiet --no-install-recommends git
+    - git config --global --add safe.directory "$CI_PROJECT_DIR"
     - git fetch --quiet --depth 1 origin
       "+refs/heads/benchmark-results:refs/remotes/origin/benchmark-results"
     - uv run python -m benchmarks.dashboard --out benchmarks/dashboard/image/site
@@ -533,7 +537,7 @@ dashboard_deploy_dev:
     DEPLOY_ENV: dev
   environment:
     name: dashboard/dev
-    url: https://wwwdev.ebi.ac.uk/ebisearch/mcp/dashboard/
+    url: https://wwwdev.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/
   resource_group: dev
 
 dashboard_deploy_test:
@@ -543,7 +547,7 @@ dashboard_deploy_test:
     DEPLOY_ENV: test
   environment:
     name: dashboard/test
-    url: https://wwwint.ebi.ac.uk/ebisearch/mcp/dashboard/
+    url: https://wwwint.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/
   resource_group: test
 
 dashboard_deploy_prod:
@@ -553,5 +557,5 @@ dashboard_deploy_prod:
     DEPLOY_ENV: prod
   environment:
     name: dashboard/prod
-    url: https://www.ebi.ac.uk/ebisearch/mcp/dashboard/
+    url: https://www.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/
   resource_group: prod

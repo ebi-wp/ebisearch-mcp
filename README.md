@@ -395,12 +395,12 @@ version (`image.tag`).
 
 The benchmark dashboard (see "Dashboard" above) has its own chart,
 [`deploy/ebisearch-mcp-dashboard`](deploy/ebisearch-mcp-dashboard), and is deployed in
-the same namespaces, next to the server, at `<host>/ebisearch/mcp/dashboard/` (e.g.
-`https://www.ebi.ac.uk/ebisearch/mcp/dashboard/`), with a health check at
-`/ebisearch/mcp/dashboard/health`. It is a static page served by unprivileged nginx
+the same namespaces, next to the server, at `<host>/ebisearch/mcp/benchmarks/dashboard/` (e.g.
+`https://www.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/`), with a health check at
+`/ebisearch/mcp/benchmarks/dashboard/health`. It is a static page served by unprivileged nginx
 ([`benchmarks/dashboard/image/`](benchmarks/dashboard/image)), with the same security
 settings as the server and a strict content security policy: the page may only load its
-own files. EBI's front door already sends `/ebisearch/mcp/dashboard` to our cluster on
+own files. EBI's front door already sends `/ebisearch/mcp/benchmarks/dashboard` to our cluster on
 www, wwwint and wwwdev (checked 24 Nov 2026: a request to it reached each environment's
 server), so it needed no change. The cluster's entrance (ingress-nginx) should send that
 longer path to the dashboard rather than to the server; check this on the first deploy.
