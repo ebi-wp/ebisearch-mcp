@@ -246,8 +246,10 @@ traffic, to test the server well past today's use:
 | `spike` | from 1 to 13 answers a second in 10 seconds | Does it survive a sudden rush? |
 | `soak` | 4 answers a second for 1 hour | Does it slow down or use more memory over time? |
 
-A test passes when fewer than 1 request in 100 fails because of us, and the server's own
-work (`our_server`) takes under 100 ms for 95 requests in 100. The stress test stops by
+A test passes when fewer than 1 request in 100 fails because of us, the server's own
+work (`our_server`) takes under 100 ms for 95 requests in 100, and fewer than 1 global
+search in 10 comes back without hit counts (because the server was busy or EBI Search
+was too slow). The stress test stops by
 itself once 1 request in 20 fails, and reports each step separately.
 
 It runs on dev by default, and refuses prod unless `-e ALLOW_PROD=1` is given on

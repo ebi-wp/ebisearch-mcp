@@ -113,10 +113,15 @@ const TIME_UNIT = TEST === "real" ? "1m" : "1s";
 if (!TESTS[TEST]) throw new Error(`TEST must be one of: ${Object.keys(TESTS).join(", ")}`);
 
 // The targets, set before running: fewer than 1 request in 100 fails because
-// of us, and our server's own work takes under 100 ms for 95 requests in 100.
+// of us, our server's own work takes under 100 ms for 95 requests in 100, and
+// fewer than 1 global search in 10 is answered without hit counts (for either
+// reason: our server busy, or EBI Search too slow). Without the last one, the
+// 30 Nov 2026 real-level run on prod "passed" with 251 of 319 global searches
+// answered without counts.
 const TARGETS = {
   failed_ours: ["rate<0.01"],
   our_server: ["p(95)<100"],
+  global_search_no_counts: ["rate<0.1"],
 };
 
 // The whole test stops within seconds once this many requests have failed,
@@ -147,6 +152,8 @@ const busy = new Rate("busy");
 // EBI Search could not count. Out of all global searches.
 const noCountsBusy = new Rate("no_counts_busy");
 const noCountsEbiSearch = new Rate("no_counts_ebi_search");
+// Either reason together, for the target.
+const noCountsAny = new Rate("global_search_no_counts");
 // How the server says it was busy (see client.py, _BUSY_MESSAGE).
 const BUSY_TEXT = "Too many requests are waiting for EBI Search";
 
@@ -233,6 +240,7 @@ export default function () {
     const wasBusy = noCounts && (found.notes || []).some((note) => note.includes(BUSY_TEXT));
     noCountsBusy.add(wasBusy, tags);
     noCountsEbiSearch.add(noCounts && !wasBusy, tags);
+    noCountsAny.add(noCounts, tags);
   }
   const domains = found
     ? found.domains.filter((domain) => domain.hit_count > 0).slice(0, 3).map((domain) => domain.id)
