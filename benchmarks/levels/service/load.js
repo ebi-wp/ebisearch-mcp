@@ -19,19 +19,24 @@
 // the server well past today's use, ready for SearchBot to grow:
 //
 //   smoke   1 answer a second for 30 seconds, to check the test itself works
+//   real    20 answers a minute (0.33 a second, real people's busiest hour) for 15 minutes
 //   load    13 answers a second (40x real people's busiest hour) for 15 minutes
 //   stress  1x, 2x, 3x, 4x, 5x that, 3 minutes each, to find the limit
 //   spike   from nearly nothing to 13 answers a second in 10 seconds
 //   soak    4 answers a second (the website's average) for 1 hour
 //
-// Never run it on prod. Dev calls the real EBI Search, at most
+// It runs on dev, and refuses prod unless ALLOW_PROD=1 is given on purpose:
+// real people use prod, and a run there slows them down too. Prod runs 2 copies
+// of the server and dev 1, so only prod shows prod's true numbers; run it there
+// only while hardly anyone uses it. Every server calls the real EBI Search, at most
 // MAX_CONCURRENT_REQUESTS (10) requests at once per pod; that alone did not keep
 // the load small: in the 19-20 Nov 2026 runs, EBI Search slowed down for its
 // other users while the test ran (see README, "Load test"). So each pod also
 // sends at most MAX_CONCURRENT_GLOBAL_SEARCHES (3) global searches at once, and
 // turns away requests that would wait too long with a quick "busy" answer
-// (counted as busy, not as failed). Check Kibana while it runs. It stops by itself once STOP_AFTER_FAILURES requests have failed, and
-// Ctrl+C stops it at once.
+// (counted as busy, not as failed). Check Kibana while it runs. It stops by
+// itself once STOP_AFTER_FAILURES requests have failed, and Ctrl+C stops it at
+// once.
 //
 // From the project folder (k6 must be installed, e.g. `brew install k6`):
 //
@@ -55,14 +60,16 @@ import { Counter, Rate, Trend } from "k6/metrics";
 import { callTool, PARTS, roundAll } from "./mcp.js";
 
 const URL = __ENV.URL || "https://wwwdev.ebi.ac.uk/ebisearch/mcp";
-if (URL.startsWith("https://www.ebi.ac.uk")) {
-  throw new Error("The load test must never run on prod: use dev or test.");
+if (URL.startsWith("https://www.ebi.ac.uk") && __ENV.ALLOW_PROD !== "1") {
+  throw new Error("This is prod, where real people are: add -e ALLOW_PROD=1 only if you mean it.");
 }
 const TEST = __ENV.TEST || "load";
 
 // AI answers a second: the website's requests in its busiest hour, and on average.
 const BUSIEST = 13;
 const AVERAGE = 4;
+// Real people's searches in the busiest hour: 1,169 an hour, about 20 a minute.
+const REAL_PER_MINUTE = 20;
 
 // One search per line; loaded once and shared by all virtual users.
 const SEARCHES = new SharedArray("searches", () =>
@@ -76,6 +83,11 @@ const STRESS_STEPS = [1, 2, 3, 4, 5].map((times) => BUSIEST * times);
 // whether or not earlier ones have finished, as real users do.
 const TESTS = {
   smoke: [{ target: 1, duration: "30s" }],
+  // Per minute, not per second (see TIME_UNIT): k6 needs whole numbers.
+  real: [
+    { target: REAL_PER_MINUTE, duration: "2m" },
+    { target: REAL_PER_MINUTE, duration: "15m" },
+  ],
   load: [
     { target: BUSIEST, duration: "2m" },
     { target: BUSIEST, duration: "15m" },
@@ -96,6 +108,8 @@ const TESTS = {
     { target: AVERAGE, duration: "60m" },
   ],
 };
+// The tests' rates are answers a second, except real's: answers a minute.
+const TIME_UNIT = TEST === "real" ? "1m" : "1s";
 if (!TESTS[TEST]) throw new Error(`TEST must be one of: ${Object.keys(TESTS).join(", ")}`);
 
 // The targets, set before running: fewer than 1 request in 100 fails because
@@ -127,6 +141,14 @@ const failedOurs = new Rate("failed_ours");
 const failedNoReply = new Rate("failed_no_reply");
 // Turned away at once by our server because too many were waiting.
 const busy = new Rate("busy");
+// Global searches answered without hit counts: the server lists every domain
+// instead (a success to the AI, so not counted above). Either it was busy
+// (the search waited MAX_QUEUE_WAIT_SECONDS for its turn and was not sent) or
+// EBI Search could not count. Out of all global searches.
+const noCountsBusy = new Rate("no_counts_busy");
+const noCountsEbiSearch = new Rate("no_counts_ebi_search");
+// How the server says it was busy (see client.py, _BUSY_MESSAGE).
+const BUSY_TEXT = "Too many requests are waiting for EBI Search";
 
 // For the stress test, every number is also kept per step (tag "step"); k6
 // only reports a tagged number when it has a target, so these always pass.
@@ -141,6 +163,8 @@ const stepThresholds = Object.fromEntries(
         [`failed_ebi_search{step:${rate}}`, ["rate>=0"]],
         [`failed_no_reply{step:${rate}}`, ["rate>=0"]],
         [`busy{step:${rate}}`, ["rate>=0"]],
+        [`no_counts_busy{step:${rate}}`, ["rate>=0"]],
+        [`no_counts_ebi_search{step:${rate}}`, ["rate>=0"]],
       ])
     : [],
 );
@@ -150,7 +174,7 @@ export const options = {
     [TEST]: {
       executor: "ramping-arrival-rate",
       startRate: 0,
-      timeUnit: "1s",
+      timeUnit: TIME_UNIT,
       stages: TESTS[TEST],
       // Answers in progress at once; global search can take seconds.
       preAllocatedVUs: 100,
@@ -203,6 +227,13 @@ function record(tool, args) {
 export default function () {
   const query = SEARCHES[Math.floor(Math.random() * SEARCHES.length)];
   const found = record("global_search", { query });
+  if (found) {
+    const tags = TEST === "stress" ? { step: String(currentStep()) } : {};
+    const noCounts = found.counts_available === false;
+    const wasBusy = noCounts && (found.notes || []).some((note) => note.includes(BUSY_TEXT));
+    noCountsBusy.add(wasBusy, tags);
+    noCountsEbiSearch.add(noCounts && !wasBusy, tags);
+  }
   const domains = found
     ? found.domains.filter((domain) => domain.hit_count > 0).slice(0, 3).map((domain) => domain.id)
     : [];
@@ -228,7 +259,7 @@ export function handleSummary(data) {
     run_at: runAt,
     server_url: URL,
     server_version: data.setup_data ? data.setup_data.serverVersion : null,
-    settings: { stages: TESTS[TEST], searches: SEARCHES.length, targets: TARGETS },
+    settings: { stages: TESTS[TEST], time_unit: TIME_UNIT, searches: SEARCHES.length, targets: TARGETS },
     stopped_on_failures: count(data, "failed_requests", "count") >= STOP_AFTER_FAILURES,
     passed: count(data, "failed_requests", "count") < STOP_AFTER_FAILURES && Object.keys(TARGETS).every((name) =>
       Object.values((data.metrics[name] || {}).thresholds || {}).every((t) => t.ok),
@@ -242,6 +273,12 @@ export function handleSummary(data) {
     failed_ours: count(data, "failed_ours", "passes"),
     failed_no_reply: count(data, "failed_no_reply", "passes"),
     busy: count(data, "busy", "passes"),
+    // Global searches answered with every domain but no hit counts (see above).
+    global_search_no_counts: {
+      busy: count(data, "no_counts_busy", "passes"),
+      ebi_search: count(data, "no_counts_ebi_search", "passes"),
+      out_of: count(data, "no_counts_busy", "passes") + count(data, "no_counts_busy", "fails"),
+    },
     // Milliseconds per request: p50 is the typical time, p95 what 1 request
     // in 20 exceeds, p99 what 1 in 100 exceeds.
     times_ms: {
@@ -262,6 +299,8 @@ export function handleSummary(data) {
             failed_ebi_search: rate4(data, `failed_ebi_search{step:${rate}}`),
             failed_no_reply: rate4(data, `failed_no_reply{step:${rate}}`),
             busy: rate4(data, `busy{step:${rate}}`),
+            no_counts_busy: rate4(data, `no_counts_busy{step:${rate}}`),
+            no_counts_ebi_search: rate4(data, `no_counts_ebi_search{step:${rate}}`),
           }))
         : undefined,
   };
@@ -291,6 +330,9 @@ function report(result) {
       `${result.answers_not_started} answers not started in time`,
     `  failed: ${result.failed_ebi_search} because of EBI Search, ${result.failed_ours} because of us, ` +
       `${result.failed_no_reply} no reply; ${result.busy} turned away as busy`,
+    `  global searches without counts: ${result.global_search_no_counts.busy} because our server was busy, ` +
+      `${result.global_search_no_counts.ebi_search} because EBI Search could not count ` +
+      `(out of ${result.global_search_no_counts.out_of})`,
     `  times in ms (p50 / p95):`,
     `  ${"".padEnd(22)} ${PARTS.map((part) => part.padEnd(14)).join("")}`,
   ];
@@ -303,7 +345,8 @@ function report(result) {
       lines.push(
         `  ${String(step.answers_per_second).padEnd(22)} ${cell(step.total_ms)}${cell(step.queue_ms)}` +
           `${cell(step.our_server_ms)}${cell(step.ebi_search_ms)}` +
-          `ours ${step.failed_ours}, EBI Search ${step.failed_ebi_search}, no_reply ${step.failed_no_reply}; busy ${step.busy}`,
+          `ours ${step.failed_ours}, EBI Search ${step.failed_ebi_search}, no_reply ${step.failed_no_reply}; busy ${step.busy}; ` +
+          `global without counts: busy ${step.no_counts_busy}, EBI Search ${step.no_counts_ebi_search}`,
       );
     }
   }

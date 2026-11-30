@@ -39,7 +39,7 @@ def test_each_kind_is_read_only_from_its_own_home() -> None:
     assert kinds_and_refs(repo) == {
         ("conformance", "results", "2026-11-23T07-21Z_conformance.json"),
         ("speed", "results", "2026-11-23T07-50Z_speed.json"),
-        ("load", "main", "2026-11-24T10-00Z_real.json"),
+        ("load", "results", "2026-11-24T10-00Z_real.json"),
         ("agent", "main", "2026-11-18T07-01Z_agent.json"),
     }
 

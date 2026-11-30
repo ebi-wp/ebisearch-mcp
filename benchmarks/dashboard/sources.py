@@ -1,9 +1,9 @@
 """Part 1: reading the saved result files from Git.
 
-Each kind of result has exactly one home (see HOMES). What CI runs on a schedule
-(conformance, speed) is saved by CI to the benchmark-results branch; what is run
-by hand (agent runs cost money, load tests put heavy load on EBI Search) is kept
-on main. Files are read from commits, never from the working folder, so nothing
+Each kind of result has exactly one home (see HOMES). What CI runs (conformance
+and speed on a schedule, load tests when pressed by hand) is saved by CI to the
+benchmark-results branch; agent runs, which cost money and run on a laptop, are
+kept on main. Files are read from commits, never from the working folder, so nothing
 that was not committed (practice runs, results not yet kept) reaches the page.
 """
 
@@ -39,12 +39,13 @@ HOMES = (
     ),
     Home("speed", "benchmarks/levels/service/results", ("*_speed.json",), True),
     Home("agent", "benchmarks/levels/agent/results", ("*_agent.json",), False),
-    # A smoke test only checks the load test itself, so it is never kept.
+    # Run from GitLab (load_test) and saved only when save_load_result is
+    # pressed. A smoke test only checks the load test itself, so it is never kept.
     Home(
         "load",
         "benchmarks/levels/service/results",
         tuple(f"*_{test}.json" for test in ("real", "load", "stress", "spike", "soak")),
-        False,
+        True,
     ),
 )
 
