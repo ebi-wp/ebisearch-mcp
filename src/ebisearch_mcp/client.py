@@ -2,7 +2,8 @@
 
 Contains no MCP code, so it can be used and tested on its own. All protection
 for EBI Search lives here: input checks, timeouts, automatic retries, response
-size limits, a limit on simultaneous requests and a short-lived cache.
+size limits, limits on simultaneous requests (with a "busy" answer when too
+many are waiting) and a cache.
 """
 
 import asyncio
@@ -25,6 +26,7 @@ from ebisearch_mcp.exceptions import (
     EBISearchUnavailableError,
     InvalidQueryError,
     ResponseTooLargeError,
+    ServerBusyError,
     UnexpectedResponseError,
 )
 from ebisearch_mcp.helpers.query import query_fields
@@ -89,6 +91,11 @@ _MIN_RETRY_SECONDS = 5.0
 # memory instead of downloading the whole entry again for every part.
 _LONG_ENTRIES_KEPT = 20
 _LONG_ENTRY_MAX_CHARS = 2_000_000
+# Said when a request waited too long for its turn and was not sent.
+_BUSY_MESSAGE = (
+    "Too many requests are waiting for EBI Search on this server right now, "
+    "so this one was not sent."
+)
 # After a domain's answer with every field was too large, ask for the common
 # fields only for this long, so each call needs one request instead of two.
 _TOO_LARGE_REMEMBERED_SECONDS = 3600
@@ -105,6 +112,7 @@ class EBISearchClient:
             headers={"User-Agent": f"ebisearch-mcp/{VERSION}"},
         )
         self._limit = asyncio.Semaphore(settings.max_concurrent_requests)
+        self._global_limit = asyncio.Semaphore(settings.max_concurrent_global_searches)
         self._cache: OrderedDict[Hashable, tuple[float, Any]] = OrderedDict()
         self._catalogue: Catalogue | None = None
         self._catalogue_loaded_at = 0.0
@@ -137,7 +145,7 @@ class EBISearchClient:
         query = self._check_query(query)
 
         key = ("global", query)
-        cached = self._cache_get(key)
+        cached = self._cache_get(key, self._settings.global_search_cache_ttl_seconds)
         if cached is not None:
             return cached
 
@@ -150,6 +158,7 @@ class EBISearchClient:
                     params={"query": query, "format": "json"},
                     wait_seconds=self._settings.global_search_timeout_seconds,
                     deadline=deadline,
+                    heavy=True,
                 ),
             )
         except EBISearchUnavailableError as exc:
@@ -845,12 +854,15 @@ class EBISearchClient:
         max_bytes: int | None = None,
         wait_seconds: float | None = None,
         deadline: float | None = None,
+        heavy: bool = False,
     ) -> Any:
         """GET a JSON answer from EBI Search, within all the limits.
 
         Timeouts, server errors and "too many requests" are retried
         HTTP_RETRIES times, after a short pause, if the tool call's time limit
-        (`deadline`) leaves enough time; other problems are not retried.
+        (`deadline`) leaves enough time; other problems are not retried, nor is
+        a "busy" answer from this server. `heavy` marks a global search, which
+        has its own, lower limit on requests at once.
         """
         loop = asyncio.get_running_loop()
         retries = self._settings.http_retries
@@ -859,8 +871,11 @@ class EBISearchClient:
             if deadline is not None:
                 wait = min(wait, max(deadline - loop.time(), 0.001))
             try:
-                body = await self._get_once(path, params, max_bytes, wait)
+                body = await self._get_once(path, params, max_bytes, wait, heavy)
                 break
+            except ServerBusyError:
+                # Retrying would only wait in the same queue again.
+                raise
             except EBISearchUnavailableError as exc:
                 time_left = (
                     deadline - loop.time() - self._settings.retry_delay_seconds
@@ -890,9 +905,10 @@ class EBISearchClient:
         params: dict[str, str],
         max_bytes: int | None,
         wait_seconds: float,
+        heavy: bool = False,
     ) -> bytes:
         """One request to EBI Search, with named errors for every problem."""
-        async with self._turn():
+        async with self._turn(heavy):
             try:
                 async with self._http.stream(
                     "GET",
@@ -929,18 +945,26 @@ class EBISearchClient:
                 ) from exc
 
     @asynccontextmanager
-    async def _turn(self) -> AsyncIterator[None]:
-        """Wait for a turn to send a request to EBI Search (at most
-        MAX_CONCURRENT_REQUESTS at once), then time the request itself. The
-        wait is timed separately, so a busy server never looks like a slow
-        EBI Search."""
+    async def _turn(self, heavy: bool = False) -> AsyncIterator[None]:
+        """Wait for a turn to send a request to EBI Search, then time the
+        request itself. At most MAX_CONCURRENT_REQUESTS requests go at once,
+        and separately at most MAX_CONCURRENT_GLOBAL_SEARCHES global searches
+        (`heavy`). A request that would wait longer than MAX_QUEUE_WAIT_SECONDS
+        is not sent: it fails at once as "busy", so a crowd is turned away
+        quickly instead of piling up. The wait is timed separately, so a busy
+        server never looks like a slow EBI Search."""
+        limit = self._global_limit if heavy else self._limit
         with waiting_in_queue():
-            await self._limit.acquire()
+            try:
+                async with asyncio.timeout(self._settings.max_queue_wait_seconds):
+                    await limit.acquire()
+            except TimeoutError as exc:
+                raise ServerBusyError(_BUSY_MESSAGE) from exc
         try:
             with waiting_for_ebi_search():
                 yield
         finally:
-            self._limit.release()
+            limit.release()
 
     @staticmethod
     async def _bad_request_reason(response: httpx2.Response) -> str:
@@ -966,12 +990,15 @@ class EBISearchClient:
 
     # ---------- Cache ----------
 
-    def _cache_get(self, key: Hashable) -> Any:
+    def _cache_get(self, key: Hashable, ttl_seconds: int | None = None) -> Any:
+        """A cached answer younger than `ttl_seconds` (default CACHE_TTL_SECONDS)."""
         stored = self._cache.get(key)
         if stored is None:
             return None
         stored_at, value = stored
-        if time.monotonic() - stored_at > self._settings.cache_ttl_seconds:
+        if ttl_seconds is None:
+            ttl_seconds = self._settings.cache_ttl_seconds
+        if time.monotonic() - stored_at > ttl_seconds:
             del self._cache[key]
             return None
         return value

@@ -10,8 +10,9 @@ from mcp import Client
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
+from ebisearch_mcp.exceptions import ServerBusyError
 from ebisearch_mcp.server import create_server
-from ebisearch_mcp.tools.errors import CAUSE_KEY
+from ebisearch_mcp.tools.errors import CAUSE_KEY, tool_error
 
 pytestmark = pytest.mark.anyio
 
@@ -85,3 +86,14 @@ def test_the_server_answers_well_within_30_seconds() -> None:
 
     assert settings.tool_time_limit_seconds < 30
     assert settings.global_search_timeout_seconds <= settings.tool_time_limit_seconds
+
+
+def test_a_busy_answer_is_tagged_as_busy_not_as_ebi_searchs_fault() -> None:
+    # The server turned the request away to protect EBI Search: the load test
+    # counts this separately, never as EBI Search failing.
+    details: dict[str, Any] = {}
+    result = tool_error(ServerBusyError("Too many requests are waiting."), details)
+    assert result.is_error
+    assert result.meta == {CAUSE_KEY: "busy"}
+    assert details["cause"] == "busy"
+    assert "Try again in a moment." in result.content[0].text

@@ -2,18 +2,21 @@
 
 import asyncio
 import json
+import time
 from collections.abc import Callable
 from typing import Any
 
 import httpx2
 import pytest
 
+import ebisearch_mcp.client as client_module
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import (
     EBISearchTimeoutError,
     EBISearchUnavailableError,
     InvalidQueryError,
+    ServerBusyError,
     UnexpectedResponseError,
 )
 from ebisearch_mcp.models.cross_references import MENTIONS_NOTE, ONE_WAY_NOTE
@@ -346,25 +349,136 @@ async def test_incomplete_answers_are_not_cached(
     assert len(recorder.requests) == 2
 
 
-async def test_simultaneous_requests_are_limited(
+class InFlight:
+    """A slow fake EBI Search that counts the most requests it had at once,
+    separately for global searches and for everything else. Global searches
+    get `global_response`; entry requests get no entries."""
+
+    def __init__(self, global_response: Any = None, seconds: float = 0.01) -> None:
+        self.global_response = global_response
+        self.seconds = seconds
+        self.now = {"global": 0, "other": 0}
+        self.most = {"global": 0, "other": 0}
+        self.requests = 0
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        kind = "global" if request.url.path.rstrip("/").endswith("rest") else "other"
+        self.requests += 1
+        self.now[kind] += 1
+        self.most[kind] = max(self.most[kind], self.now[kind])
+        try:
+            await asyncio.sleep(self.seconds)
+        finally:
+            self.now[kind] -= 1
+        if kind == "global":
+            return httpx2.Response(200, json=self.global_response)
+        return httpx2.Response(200, json={"entries": []})
+
+
+async def test_simultaneous_requests_are_limited(fake_ebi: FakeEBI) -> None:
+    ebi = InFlight()
+
+    async with fake_ebi(ebi, max_concurrent_requests=2) as client:
+        await asyncio.gather(
+            *(client.get_entries("uniprot", [f"P{n}"]) for n in range(6))
+        )
+
+    assert ebi.most["other"] == 2
+
+
+async def test_global_searches_have_their_own_lower_limit(
     fake_ebi: FakeEBI, brca1_response: Any
 ) -> None:
-    in_flight = 0
-    most_at_once = 0
+    ebi = InFlight(brca1_response)
 
-    async def slow(request: httpx2.Request) -> httpx2.Response:
-        nonlocal in_flight, most_at_once
-        in_flight += 1
-        most_at_once = max(most_at_once, in_flight)
-        await asyncio.sleep(0.01)
-        in_flight -= 1
-        return httpx2.Response(200, json=brca1_response)
-
-    async with fake_ebi(slow, max_concurrent_requests=2) as client:
+    async with fake_ebi(
+        ebi, max_concurrent_requests=10, max_concurrent_global_searches=2
+    ) as client:
         await client.catalogue()
         await asyncio.gather(*(client.global_search(f"query {n}") for n in range(6)))
 
-    assert most_at_once == 2
+    assert ebi.most["global"] == 2
+
+
+async def test_global_searches_do_not_hold_up_other_requests(
+    fake_ebi: FakeEBI, brca1_response: Any
+) -> None:
+    # One slow global search fills its own limit; an entry request still goes
+    # at once, through the other limit.
+    ebi = InFlight(brca1_response, seconds=0.2)
+
+    async with fake_ebi(ebi, max_concurrent_global_searches=1) as client:
+        await client.catalogue()
+        searching = asyncio.ensure_future(client.global_search("brca1"))
+        await asyncio.sleep(0.01)
+        started = time.monotonic()
+        await client.get_entries("uniprot", ["P38398"])
+        waited = time.monotonic() - started
+        await searching
+
+    assert waited < 0.3
+    assert ebi.most == {"global": 1, "other": 1}
+
+
+async def test_a_request_that_would_wait_too_long_is_answered_busy_at_once(
+    fake_ebi: FakeEBI,
+) -> None:
+    ebi = InFlight(seconds=0.5)
+
+    async with fake_ebi(
+        ebi, max_concurrent_requests=1, max_queue_wait_seconds=0.05
+    ) as client:
+        first = asyncio.ensure_future(client.get_entries("uniprot", ["P1"]))
+        await asyncio.sleep(0.01)
+        started = time.monotonic()
+        with pytest.raises(ServerBusyError, match="not sent"):
+            await client.get_entries("uniprot", ["P2"])
+        waited = time.monotonic() - started
+        await first
+
+    assert waited < 0.2
+    # Not sent, and not retried: retrying would only queue again.
+    assert ebi.requests == 1
+
+
+async def test_a_busy_global_search_lists_every_domain_without_counts(
+    fake_ebi: FakeEBI, brca1_response: Any
+) -> None:
+    ebi = InFlight(brca1_response, seconds=0.5)
+
+    async with fake_ebi(
+        ebi, max_concurrent_global_searches=1, max_queue_wait_seconds=0.05
+    ) as client:
+        await client.catalogue()
+        first = asyncio.ensure_future(client.global_search("brca1"))
+        await asyncio.sleep(0.01)
+        busy = await client.global_search("tp53")
+        await first
+
+    # As when EBI Search itself cannot count: the AI can still choose domains.
+    assert busy.counts_available is False
+    assert ebi.requests == 1
+
+
+async def test_global_search_counts_are_kept_longer_than_other_answers(
+    fake_ebi: FakeEBI, brca1_response: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ebi = InFlight(brca1_response, seconds=0)
+    clock = [1000.0]
+    monkeypatch.setattr(client_module.time, "monotonic", lambda: clock[0])
+
+    async with fake_ebi(
+        ebi, cache_ttl_seconds=60, global_search_cache_ttl_seconds=21_600
+    ) as client:
+        await client.catalogue()
+        await client.global_search("brca1")
+        await client.get_entries("uniprot", ["P38398"])
+        clock[0] += 3600  # an hour later
+        await client.global_search("brca1")
+        await client.get_entries("uniprot", ["P38398"])
+
+    # The count came from the cache; the entry was asked for again.
+    assert ebi.requests == 3
 
 
 async def test_waiting_for_a_turn_is_timed_apart_from_ebi_search(
@@ -380,7 +494,7 @@ async def test_waiting_for_a_turn_is_timed_apart_from_ebi_search(
             await client.global_search(query)
             return call_timing()
 
-    async with fake_ebi(slow, max_concurrent_requests=1) as client:
+    async with fake_ebi(slow, max_concurrent_global_searches=1) as client:
         await client.catalogue()
         first, second = await asyncio.gather(
             timed_search(client, "brca1"), timed_search(client, "tp53")

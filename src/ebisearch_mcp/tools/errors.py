@@ -3,7 +3,7 @@
 The cause is machine-readable, in the result's `_meta` under CAUSE_KEY, so
 whoever reads a result (the benchmarks, monitoring) never has to guess from
 the wording whose fault a failure was: EBI Search's, the request's or this
-server's (see EBISearchError.cause).
+server's, or that the server was busy (see EBISearchError.cause).
 """
 
 from typing import Any
@@ -19,6 +19,7 @@ _ADVICE = {
     "request": "Please adjust the {what} and try again.",
     "ebi_search": "EBI Search may be busy; try again in a moment.",
     "server": "This is a problem on the server side, not with the {what}.",
+    "busy": "Try again in a moment.",
 }
 
 

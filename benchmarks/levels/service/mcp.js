@@ -16,6 +16,8 @@ export const PARTS = ["total", "ebi_search", "queue", "our_server", "network"];
 // (`_meta["ebisearch-mcp/cause"]`, see tools/errors.py), so this is read, not
 // guessed. A request that ended without a reply from our server is "no_reply":
 // recorded as such, with no cause guessed, and never counted as our tool failing.
+// A request our server turned away because too many were waiting for EBI Search
+// is "busy": the server protecting EBI Search, not a failure.
 const CAUSE_KEY = "ebisearch-mcp/cause";
 // No reply from our server: the connection failed (status 0), or a gateway or
 // proxy in between answered instead (HTTP's 502, 503 and 504). Our own server
@@ -30,8 +32,8 @@ const EBI_SEARCH_FAILURES = [
 ];
 
 // Calls one tool, exactly as an AI app does. Returns the request's time in
-// parts (null where unknown), who failed if it failed ("ebi_search", "no_reply"
-// or "ours"; null if it did not), and the tool's answer.
+// parts (null where unknown), who failed if it failed ("ebi_search", "no_reply",
+// "busy" or "ours"; null if it did not), and the tool's answer.
 export function callTool(url, name, args) {
   const response = http.post(
     url,
@@ -84,10 +86,10 @@ export function callTool(url, name, args) {
   };
 }
 
-// "ebi_search" or "ours" for a failed tool call (no result at all: ours).
+// "ebi_search", "busy" or "ours" for a failed tool call (no result at all: ours).
 function whoseFault(result) {
   const cause = result && result._meta && result._meta[CAUSE_KEY];
-  if (cause) return cause === "ebi_search" ? "ebi_search" : "ours";
+  if (cause) return cause === "ebi_search" || cause === "busy" ? cause : "ours";
   const text = JSON.stringify(result || "");
   return EBI_SEARCH_FAILURES.some((failure) => text.includes(failure)) ? "ebi_search" : "ours";
 }

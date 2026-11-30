@@ -48,6 +48,8 @@ _EBI_UNAVAILABLE = (
     "EBI Search did not answer in time",
     "EBI Search could not be reached",
     "EBI Search is receiving too many requests",
+    # Our server turned the request away because too many were waiting.
+    "Too many requests are waiting for EBI Search",
 )
 
 
