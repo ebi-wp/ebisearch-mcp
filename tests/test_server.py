@@ -1,11 +1,14 @@
 """Tests for the MCP server itself: startup, identity, health check and HTTP app."""
 
+import asyncio
+import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
 import httpx2
 import pytest
 from mcp import Client
+from starlette.types import Message
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
@@ -181,3 +184,69 @@ async def test_mcp_clients_can_connect(fake_ebi: FakeEBI) -> None:
 
 def test_each_call_creates_an_independent_server() -> None:
     assert create_server(Settings()) is not create_server(Settings())
+
+
+async def test_work_stops_when_the_caller_hangs_up(fake_ebi: FakeEBI) -> None:
+    # Two domains, one request at a time: the second waits for the first.
+    asked: list[str] = []
+    first_asked = asyncio.Event()
+
+    async def slow(request: httpx2.Request) -> httpx2.Response:
+        asked.append(request.url.path)
+        first_asked.set()
+        await asyncio.sleep(5)
+        return httpx2.Response(200, json={"hitCount": 0, "entries": []})
+
+    settings = Settings(max_concurrent_requests=1)
+    app = create_http_app(settings, client=fake_ebi(slow, max_concurrent_requests=1))
+    call = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": "ebisearch_multi_search",
+            "arguments": {"query": "brca1", "domains": ["uniprot", "pdbe"]},
+        },
+    }
+    to_read = [{"type": "http.request", "body": json.dumps(call).encode()}]
+    hung_up = asyncio.Event()
+    answer: list[Message] = []
+
+    async def receive() -> Message:
+        if to_read:
+            return to_read.pop(0)
+        await hung_up.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: Message) -> None:
+        answer.append(message)
+
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": "/mcp",
+        "raw_path": b"/mcp",
+        "root_path": "",
+        "query_string": b"",
+        "headers": [
+            (b"host", b"localhost:8000"),
+            *((k.lower().encode(), v.encode()) for k, v in MCP_HEADERS.items()),
+        ],
+        "client": ("127.0.0.1", 50000),
+        "server": ("localhost", 8000),
+    }
+
+    async with app.router.lifespan_context(app):
+        request = asyncio.ensure_future(app(scope, receive, send))
+        await asyncio.wait_for(first_asked.wait(), timeout=1)
+        hung_up.set()
+        # The request ends at once, instead of after the 5-second search.
+        await asyncio.wait_for(request, timeout=1)
+        await asyncio.sleep(0.1)
+
+    # The second domain was never asked, and nobody was left to answer.
+    assert len(asked) == 1
+    assert answer == []

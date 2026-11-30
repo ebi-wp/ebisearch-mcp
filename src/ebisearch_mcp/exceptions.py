@@ -8,8 +8,9 @@ results pass it on, so a failure is never blamed on the wrong side.
 from typing import ClassVar, Literal
 
 # "ebi_search": EBI Search failed or was too slow; "request": the request was
-# invalid; "server": this server could not handle EBI Search's answer.
-Cause = Literal["ebi_search", "request", "server"]
+# invalid; "server": this server could not handle EBI Search's answer; "busy":
+# this server turned the request away to protect EBI Search.
+Cause = Literal["ebi_search", "request", "server", "busy"]
 
 
 class EBISearchError(Exception):
@@ -28,6 +29,12 @@ class EBISearchUnavailableError(EBISearchError):
     """EBI Search could not be reached, had a server error or was too slow."""
 
     cause: ClassVar[Cause] = "ebi_search"
+
+
+class ServerBusyError(EBISearchUnavailableError):
+    """Too many requests were waiting for EBI Search, so this one was not sent."""
+
+    cause: ClassVar[Cause] = "busy"
 
 
 class EBISearchTimeoutError(EBISearchUnavailableError):

@@ -4,7 +4,9 @@ This is the only module that sets up MCP itself. Everything about talking to
 EBI Search lives in client.py.
 """
 
+import asyncio
 import html
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -13,13 +15,15 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.models.source import EBI_SEARCH_URL, EBI_TERMS_OF_USE_URL
 from ebisearch_mcp.observability import VERSION
 from ebisearch_mcp.tools import register_tools
+
+logger = logging.getLogger(__name__)
 
 SERVER_NAME = "ebi-search"
 
@@ -116,6 +120,60 @@ class BrowserPage:
         await self._app(scope, receive, send)
 
 
+class StopWhenCallerLeaves:
+    """Stops working on a request when its caller hangs up before the answer.
+
+    The MCP library otherwise carries on: in the SEAR-41 load test, the server
+    kept asking EBI Search for 2 minutes for callers that had gone. Only for
+    POST requests, which the library reads whole before working on them;
+    after that, the web server's next message can only be that the caller
+    has gone. Once the answer has started, it is left to finish.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self._app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] != "POST":
+            await self._app(scope, receive, send)
+            return
+
+        request_read = asyncio.Event()
+        answering = False
+        caller_left = False
+
+        async def read_request() -> Message:
+            message = await receive()
+            if message["type"] != "http.request" or not message.get("more_body"):
+                request_read.set()
+            return message
+
+        async def send_answer(message: Message) -> None:
+            nonlocal answering
+            answering = True
+            await send(message)
+
+        work = asyncio.ensure_future(self._app(scope, read_request, send_answer))
+
+        async def watch_caller() -> None:
+            nonlocal caller_left
+            await request_read.wait()
+            message = await receive()
+            if message["type"] == "http.disconnect" and not answering:
+                caller_left = True
+                work.cancel()
+
+        watcher = asyncio.ensure_future(watch_caller())
+        try:
+            await work
+        except asyncio.CancelledError:
+            if not caller_left:
+                raise
+            logger.info("caller hung up before the answer; stopped working on it")
+        finally:
+            watcher.cancel()
+
+
 def create_server(
     settings: Settings, client: EBISearchClient | None = None
 ) -> MCPServer:
@@ -180,4 +238,5 @@ def create_http_app(
         host=settings.host,
     )
     app.add_middleware(BrowserPage, mcp_path=settings.mcp_path)
+    app.add_middleware(StopWhenCallerLeaves)
     return app

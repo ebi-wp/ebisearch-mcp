@@ -48,9 +48,19 @@ class Settings(BaseSettings):
     http_retries: int = Field(default=1, ge=0, le=3)
     retry_delay_seconds: float = Field(default=1.0, ge=0, le=30)
     max_concurrent_requests: int = Field(default=10, ge=1, le=100)
+    # Global search counts across every domain: the heaviest request. The
+    # SEAR-41 load test showed EBI Search slowing down for everyone with 10 of
+    # ours at once, so fewer run at once, separately from other requests.
+    max_concurrent_global_searches: int = Field(default=3, ge=1, le=100)
+    # A request that would wait longer than this for its turn is answered
+    # "busy" at once, instead of waiting until the caller gives up.
+    max_queue_wait_seconds: float = Field(default=10.0, gt=0, le=120)
     max_query_length: int = Field(default=500, ge=1)
     max_response_bytes: int = Field(default=1_000_000, ge=1)
     cache_ttl_seconds: int = Field(default=60, ge=0)
+    # Global search counts only change when EBI Search's data is updated, so
+    # they are kept longer. CACHE_TTL_SECONDS=0 still turns all caching off.
+    global_search_cache_ttl_seconds: int = Field(default=21_600, ge=0)
 
     # Domain catalogue (names and descriptions of EBI Search domains)
     catalogue_ttl_seconds: int = Field(default=86_400, ge=0)

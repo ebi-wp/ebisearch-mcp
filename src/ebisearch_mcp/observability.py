@@ -5,6 +5,7 @@ version, so logs from dev, test and prod stay distinguishable. stderr is used
 because stdout carries the MCP messages themselves in stdio mode.
 """
 
+import asyncio
 import json
 import logging
 import sys
@@ -182,6 +183,10 @@ def log_tool_call(tool: str, **arguments: Any) -> Iterator[dict[str, Any]]:
     try:
         yield details
         outcome = details.pop("outcome", outcome)
+    except asyncio.CancelledError:
+        # The caller hung up before the answer (see server.StopWhenCallerLeaves).
+        outcome = "cancelled"
+        raise
     except Exception as exc:
         outcome = "error"
         details["error_type"] = type(exc).__name__

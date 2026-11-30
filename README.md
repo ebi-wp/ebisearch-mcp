@@ -89,9 +89,12 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `HTTP_RETRIES`            | `1`                                         | Retries after a timeout, server error or "too many requests" |
 | `RETRY_DELAY_SECONDS`     | `1`                                         | Pause before a retry                                |
 | `MAX_CONCURRENT_REQUESTS` | `10`                                        | Limit on simultaneous calls to EBI Search           |
+| `MAX_CONCURRENT_GLOBAL_SEARCHES` | `3`                                  | Separate, lower limit for global searches, the heaviest calls |
+| `MAX_QUEUE_WAIT_SECONDS`  | `10`                                        | A call that would wait longer for its turn gets a "busy" answer at once |
 | `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
 | `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
 | `CACHE_TTL_SECONDS`       | `60`                                        | How long identical answers are reused (`0` = off)   |
+| `GLOBAL_SEARCH_CACHE_TTL_SECONDS` | `21600`                             | How long global search counts are reused (6 hours) |
 | `CATALOGUE_TTL_SECONDS`   | `86400`                                     | How long the list of domains (names, descriptions, fields) is reused |
 | `CATALOGUE_MAX_BYTES`     | `10000000`                                  | Largest domain list accepted (it is several MB)   |
 | `MULTI_SEARCH_MAX_DOMAINS` | `10`                                     | Most domains per multi-search                     |
@@ -205,7 +208,8 @@ it.
 Every tool's answer says how long the server took, how much of that it waited for EBI
 Search and how much it waited in its own queue for a turn to ask EBI Search
 (`source.timing`), so each time is split into parts: `ebi_search`, `queue` (the server
-was busy: at most `MAX_CONCURRENT_REQUESTS` requests go to EBI Search at once),
+was busy: at most `MAX_CONCURRENT_REQUESTS` requests, and separately
+`MAX_CONCURRENT_GLOBAL_SEARCHES` global searches, go to EBI Search at once),
 `our_server` (the server's own work) and `network` (the rest: the network, the Traffic
 Manager and the cluster). A slow EBI Search therefore shows up in `ebi_search` only,
 never as a slow server, and a busy server in `queue`, never as a slow EBI Search.
@@ -250,10 +254,13 @@ each copy of the server sends it at most `MAX_CONCURRENT_REQUESTS` (10) requests
 That does not make the load small: in the 19-20 Nov 2026 runs, EBI Search slowed down
 for its other users while the test ran (in Kibana, 13-14% of their requests took over
 10 seconds, against none just before), with only about 2 of our requests a second
-getting through. Check Kibana while it runs. It stops by itself within seconds once 100
-requests have failed, whatever failed, so it never keeps adding load to something
-already broken. Ctrl+C
-stops it at once. From the project folder:
+getting through. So each copy of the server now also sends at most
+`MAX_CONCURRENT_GLOBAL_SEARCHES` (3) global searches at once, and a request that would
+wait longer than `MAX_QUEUE_WAIT_SECONDS` (10) for its turn gets a quick "busy" answer
+instead. Busy answers are counted as `busy`, not as failures: they are the server
+protecting EBI Search. Check Kibana while it runs. It stops by itself within seconds
+once 100 requests have failed, whatever failed ("busy" answers do not count), so it
+never keeps adding load to something already broken. Ctrl+C stops it at once. From the project folder:
 
 ```bash
 mkdir -p benchmarks/levels/service/results/local
