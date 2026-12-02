@@ -48,21 +48,46 @@ The server listens on `http://127.0.0.1:8000`:
 
 | Path      | Purpose                         |
 |-----------|---------------------------------|
-| `/mcp`    | MCP endpoint for AI clients     |
+| `/mcp`    | MCP endpoint for MCP apps       |
 | `/mcp/health` | Health check (used by Kubernetes) |
 
-### Connecting an AI client
+### Connecting an MCP app
 
-Claude Code, running the server locally over stdio:
-
-```
-claude mcp add ebi-search -e TRANSPORT=stdio -- uv --directory /path/to/ebisearch-mcp run ebisearch-mcp
-```
-
-Or, with the server already running over HTTP:
+The server is live at:
 
 ```
-claude mcp add --transport http ebi-search http://127.0.0.1:8000/mcp
+https://www.ebi.ac.uk/ebisearch/mcp
+```
+
+Any MCP app (client) can use it as a remote server with the **Streamable HTTP**
+transport; no account or key is needed. Most apps take a JSON block like this in
+their MCP settings (the exact key names, e.g. `mcpServers` or `servers`, and whether
+a `"type": "http"` line is needed, vary between apps; see the app's documentation):
+
+```json
+{
+  "mcpServers": {
+    "ebi-search": {
+      "url": "https://www.ebi.ac.uk/ebisearch/mcp"
+    }
+  }
+}
+```
+
+To use a copy running on your own computer instead, either point the app at it while
+it runs over HTTP (`"url": "http://127.0.0.1:8000/mcp"`), or let the app start it
+over stdio:
+
+```json
+{
+  "mcpServers": {
+    "ebi-search": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/ebisearch-mcp", "run", "ebisearch-mcp"],
+      "env": { "TRANSPORT": "stdio" }
+    }
+  }
+}
 ```
 
 ### Running in Docker

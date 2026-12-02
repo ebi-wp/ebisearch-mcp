@@ -14,6 +14,9 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- README: how to connect any MCP app, with the live address and the usual JSON
+  config block, instead of one app's commands; and `CITATION.cff`, saying how to cite
+  this server and EBI Search (WG guidelines checklist).
 - `ebisearch_get_instructions`: how to use the tools, as a tool, for AI apps that
   ignore the server's instructions; with a domain, also the fields it can be
   searched by and what each means (WG guidelines §4.3).

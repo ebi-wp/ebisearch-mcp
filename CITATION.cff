@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: >-
+  If you use this software, please cite it as below. For data found with it, please
+  also cite EBI Search (the reference below). The server version used is in every
+  answer, under source.server_version.
+title: "ebisearch-mcp: an MCP server for EBI Search"
+type: software
+authors:
+  - given-names: Winifred
+    family-names: Esomonu
+    affiliation: EMBL's European Bioinformatics Institute (EMBL-EBI)
+abstract: >-
+  An MCP (Model Context Protocol) server that gives AI apps access to EMBL-EBI's
+  biological databases through EBI Search: finding which databases have results,
+  searching chosen databases, reading whole entries and following links between
+  them. It follows the EMBL-EBI MCP Guidelines Working Group recommendations.
+url: "https://www.ebi.ac.uk/ebisearch/mcp"
+repository-code: "https://gitlab.ebi.ac.uk/ebi-wp/ebisearch-mcp"
+keywords:
+  - MCP
+  - Model Context Protocol
+  - EBI Search
+  - EMBL-EBI
+  - bioinformatics
+  - search
+references:
+  - type: article
+    title: "EBI Search: providing discovery tools for biological metadata in 2025"
+    authors:
+      - family-names: Pearce
+        given-names: M.
+      - family-names: Basutkar
+        given-names: P.
+      - family-names: Neto
+        given-names: R. C. J.
+      - family-names: Subramoniam
+        given-names: V. V.
+      - family-names: Neis
+        given-names: K.
+      - family-names: Tutis
+        given-names: I.
+      - family-names: Hermjakob
+        given-names: H.
+    journal: Nucleic Acids Research
+    year: 2025
+    doi: 10.1093/nar/gkaf359
