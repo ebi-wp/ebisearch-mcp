@@ -19,6 +19,7 @@ from importlib.metadata import version
 from typing import Any, NamedTuple
 
 from ebisearch_mcp.config import Settings
+from ebisearch_mcp.helpers.query import query_fields
 
 VERSION = version("ebisearch-mcp")
 
@@ -82,6 +83,10 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(entry, default=str)
 
 
+# Loggers whose routine messages would contain search text.
+_QUIET_LOGGERS = ("httpx2", "httpcore2")
+
+
 def setup_logging(settings: Settings) -> None:
     """Send all logs, including the MCP SDK's own, to stderr as JSON.
 
@@ -90,6 +95,11 @@ def setup_logging(settings: Settings) -> None:
     handler = logging.StreamHandler(sys.stderr)
     handler.setFormatter(JsonFormatter(settings.environment))
     logging.basicConfig(level=settings.log_level, handlers=[handler], force=True)
+    # The HTTP library logs the address of every request to EBI Search, which
+    # contains the search text, and that can contain people's names (guidelines
+    # §9.4). Only its warnings and errors are logged, at any log level.
+    for name in _QUIET_LOGGERS:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 @contextmanager
@@ -169,12 +179,27 @@ def outcome_of(succeeded: int, failed: int) -> str:
     return "partial" if succeeded else "failed"
 
 
+def loggable(arguments: dict[str, Any]) -> dict[str, Any]:
+    """A tool call's arguments, safe to log: the search text is replaced by its
+    length and the field names it uses, as it can contain people's names
+    (guidelines §9.4: no personal data in logs). IDs and domains are kept."""
+    safe = dict(arguments)
+    query = safe.pop("query", None)
+    if isinstance(query, str):
+        return {"query_length": len(query), "query_fields": query_fields(query), **safe}
+    if query is not None:
+        safe["query_length"] = None  # not text: wrong input, never logged either
+    return safe
+
+
 @contextmanager
 def log_tool_call(tool: str, **arguments: Any) -> Iterator[dict[str, Any]]:
     """Log one line per tool call: what was asked, the outcome and how long it took.
 
     The tool can add details about its result to the dictionary it receives,
-    and set "outcome" there (see `outcome_of`) when parts of the call failed.
+    and set "outcome" there (see `outcome_of`) when parts of the call failed,
+    or "arguments" when they could not be passed as keywords. The arguments are
+    logged without the search text (see `loggable`).
     """
     details: dict[str, Any] = {}
     outcome = "success"
@@ -194,12 +219,13 @@ def log_tool_call(tool: str, **arguments: Any) -> Iterator[dict[str, Any]]:
     finally:
         timing = call_timing()
         _TOOL_CALL.reset(token)
+        logged = loggable(details.pop("arguments", arguments))
         logger.log(
             logging.INFO if outcome == "success" else logging.WARNING,
             "tool call",
             extra={
                 "tool": tool,
-                "arguments": arguments,
+                "arguments": logged,
                 "outcome": outcome,
                 "duration_ms": round((time.perf_counter() - start) * 1000, 1),
                 "ebi_search_ms": timing.ebi_search_ms,

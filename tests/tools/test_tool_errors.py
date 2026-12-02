@@ -1,6 +1,7 @@
 """Every failure says whose fault it was, machine-readably, so the benchmarks
 never blame this server for EBI Search being down or slow."""
 
+import logging
 from collections.abc import Callable
 from typing import Any
 
@@ -160,3 +161,18 @@ async def test_an_unknown_tool_gets_an_error_with_a_code(fake_ebi: FakeEBI) -> N
     assert result.meta[CAUSE_KEY] == "request"
     assert result.meta[CODE_KEY] == "unknown_tool"
     assert "ebisearch_global_search" in result.content[0].text
+
+
+async def test_wrong_input_is_logged_without_the_search_text(
+    fake_ebi: FakeEBI, caplog: pytest.LogCaptureFixture
+) -> None:
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        await call(
+            fake_ebi(),
+            "ebisearch_multi_search",
+            {"query": "Henning Hermjakob", "domains": "europepmc"},
+        )
+
+    [record] = [r for r in caplog.records if r.getMessage() == "tool call"]
+    assert record.arguments["query_length"] == 17
+    assert "query" not in record.arguments

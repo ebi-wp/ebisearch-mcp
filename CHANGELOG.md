@@ -33,6 +33,10 @@ benchmarks, CI and deployment are listed too, for the team.
   return, and which of the 64 domains get a prefixed ID (CURIE) (WG guidelines §10.1).
 
 ### Changed
+- The server's logs no longer contain the search text, which can include people's
+  names: each call's log line has only its length and the search fields it names,
+  and the HTTP library no longer logs the address of each request to EBI Search
+  (which contains the search text) (WG guidelines §9.4).
 - **Calls where nothing worked are now errors**, not empty answers (WG guidelines
   §6): `ebisearch_multi_search` when every domain failed, and
   `ebisearch_get_cross_references` when every entry failed (code `all_failed`);

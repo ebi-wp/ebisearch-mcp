@@ -116,6 +116,6 @@ async def test_every_call_is_logged(
 
     [record] = [r for r in caplog.records if r.getMessage() == "tool call"]
     assert record.tool == TOOL_NAME
-    assert record.arguments == {"query": "brca1"}
+    assert record.arguments == {"query_length": 5, "query_fields": []}
     assert record.outcome == "success"
     assert record.domains_with_hits > 0
