@@ -2,8 +2,12 @@
 # The test fails the run if any other scenario fails, or if one listed here
 # starts passing (then remove it from this list).
 server:
-  # Prompts, resources and their subscriptions: this server offers neither.
-  # These scenarios look for test prompts and resources of MCP's demo server.
+  # Prompts, resources and their subscriptions: this server offers neither,
+  # and does not claim to (guidelines §8.1), so it does not answer even the
+  # requests listing them. The other scenarios look for test prompts and
+  # resources of MCP's demo server.
+  - prompts-list
+  - resources-list
   - prompts-get-simple
   - prompts-get-with-args
   - prompts-get-embedded-resource

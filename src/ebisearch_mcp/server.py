@@ -212,7 +212,37 @@ def create_server(
         )
 
     register_tools(server, settings)
+    remove_unused_features(server)
     return server
+
+
+# What the MCP library offers on every server but this one does not have:
+# prompts, resources, and a stream announcing changes to them (and to the
+# tools, which never change here).
+UNUSED_FEATURES = (
+    "prompts/list",
+    "prompts/get",
+    "resources/list",
+    "resources/read",
+    "resources/templates/list",
+    "subscriptions/listen",
+)
+
+
+def remove_unused_features(server: MCPServer) -> None:
+    """Stop the server offering features it does not have.
+
+    The MCP library tells clients which features a server has from the
+    requests it answers, and it answers these for every server. Left in, the
+    server would claim prompts, resources and change notifications it does
+    not have; the guidelines (§8.1) require it to describe itself accurately.
+    The library has no setting for this, so its request table is changed
+    directly: test_the_server_only_says_it_offers_tools fails if an update
+    of the library changes how this works.
+    """
+    handlers = server._lowlevel_server._request_handlers
+    for method in UNUSED_FEATURES:
+        handlers.pop(method, None)
 
 
 def create_http_app(
