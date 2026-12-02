@@ -25,6 +25,8 @@ EBI's side are retried automatically.
 
 Which ID forms the tools accept and return, including the prefixed IDs (CURIEs)
 such as `uniprot:P42212`, is listed in [docs/identifiers.md](docs/identifiers.md).
+What the server depends on, who runs each part, and how EBI Search is protected is
+in [docs/dependencies.md](docs/dependencies.md).
 What each tool returns when nothing matches, when IDs do not exist, and when part
 or all of a call fails, is in [docs/outcomes.md](docs/outcomes.md).
 

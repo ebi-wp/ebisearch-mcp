@@ -14,6 +14,9 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- [docs/dependencies.md](docs/dependencies.md): what the server depends on and who
+  runs each part, and how EBI Search is protected, including the known gap (no known
+  limit on calls straight to the EBI Search API) (WG guidelines §9.3, §9.5).
 - A limit of 30 tool calls a minute for each caller (internet address); the next
   call gets the error `rate_limited` saying how many seconds to wait. Our own test
   machines can be exempted, and dev has no limit. Every call from one address goes
