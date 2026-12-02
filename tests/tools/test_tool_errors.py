@@ -8,11 +8,12 @@ import httpx2
 import pytest
 from mcp import Client
 
+from ebisearch_mcp import exceptions
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
-from ebisearch_mcp.exceptions import ServerBusyError
+from ebisearch_mcp.exceptions import EBISearchError, ServerBusyError
 from ebisearch_mcp.server import create_server
-from ebisearch_mcp.tools.errors import CAUSE_KEY, tool_error
+from ebisearch_mcp.tools.errors import CAUSE_KEY, CODE_KEY, tool_error
 
 pytestmark = pytest.mark.anyio
 
@@ -43,6 +44,7 @@ async def test_ebi_search_being_down_is_tagged_as_its_fault(
 
     assert result.is_error is True
     assert result.meta[CAUSE_KEY] == "ebi_search"
+    assert result.meta[CODE_KEY] == "ebi_search_unavailable"
     assert "try again in a moment" in result.content[0].text
 
 
@@ -61,6 +63,7 @@ async def test_an_invalid_request_is_tagged_as_the_requests_fault(
 
     assert result.is_error is True
     assert result.meta[CAUSE_KEY] == "request"
+    assert result.meta[CODE_KEY] == "invalid_request"
 
 
 async def test_each_failed_domain_says_whose_fault_it_was(fake_ebi: FakeEBI) -> None:
@@ -94,6 +97,64 @@ def test_a_busy_answer_is_tagged_as_busy_not_as_ebi_searchs_fault() -> None:
     details: dict[str, Any] = {}
     result = tool_error(ServerBusyError("Too many requests are waiting."), details)
     assert result.is_error
-    assert result.meta == {CAUSE_KEY: "busy"}
+    assert result.meta == {CAUSE_KEY: "busy", CODE_KEY: "server_busy"}
     assert details["cause"] == "busy"
     assert "Try again in a moment." in result.content[0].text
+
+
+def test_every_kind_of_failure_has_its_own_stable_code() -> None:
+    # The guidelines (§6) require a stable, machine-readable code on every
+    # error. Clients may act on these codes, so renaming one is a breaking
+    # change: this list makes any change deliberate.
+    kinds = [
+        value
+        for value in vars(exceptions).values()
+        if isinstance(value, type) and issubclass(value, EBISearchError)
+    ]
+
+    assert {kind.__name__: kind.code for kind in kinds} == {
+        "EBISearchError": "server_error",
+        "InvalidQueryError": "invalid_request",
+        "InvalidArgumentsError": "invalid_arguments",
+        "UnknownToolError": "unknown_tool",
+        "EBISearchUnavailableError": "ebi_search_unavailable",
+        "ServerBusyError": "server_busy",
+        "EBISearchTimeoutError": "ebi_search_timeout",
+        "UnexpectedResponseError": "unexpected_response",
+        "ResponseTooLargeError": "response_too_large",
+    }
+
+
+@pytest.mark.parametrize(
+    ("arguments", "field"),
+    [
+        (
+            {"query": "gfp", "domains": ["uniprot"], "entries_per_domain": "lots"},
+            "entries_per_domain",
+        ),
+        ({"domains": ["uniprot"]}, "query"),
+    ],
+)
+async def test_wrong_input_gets_a_clear_error_with_a_code(
+    fake_ebi: FakeEBI, arguments: dict[str, Any], field: str
+) -> None:
+    result = await call(fake_ebi(), "ebisearch_multi_search", arguments)
+
+    text = result.content[0].text
+    assert result.is_error is True
+    assert result.meta[CAUSE_KEY] == "request"
+    assert result.meta[CODE_KEY] == "invalid_arguments"
+    assert f"`{field}`" in text
+    assert "Please adjust the request and try again." in text
+    # Only what the caller needs: no library names or links.
+    assert "pydantic" not in text
+    assert "Arguments" not in text
+
+
+async def test_an_unknown_tool_gets_an_error_with_a_code(fake_ebi: FakeEBI) -> None:
+    result = await call(fake_ebi(), "ebisearch_no_such_tool", {})
+
+    assert result.is_error is True
+    assert result.meta[CAUSE_KEY] == "request"
+    assert result.meta[CODE_KEY] == "unknown_tool"
+    assert "ebisearch_global_search" in result.content[0].text

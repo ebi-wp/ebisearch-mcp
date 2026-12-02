@@ -12,38 +12,66 @@ from typing import ClassVar, Literal
 # this server turned the request away to protect EBI Search.
 Cause = Literal["ebi_search", "request", "server", "busy"]
 
+# Each kind of problem also has its own `code`, stable and machine-readable
+# (guidelines §6), more precise than the cause. Clients may act on the codes,
+# so changing one is a breaking change.
+
 
 class EBISearchError(Exception):
     """Something went wrong with an EBI Search request."""
 
     cause: ClassVar[Cause] = "server"
+    code: ClassVar[str] = "server_error"
 
 
 class InvalidQueryError(EBISearchError):
     """The search text is empty, too long, or rejected by EBI Search."""
 
     cause: ClassVar[Cause] = "request"
+    code: ClassVar[str] = "invalid_request"
+
+
+class InvalidArgumentsError(EBISearchError):
+    """A tool was called with arguments that do not fit its input schema."""
+
+    cause: ClassVar[Cause] = "request"
+    code: ClassVar[str] = "invalid_arguments"
+
+
+class UnknownToolError(EBISearchError):
+    """A tool was called that this server does not have."""
+
+    cause: ClassVar[Cause] = "request"
+    code: ClassVar[str] = "unknown_tool"
 
 
 class EBISearchUnavailableError(EBISearchError):
     """EBI Search could not be reached, had a server error or was too slow."""
 
     cause: ClassVar[Cause] = "ebi_search"
+    code: ClassVar[str] = "ebi_search_unavailable"
 
 
 class ServerBusyError(EBISearchUnavailableError):
     """Too many requests were waiting for EBI Search, so this one was not sent."""
 
     cause: ClassVar[Cause] = "busy"
+    code: ClassVar[str] = "server_busy"
 
 
 class EBISearchTimeoutError(EBISearchUnavailableError):
     """EBI Search did not answer in time."""
 
+    code: ClassVar[str] = "ebi_search_timeout"
+
 
 class UnexpectedResponseError(EBISearchError):
     """EBI Search answered, but not in the expected format or size."""
 
+    code: ClassVar[str] = "unexpected_response"
+
 
 class ResponseTooLargeError(UnexpectedResponseError):
     """EBI Search's answer was larger than allowed."""
+
+    code: ClassVar[str] = "response_too_large"

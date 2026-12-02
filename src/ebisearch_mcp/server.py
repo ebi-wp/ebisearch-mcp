@@ -9,9 +9,14 @@ import html
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver.context import Context
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import CallToolResult, InputRequiredResult
+from pydantic import ValidationError
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
@@ -19,9 +24,15 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
+from ebisearch_mcp.exceptions import (
+    EBISearchError,
+    InvalidArgumentsError,
+    UnknownToolError,
+)
 from ebisearch_mcp.models.source import EBI_SEARCH_URL, EBI_TERMS_OF_USE_URL
-from ebisearch_mcp.observability import VERSION
+from ebisearch_mcp.observability import VERSION, log_tool_call
 from ebisearch_mcp.tools import register_tools
+from ebisearch_mcp.tools.errors import tool_error
 
 logger = logging.getLogger(__name__)
 
@@ -174,6 +185,61 @@ class StopWhenCallerLeaves:
             watcher.cancel()
 
 
+class EBISearchMCPServer(MCPServer):
+    """The MCP library's server, with clearer errors for calls that never reach
+    a tool: wrong arguments, an unknown tool, or a crash.
+
+    The library answers these with its own text (e.g. a pydantic error with a
+    web link) and no code. Here they get a short message, a cause and a code,
+    like every other failure (see tools/errors.py), and a log line.
+    """
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: Context[Any, Any] | None = None,
+    ) -> CallToolResult | InputRequiredResult:
+        try:
+            return await super().call_tool(name, arguments, context)
+        except UnexpectedToolError:
+            logger.exception("tool %r crashed", name)
+            problem: EBISearchError = EBISearchError(
+                f"Something went wrong in {name} on the server."
+            )
+        except ToolError as exc:
+            if isinstance(exc.__cause__, ValidationError):
+                problem = InvalidArgumentsError(
+                    invalid_arguments_message(name, exc.__cause__)
+                )
+            elif name not in {tool.name for tool in await self.list_tools()}:
+                tools = ", ".join(tool.name for tool in await self.list_tools())
+                problem = UnknownToolError(
+                    f"There is no tool called {name}. The tools are: {tools}."
+                )
+            else:
+                raise
+        # One log line, like any tool call. The arguments are added here, not
+        # as keywords, as the caller may have sent any names.
+        with log_tool_call(name) as details:
+            details["arguments"] = arguments
+            return tool_error(problem, details)
+
+
+def invalid_arguments_message(tool: str, error: ValidationError) -> str:
+    """What was wrong with each argument, naming it but not the library."""
+    problems = []
+    for item in error.errors():
+        field = ".".join(str(part) for part in item["loc"])
+        if item["type"] == "missing":
+            problems.append(f"`{field}` is required")
+        elif item["type"] == "extra_forbidden":
+            problems.append(f"`{field}` is not an argument of this tool")
+        else:
+            problems.append(f"`{field}`: {item['msg']}")
+    return f"Wrong arguments for {tool}: {'; '.join(problems)}."
+
+
 def create_server(
     settings: Settings, client: EBISearchClient | None = None
 ) -> MCPServer:
@@ -194,7 +260,7 @@ def create_server(
             shared_client.start_loading_catalogue()
             yield shared_client
 
-    server = MCPServer(
+    server = EBISearchMCPServer(
         SERVER_NAME,
         version=VERSION,
         instructions=INSTRUCTIONS,

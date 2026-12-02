@@ -301,7 +301,7 @@ being down never shows up as our server failing:
 | No reply | The call ended without a reply from our server, e.g. after about 30 s through www.ebi.ac.uk (cause not confirmed) | No |
 
 This is read, not guessed: every tool error carries its cause, machine-readably, in the
-result's `_meta` under `ebisearch-mcp/cause` (`ebi_search`, `request` or `server`), and so
+result's `_meta` under `ebisearch-mcp/cause` (`ebi_search`, `request`, `server` or `busy`), and so
 does every failed domain or entry in a partial answer (`cause`); see
 [`tools/errors.py`](src/ebisearch_mcp/tools/errors.py). The server answers within
 `TOOL_TIME_LIMIT_SECONDS` (25), well under the ~30 s after which calls through
@@ -310,6 +310,22 @@ www.ebi.ac.uk got no reply in the Nov 2026 runs, so its cause should always come
 server; a crash of the whole server would also end a call without a reply, so a run of
 "no reply" results is worth checking in the server's own log. Results saved before the
 cause tag are sorted by the same rules from what they recorded.
+
+Every tool error also carries a stable code, more precise than the cause, under
+`ebisearch-mcp/code` in `_meta` (guidelines §6). Clients may act on these codes, so
+renaming one is a breaking change:
+
+| Code | Cause | Meaning |
+|---|---|---|
+| `invalid_arguments` | `request` | The arguments do not fit the tool's input schema, e.g. a missing `query` |
+| `unknown_tool` | `request` | No tool has that name; the message lists the tools |
+| `invalid_request` | `request` | The arguments fit, but the request is invalid, e.g. an unknown domain or empty search |
+| `ebi_search_unavailable` | `ebi_search` | EBI Search could not be reached or had a server error |
+| `ebi_search_timeout` | `ebi_search` | EBI Search did not answer in time |
+| `server_busy` | `busy` | Too many requests were waiting for EBI Search, so this one was not sent |
+| `unexpected_response` | `server` | EBI Search's answer was not in the expected format |
+| `response_too_large` | `server` | EBI Search's answer was larger than allowed |
+| `server_error` | `server` | Something else went wrong on this server |
 
 ### Results kept by CI
 
