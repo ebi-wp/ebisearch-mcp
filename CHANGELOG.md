@@ -1,0 +1,239 @@
+# Changelog
+
+All notable changes to the ebi-search MCP server, newest first. Versions follow
+[Semantic Versioning](https://semver.org/): see "Branches, commits and versions" in
+the [README](README.md) for how each version number is chosen, and how to add to
+this file.
+
+Each version lists what changed under **Added**, **Changed**, **Fixed** and
+**Security**. Changes to tools are what clients and AI apps notice; changes to
+benchmarks, CI and deployment are listed too, for the team.
+
+## Unreleased
+
+### Added
+- Every tool error carries a stable code, e.g. `invalid_arguments` or
+  `ebi_search_timeout`, in `_meta` under `ebisearch-mcp/code` (WG guidelines §6).
+  The README lists all of them.
+
+### Changed
+- Calls with wrong arguments, or to a tool that does not exist, get a short, clear
+  message naming the argument (or listing the tools), instead of the MCP library's
+  raw text. These calls are now logged like any other.
+
+## 0.27.0 — 2026-12-02
+
+### Fixed
+- The server tells clients it offers only tools. It used to claim prompts, resources
+  and change notifications that it does not have (WG guidelines §8.1).
+
+### Added
+- Load test: a "real" level, the busiest hour seen in EBI Search's logs, which can
+  be run from GitLab instead of a laptop. The load test fails when too many global
+  searches come back without hit counts.
+
+### Security
+- Updated semver (used only by the agent benchmark tool) to fix a known weakness.
+
+## 0.26.0 — 2026-11-30
+
+### Added
+- Protection for EBI Search when the server is busy: at most 3 global searches at
+  once per server copy, a 10-second wait at most, then a quick "busy" answer.
+  Global search answers are kept for 6 hours. Work stops when the caller hangs up.
+
+## 0.25.3 — 2026-11-24
+
+### Changed
+- Dashboard: every section is clearer for a reader, and only the weekly speed runs
+  are shown.
+
+## 0.25.2 — 2026-11-24
+
+### Fixed
+- Dashboard: built on the Debian nginx image, which runs on our cluster.
+
+## 0.25.1 — 2026-11-24
+
+### Added
+- A benchmark dashboard, built from every saved result and hosted next to the
+  server at /ebisearch/mcp/benchmarks/dashboard. It keeps EBI Search's failures
+  apart from the server's own.
+
+### Changed
+- The three benchmark levels moved to benchmarks/levels, and each result is kept in
+  one place only.
+
+## 0.25.0 — 2026-11-23
+
+### Added
+- Opening the server's address in a browser shows a page about the server, instead
+  of a stream of messages meant for AI apps.
+
+## 0.24.1 — 2026-11-20
+
+### Fixed
+- The load test stops by itself once 100 requests have failed.
+
+## 0.24.0 — 2026-11-19
+
+### Added
+- A load test of the server, timing the server's own queue apart from EBI Search.
+
+## 0.23.2 — 2026-11-18
+
+### Fixed
+- Scheduled CI jobs keep running, and a benchmark result can be saved again.
+
+## 0.23.1 — 2026-11-18
+
+### Fixed
+- Benchmark results are saved as the pipeline's user.
+
+## 0.23.0 — 2026-11-18
+
+### Added
+- Conformance results from prod are saved after each release.
+
+## 0.22.0 — 2026-11-18
+
+### Added
+- A speed test measuring how fast each tool answers.
+
+## 0.21.0 — 2026-11-18
+
+### Added
+- The first official agent benchmark runs (for v0.20.0).
+
+## 0.20.0 — 2026-11-18
+
+### Changed
+- Agent benchmark answers are marked by code checks first, and by a stronger AI
+  judge only where code cannot decide.
+
+## 0.19.0 — 2026-11-18
+
+### Added
+- 82 more benchmark questions, taken from real EBI Search searches.
+
+## 0.18.0 — 2026-11-17
+
+### Changed
+- Tool answers ask the AI to cite the entry IDs it uses.
+
+## 0.17.0 — 2026-11-17
+
+### Added
+- A warning when a search uses a field the database does not have.
+
+## 0.16.0 — 2026-11-17
+
+### Added
+- Official benchmarks run against the deployed server.
+
+## 0.15.0 — 2026-11-17
+
+### Changed
+- Releases are deployed to prod automatically after test.
+
+## 0.14.0 — 2026-11-16
+
+### Added
+- Prefixed IDs (CURIEs) for 48 more EBI Search domains.
+
+## 0.13.0 — 2026-11-16
+
+### Changed
+- The public address moved to /ebisearch/mcp.
+
+## 0.12.0 — 2026-11-13
+
+### Added
+- Every release is deployed to dev and test, and to prod on request.
+
+## 0.11.0 — 2026-11-13
+
+### Security
+- The GitLab deployment agent may only deploy into our own namespaces.
+
+## 0.10.0 — 2026-11-13
+
+### Added
+- GitLab deployment agent configuration, and a list of every setting.
+
+## 0.9.0 — 2026-11-12
+
+### Added
+- Every entry names the domain it comes from.
+
+## 0.8.0 — 2026-11-11
+
+### Added
+- Tool answers say where the data came from (source, data terms) and give prefixed
+  IDs (CURIEs), e.g. `uniprot:P42212`.
+
+## 0.7.1 — 2026-11-09
+
+### Fixed
+- Cross-references return an error when EBI Search rejects the domain.
+- Tool answers are harder for the AI to misread.
+
+## 0.7.0 — 2026-11-09
+
+### Added
+- An agent-level benchmark, run with Inspect AI.
+
+## 0.6.2 — 2026-11-09
+
+### Fixed
+- Global search falls back correctly when EBI Search cannot count hits, and asks
+  the AI to cite entry IDs.
+- The pipeline no longer fails when EBI Search is down.
+
+## 0.6.1 — 2026-11-06
+
+### Fixed
+- The CI environment is kept out of the project folder.
+
+## 0.6.0 — 2026-11-06
+
+### Added
+- The official MCP conformance test, plus a check of each tool over HTTP, run in CI.
+
+## 0.5.0 — 2026-11-05
+
+### Added
+- The benchmark question set.
+
+## 0.4.0 — 2026-11-04
+
+### Added
+- `ebisearch_get_cross_references`: follow links from entries to other domains.
+
+### Security
+- Updated opentelemetry-api to fix a known weakness.
+
+## 0.3.0 — 2026-10-16
+
+### Added
+- `ebisearch_get_entries`: whole entries by ID.
+
+## 0.2.0 — 2026-10-15
+
+### Added
+- `ebisearch_multi_search`: entries from chosen domains, searched in parallel.
+
+## 0.1.1 — 2026-10-12
+
+### Added
+- `ebisearch_global_search`: which domains have results, and how many.
+
+### Security
+- OS security updates in the image, and PyJWT updated to fix known weaknesses.
+
+## 0.1.0 — 2026-09-29
+
+### Added
+- The project: settings, logging, the server, the Docker image, tests, the CI
+  pipeline with checks, security scans and versions, and the Helm chart for dev,
+  test and prod.

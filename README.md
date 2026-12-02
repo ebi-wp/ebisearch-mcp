@@ -402,6 +402,19 @@ The type decides the next release version when a merge request reaches `main`:
 | `feat:`    | `feat: SEAR-3: Add global search tool`    | minor (1.4.2 → 1.5.0) |
 | `patch:`   | `patch: SEAR-20: Fix timeout handling`    | patch (1.4.2 → 1.4.3) |
 
+What counts is the **merge request's title**: GitLab copies it into the merge commit,
+and that is the commit CI reads (see [`gitlab-ci/bump-version.sh`](gitlab-ci/bump-version.sh)).
+So give every merge request a title in the same form, e.g.
+`feat: SEAR-48: Give every tool error a code`. A title without a type, such as
+GitLab's default made from the branch name, counts as `feat:`.
+
+**Changelog.** Every merge request adds what it changes for users to
+[`CHANGELOG.md`](CHANGELOG.md), under `## Unreleased`, in plain words. After the
+release, the next merge request renames that heading to the version and date
+(e.g. `## 0.28.0 — 2026-12-03`, from the tags page) and starts a new
+`## Unreleased`. A change that breaks existing clients (`feat!:`) says so in the
+changelog and follows the deprecation policy.
+
 ## CI/CD
 
 Defined in [`.gitlab-ci.yml`](.gitlab-ci.yml).
