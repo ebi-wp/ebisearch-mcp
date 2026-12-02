@@ -11,7 +11,7 @@ from ebisearch_mcp.models.entries import (
     build_entry,
     describe_fields,
 )
-from ebisearch_mcp.models.source import Source
+from ebisearch_mcp.models.source import STATUS_DESCRIPTION, Source, Status
 
 # EBI Search can page through at most this many entries of one search.
 EBI_MAX_RETRIEVABLE = 100_000
@@ -51,6 +51,10 @@ class MultiSearchResult(BaseModel):
     """Entries from the requested EBI Search domains."""
 
     # First, so the AI reads it first.
+    status: Status = Field(
+        default="ok",
+        description=STATUS_DESCRIPTION.format(missing="domains in `failures`"),
+    )
     cite: str | None = Field(
         default=None,
         description="How to cite the entries in this answer, with an example. "
@@ -74,6 +78,10 @@ class MultiSearchResult(BaseModel):
         default_factory=Source.now,
         description="Where this answer came from, and when.",
     )
+
+    def is_partial(self) -> bool:
+        """Whether some domains failed (see `status`)."""
+        return bool(self.failures)
 
 
 def domain_result_from_ebi(

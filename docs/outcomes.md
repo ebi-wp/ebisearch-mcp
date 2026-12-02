@@ -15,6 +15,10 @@ ebi-search server.
   IDs), the answer has the data, and lists what failed or was not found next to it.
 - **Nothing worked is an error.** When every part failed, the call is an error with
   the code `all_failed`, so an empty answer never looks like a success.
+- **Every answer starts with `status`:** `"ok"` when everything asked for is
+  answered, `"partial"` when part is missing from the answer (the rows marked
+  *partial* below). Getting more results with `next_start`, or reading on in a long
+  field, is normal paging and does not make an answer partial.
 - **Every error has a code and a cause**, in the result's `_meta`:
   `ebisearch-mcp/code` says what went wrong, `ebisearch-mcp/cause` whose fault it
   was (`request`, `ebi_search`, `server` or `busy`). The README lists every code.
@@ -29,8 +33,8 @@ ebi-search server.
 |---|---|---|---|
 | Matches found | `domains`, with hit counts | No | — |
 | Nothing matches | `domains: []`, `total_hits: 0` | No | Try other words |
-| EBI Search could not count some domains | Those domains in `unavailable_domains` | No | They may still have results: search them with `ebisearch_multi_search` |
-| EBI Search could not count at all, or this server is busy | `counts_available: false`, every domain in `unavailable_domains`, and a note saying why | No | Choose domains by their descriptions and search them |
+| EBI Search could not count some domains | Those domains in `unavailable_domains` | No, *partial* | They may still have results: search them with `ebisearch_multi_search` |
+| EBI Search could not count at all, or this server is busy | `counts_available: false`, every domain in `unavailable_domains`, and a note saying why | No, *partial* | Choose domains by their descriptions and search them |
 | EBI Search is down and the domain list is not available either | Code `ebi_search_unavailable` or `ebi_search_timeout` | Yes | Try again in a moment |
 | Empty or too long search text | Code `invalid_request` | Yes | Fix the search text |
 
@@ -40,7 +44,7 @@ ebi-search server.
 |---|---|---|---|
 | Entries found | `results`, one per domain, with `total_hits` and `returned` | No | More with `next_start` |
 | A domain has no matches | That domain in `results` with `returned: 0` | No | — |
-| Some domains failed (unknown domain, a field the domain does not have, EBI Search failed) | The other domains in `results`; each failed one in `failures`, with its `reason` and `cause` | No | Fix the domain or field, or try that domain again |
+| Some domains failed (unknown domain, a field the domain does not have, EBI Search failed) | The other domains in `results`; each failed one in `failures`, with its `reason` and `cause` | No, *partial* | Fix the domain or field, or try that domain again |
 | **Every** domain failed | Code `all_failed`, with each domain's reason | Yes | Fix the request, or try again if EBI Search failed |
 | Empty search text, or no domains | Code `invalid_request` | Yes | Fix the request |
 
@@ -49,9 +53,9 @@ ebi-search server.
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|
 | All IDs found | `entries` | No | — |
-| Some IDs do not exist | The others in `entries`; the missing ones in `not_found`, with a note when a prefix explains why | No | Check those IDs |
+| Some IDs do not exist | The others in `entries`; the missing ones in `not_found`, with a note when a prefix explains why | No, *partial* | Check those IDs |
 | **None** of the IDs exist | Code `not_found`, listing them | Yes | Check the IDs and the domain |
-| The answer would be too long | `not_included` lists the entries left out; `fields_continued` the text that continues | No | Ask for them in another call, or read on with `field` and `start` |
+| The answer would be too long | `not_included` lists the entries left out; `fields_continued` the text that continues | No, *partial* | Ask for them in another call, or read on with `field` and `start` |
 | Unknown domain, or no IDs | Code `invalid_request` | Yes | Fix the request |
 
 ### `ebisearch_get_cross_references`
@@ -60,7 +64,7 @@ ebi-search server.
 |---|---|---|---|
 | Links found | `results`, one per ID | No | More with `next_start` |
 | An entry has no links into the target domain | `mentioned_in`: entries there that mention its ID, with a note | No | Check them before relying on them |
-| Some IDs do not exist, or some entries' links could not be fetched | The others in `results`; missing IDs in `not_found`, failed ones in `failures` | No | Check those IDs, or try them again |
+| Some IDs do not exist, or some entries' links could not be fetched | The others in `results`; missing IDs in `not_found`, failed ones in `failures` | No, *partial* | Check those IDs, or try them again |
 | **None** of the IDs exist | Code `not_found`, listing them | Yes | Check the IDs and the domain |
 | **Every** entry's links failed | Code `all_failed`, with each entry's reason (and any IDs not found) | Yes | Try again if EBI Search failed |
 | Unknown domain or target domain | Code `invalid_request` | Yes | Fix the request |

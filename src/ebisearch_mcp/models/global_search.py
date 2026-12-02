@@ -26,7 +26,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from ebisearch_mcp.exceptions import UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
-from ebisearch_mcp.models.source import Source
+from ebisearch_mcp.models.source import STATUS_DESCRIPTION, Source, Status
 
 
 class DomainHits(BaseModel):
@@ -57,6 +57,12 @@ class UnavailableDomain(BaseModel):
 class GlobalSearchResult(BaseModel):
     """Which EBI Search domains have results for a query, and how many."""
 
+    status: Status = Field(
+        default="ok",
+        description=STATUS_DESCRIPTION.format(
+            missing="domains EBI Search could not count, in `unavailable_domains`"
+        ),
+    )
     query: str = Field(description="The search text that was used.")
     # Before the counts, so the AI reads them first.
     counts_available: bool = Field(
@@ -86,6 +92,10 @@ class GlobalSearchResult(BaseModel):
         default_factory=Source.now,
         description="Where this answer came from, and when.",
     )
+
+    def is_partial(self) -> bool:
+        """Whether some domains, or all, could not be counted (see `status`)."""
+        return not self.counts_available or bool(self.unavailable_domains)
 
     @classmethod
     def from_ebi_response(

@@ -35,10 +35,10 @@ def test_text_is_returned_whole() -> None:
     assert entry.fields_continued == {}
 
 
-def test_the_answer_starts_with_how_to_cite_its_entries() -> None:
+def test_the_answer_starts_with_its_status_then_how_to_cite_its_entries() -> None:
     result = build(["PPR1354254"], [paper("PPR1354254")])
 
-    assert next(iter(result.model_dump())) == "cite"
+    assert list(result.model_dump())[:2] == ["status", "cite"]
     assert result.cite is not None
     assert "e.g. Europe PMC PPR1354254 (https://www.ebi.ac.uk/" in result.cite
 

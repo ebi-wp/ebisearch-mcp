@@ -7,7 +7,7 @@ compared later.
 """
 
 from datetime import UTC, datetime
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field
 
@@ -16,6 +16,14 @@ from ebisearch_mcp.observability import VERSION, call_timing
 EBI_SEARCH_NAME = "EBI Search"
 EBI_SEARCH_URL = "https://www.ebi.ac.uk/ebisearch/"
 EBI_TERMS_OF_USE_URL = "https://www.ebi.ac.uk/about/terms-of-use/"
+
+# Whether an answer is complete (guidelines §5.2). Calls where nothing worked
+# are errors instead, never an answer (see docs/outcomes.md).
+Status = Literal["ok", "partial"]
+STATUS_DESCRIPTION = (
+    "'ok' when everything asked for is answered; 'partial' when part is missing "
+    "from this answer: {missing}. Read those before answering."
+)
 
 
 class Timing(BaseModel):
@@ -66,11 +74,14 @@ class Source(BaseModel):
 
 
 def with_timing[Result: BaseModel](result: Result) -> Result:
-    """A copy of a tool's result with the timing of the tool call in progress.
+    """A copy of a tool's result with the timing of the tool call in progress,
+    and its status worked out from what it now contains.
 
-    A copy, because results are cached and shared between calls.
+    A copy, because results are cached and shared between calls. The status is
+    set here, last, as results are still added to after they are built.
     """
     source = result.source.model_copy(  # type: ignore[attr-defined]
         update={"timing": Timing(**call_timing()._asdict())}
     )
-    return result.model_copy(update={"source": source})
+    status: Status = "partial" if result.is_partial() else "ok"  # type: ignore[attr-defined]
+    return result.model_copy(update={"source": source, "status": status})

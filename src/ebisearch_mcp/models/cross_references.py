@@ -14,7 +14,7 @@ from ebisearch_mcp.exceptions import Cause, UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
 from ebisearch_mcp.models.entries import EBIEntry, Entry, build_entry
 from ebisearch_mcp.models.multi_search import EBI_MAX_RETRIEVABLE
-from ebisearch_mcp.models.source import Source
+from ebisearch_mcp.models.source import STATUS_DESCRIPTION, Source, Status
 
 ONE_WAY_NOTE = (
     "Cross-references are stored in one direction only: entries in domains not "
@@ -94,6 +94,12 @@ class CrossReferencesResult(BaseModel):
     """Links from entries in one domain to entries in other domains."""
 
     # First, so the AI reads it first.
+    status: Status = Field(
+        default="ok",
+        description=STATUS_DESCRIPTION.format(
+            missing="IDs in `not_found`, entries in `failures`"
+        ),
+    )
     cite: str | None = Field(
         default=None,
         description="How to cite the entries in this answer, with an example. "
@@ -123,6 +129,10 @@ class CrossReferencesResult(BaseModel):
         default_factory=Source.now,
         description="Where this answer came from, and when.",
     )
+
+    def is_partial(self) -> bool:
+        """Whether some IDs were not found or failed (see `status`)."""
+        return bool(self.not_found or self.failures)
 
 
 def linked_domains_from_ebi(

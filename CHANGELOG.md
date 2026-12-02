@@ -14,6 +14,9 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- Every answer starts with `status`: `"ok"` when everything asked for is answered,
+  `"partial"` when part is missing (a domain failed, IDs not found, domains not
+  counted), so callers need not check each list (WG guidelines §5.2).
 - Every tool error carries a stable code, e.g. `invalid_arguments` or
   `ebi_search_timeout`, in `_meta` under `ebisearch-mcp/code` (WG guidelines §6).
   The README lists all of them.
