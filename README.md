@@ -413,7 +413,29 @@ GitLab's default made from the branch name, counts as `feat:`.
 release, the next merge request renames that heading to the version and date
 (e.g. `## 0.28.0 — 2026-12-03`, from the tags page) and starts a new
 `## Unreleased`. A change that breaks existing clients (`feat!:`) says so in the
-changelog and follows the deprecation policy.
+changelog and follows the breaking-changes policy below.
+
+### Breaking changes
+
+Clients and AI apps depend on the tools' names, inputs and answers, so these never
+change overnight (WG guidelines §7).
+
+**What counts as breaking:** removing or renaming a tool, an argument, a field in
+an answer or an error code; changing what one of them means or its type; making an
+optional argument required; or lowering a limit (e.g. fewer IDs per call).
+**Not breaking:** adding a tool, an optional argument, a field in an answer or an
+error code; raising a limit; rewording a description or message.
+
+**How a breaking change is made:**
+
+1. **Announce it.** Add the new form alongside the old one, in a `feat:` release.
+   The changelog lists the old form under `### Deprecated`, with what replaces it
+   and the date it will be removed. The old tool or argument says it is deprecated
+   in its description, so AI apps see it too.
+2. **Keep both for at least 3 months.** Both forms work. The server's logs show
+   whether the old form is still used.
+3. **Remove the old form**, in a `feat!:` release (a new major version). The
+   changelog lists it under `### Removed`.
 
 ## CI/CD
 

@@ -5,8 +5,10 @@ All notable changes to the ebi-search MCP server, newest first. Versions follow
 the [README](README.md) for how each version number is chosen, and how to add to
 this file.
 
-Each version lists what changed under **Added**, **Changed**, **Fixed** and
-**Security**. Changes to tools are what clients and AI apps notice; changes to
+Each version lists what changed under **Added**, **Changed**, **Deprecated**,
+**Removed**, **Fixed** and **Security**. Anything listed under Deprecated keeps
+working for at least 3 months, until the date given (see "Breaking changes" in the
+README). Changes to tools are what clients and AI apps notice; changes to
 benchmarks, CI and deployment are listed too, for the team.
 
 ## Unreleased
@@ -15,6 +17,9 @@ benchmarks, CI and deployment are listed too, for the team.
 - Every tool error carries a stable code, e.g. `invalid_arguments` or
   `ebi_search_timeout`, in `_meta` under `ebisearch-mcp/code` (WG guidelines §6).
   The README lists all of them.
+- A policy for breaking changes: announced in this changelog, the old form kept
+  working for at least 3 months, then removed in a new major version (README,
+  "Breaking changes").
 
 ### Changed
 - Calls with wrong arguments, or to a tool that does not exist, get a short, clear
