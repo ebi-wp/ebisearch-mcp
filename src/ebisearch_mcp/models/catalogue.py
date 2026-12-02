@@ -48,6 +48,13 @@ class DomainInfo(BaseModel):
     Empty when EBI Search does not list them; then queries are not checked."""
     release: DomainRelease | None = None
     """Which version of the data EBI Search has; None if it says nothing."""
+    search_field_descriptions: dict[str, str] = {}
+    """The fields a query can name, with EBI Search's description of each,
+    leaving out EBI Search's internal ones and cross-references (for
+    ebisearch_get_instructions)."""
+    search_xrefs: list[str] = []
+    """Other databases a query can name to find entries linked to one of their
+    IDs, e.g. TAXONOMY:9606 (for ebisearch_get_instructions)."""
 
     @property
     def is_searchable(self) -> bool:
@@ -86,6 +93,18 @@ class Catalogue(BaseModel):
                     field.id for field in node.fieldInfos if field.is_searchable()
                 },
                 release=_release(node.indexInfos),
+                search_field_descriptions={
+                    field.id: field.description or field.name or field.id
+                    for field in node.fieldInfos
+                    if field.is_searchable()
+                    and not field.is_xref()
+                    and not _INTERNAL_FIELD.match(field.id)
+                },
+                search_xrefs=[
+                    field.id
+                    for field in node.fieldInfos
+                    if field.is_searchable() and field.is_xref()
+                ],
             )
             child_path = path if node.id == ROOT_ID else [*path, node.name or node.id]
             for child in node.subdomains:
@@ -272,6 +291,11 @@ class _EBIFieldInfo(BaseModel):
         return any(
             option.name == "searchable" and option.value == "true"
             for option in self.options
+        )
+
+    def is_xref(self) -> bool:
+        return any(
+            option.name == "type" and option.value == "XREF" for option in self.options
         )
 
 

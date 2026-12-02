@@ -14,6 +14,9 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- `ebisearch_get_instructions`: how to use the tools, as a tool, for AI apps that
+  ignore the server's instructions; with a domain, also the fields it can be
+  searched by and what each means (WG guidelines §4.3).
 - [docs/dependencies.md](docs/dependencies.md): what the server depends on and who
   runs each part, and how EBI Search is protected, including the known gap (no known
   limit on calls straight to the EBI Search API) (WG guidelines §9.3, §9.5).

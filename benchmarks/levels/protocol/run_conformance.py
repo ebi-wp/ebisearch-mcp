@@ -39,6 +39,7 @@ from ebisearch_mcp.tools import (
     cross_references,
     get_entries,
     global_search,
+    instructions,
     multi_search,
 )
 
@@ -72,6 +73,8 @@ _EBI_UNAVAILABLE = (
 # the AI. An answer can also come back "partial" (EBI Search failed for part of
 # it) or "empty" (nothing found).
 TOOL_CHECKS: list[tuple[str, dict[str, Any], str]] = [
+    (instructions.TOOL_NAME, {"domain": "uniprot"}, "answer"),
+    (instructions.TOOL_NAME, {"domain": "not_a_domain"}, "error"),
     (global_search.TOOL_NAME, {"query": "green fluorescent protein"}, "answer"),
     (global_search.TOOL_NAME, {"query": ""}, "error"),
     (

@@ -47,6 +47,7 @@ from ebisearch_mcp.models.curies import prefix_hint, resolve_id
 from ebisearch_mcp.models.entries import Entry, cite_note, describe_fields, entry_url
 from ebisearch_mcp.models.get_entries import GetEntriesResult, entries_result_from_ebi
 from ebisearch_mcp.models.global_search import GlobalSearchResult
+from ebisearch_mcp.models.instructions import DomainHelp
 from ebisearch_mcp.models.multi_search import (
     EBI_MAX_RETRIEVABLE,
     DomainFailure,
@@ -458,6 +459,30 @@ class EBISearchClient:
                 f"Search the ones inside it instead: {shown}."
             )
         return None
+
+    # ---------- Instructions ----------
+
+    async def domain_help(self, domain: str) -> DomainHelp | None:
+        """How to search one domain, from the list of domains; None if the list
+        is unavailable right now."""
+        domain = domain.strip()
+        if not domain:
+            raise InvalidQueryError("Give a domain ID, or leave `domain` out.")
+        catalogue = await self.catalogue(wait_until=self._deadline())
+        if problem := self._check_domain(domain, catalogue):
+            raise InvalidQueryError(problem)
+        info = catalogue.get(domain) if catalogue else None
+        if info is None:
+            return None
+        return DomainHelp(
+            domain=info.id,
+            domain_name=info.name,
+            description=info.description,
+            search_fields=info.search_field_descriptions,
+            cross_reference_fields=info.search_xrefs,
+            entry_fields=info.fields,
+            release=info.release,
+        )
 
     # ---------- Get entries ----------
 
