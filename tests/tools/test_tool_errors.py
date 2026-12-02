@@ -14,7 +14,7 @@ from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import EBISearchError, ServerBusyError
 from ebisearch_mcp.server import create_server
-from ebisearch_mcp.tools.errors import CAUSE_KEY, CODE_KEY, tool_error
+from ebisearch_mcp.tools.errors import CAUSE_KEY, CODE_KEY, RETRY_AFTER_KEY, tool_error
 
 pytestmark = pytest.mark.anyio
 
@@ -120,6 +120,8 @@ def test_every_kind_of_failure_has_its_own_stable_code() -> None:
         "UnknownToolError": "unknown_tool",
         "EntriesNotFoundError": "not_found",
         "AllFailedError": "all_failed",
+        "RateLimitedError": "rate_limited",
+        "EBISearchRateLimitedError": "ebi_search_rate_limited",
         "EBISearchUnavailableError": "ebi_search_unavailable",
         "ServerBusyError": "server_busy",
         "EBISearchTimeoutError": "ebi_search_timeout",
@@ -176,3 +178,21 @@ async def test_wrong_input_is_logged_without_the_search_text(
     [record] = [r for r in caplog.records if r.getMessage() == "tool call"]
     assert record.arguments["query_length"] == 17
     assert "query" not in record.arguments
+
+
+async def test_ebi_searchs_wait_hint_is_passed_on(fake_ebi: FakeEBI) -> None:
+    # EBI Search said "too many requests, try again in 30 seconds" (guidelines §6).
+    def too_many(request: httpx2.Request) -> httpx2.Response:
+        return httpx2.Response(429, headers={"Retry-After": "30"})
+
+    result = await call(
+        fake_ebi(too_many),
+        "ebisearch_get_entries",
+        {"domain": "uniprot", "ids": ["P1"]},
+    )
+
+    assert result.is_error is True
+    assert result.meta[CODE_KEY] == "ebi_search_rate_limited"
+    assert result.meta[CAUSE_KEY] == "ebi_search"
+    assert result.meta[RETRY_AFTER_KEY] == 30
+    assert result.content[0].text.endswith("Try again in 30 seconds.")

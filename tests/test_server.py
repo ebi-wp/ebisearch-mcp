@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from typing import Any
 
 import httpx2
 import pytest
@@ -59,7 +60,74 @@ async def test_health_endpoint_reports_status_version_and_environment(
         "status": "ok",
         "version": VERSION,
         "environment": "test",
+        "your_address": "127.0.0.1",
     }
+
+
+async def test_health_shows_the_address_the_ingress_forwards(fake_ebi: FakeEBI) -> None:
+    # Behind the ingress, the caller's real address is in X-Real-IP.
+    async with http_client(Settings(), "localhost:8000", fake_ebi) as http:
+        response = await http.get("/mcp/health", headers={"X-Real-IP": "192.0.2.7"})
+
+    assert response.json()["your_address"] == "192.0.2.7"
+
+
+def tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    """A tools/call request, as an MCP client sends it on the 2026 protocol."""
+    return {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "tools/call",
+        "params": {
+            "name": name,
+            "arguments": arguments,
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            },
+        },
+    }
+
+
+async def call_from(
+    http: httpx2.AsyncClient, address: str, name: str = "ebisearch_get_entries"
+) -> dict[str, Any]:
+    arguments = {"domain": "uniprot", "ids": ["P38398"]}
+    headers = {
+        **MCP_HEADERS,
+        "MCP-Protocol-Version": "2026-07-28",
+        "Mcp-Method": "tools/call",
+        "Mcp-Name": name,
+        "X-Real-IP": address,
+    }
+    response = await http.post("/mcp", json=tool_call(name, arguments), headers=headers)
+    return response.json()["result"]
+
+
+async def test_a_caller_over_the_limit_is_told_to_wait(fake_ebi: FakeEBI) -> None:
+    settings = Settings(rate_limit_per_minute=2)
+    async with http_client(settings, "localhost:8000", fake_ebi) as http:
+        first = await call_from(http, "192.0.2.7")
+        second = await call_from(http, "192.0.2.7")
+        third = await call_from(http, "192.0.2.7")
+        other_caller = await call_from(http, "198.51.100.1")
+
+    assert not first["isError"] and not second["isError"]
+    assert third["isError"] is True
+    assert third["_meta"]["ebisearch-mcp/code"] == "rate_limited"
+    assert 1 <= third["_meta"]["ebisearch-mcp/retry_after_seconds"] <= 60
+    assert "at most 2 tool calls a minute" in third["content"][0]["text"]
+    assert "Try again in" in third["content"][0]["text"]
+    # Each caller has its own limit.
+    assert not other_caller["isError"]
+
+
+async def test_exempt_addresses_are_never_limited(fake_ebi: FakeEBI) -> None:
+    settings = Settings(rate_limit_per_minute=1, rate_limit_exempt=["10.42.0.0/16"])
+    async with http_client(settings, "localhost:8000", fake_ebi) as http:
+        results = [await call_from(http, "10.42.28.188") for _ in range(3)]
+
+    assert not any(result["isError"] for result in results)
 
 
 # What Chrome, Firefox and Safari send when a person opens an address.

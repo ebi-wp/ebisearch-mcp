@@ -23,6 +23,7 @@ from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import (
     AllFailedError,
     EBISearchError,
+    EBISearchRateLimitedError,
     EBISearchTimeoutError,
     EBISearchUnavailableError,
     EntriesNotFoundError,
@@ -84,6 +85,15 @@ _TOO_LARGE_NOTE = (
 )
 # Longest entry ID accepted; real accessions are far shorter.
 _MAX_ID_LENGTH = 100
+
+
+def _retry_after(value: str | None) -> float | None:
+    """Seconds from a Retry-After header; None if it is missing or a date."""
+    try:
+        seconds = float(value or "")
+    except ValueError:
+        return None
+    return seconds if seconds >= 0 else None
 
 
 def _prefix_hints(domain: str, not_found: list[str]) -> list[str]:
@@ -976,8 +986,9 @@ class EBISearchClient:
                             await self._bad_request_reason(response)
                         )
                     if response.status_code == 429:
-                        raise EBISearchUnavailableError(
-                            "EBI Search is receiving too many requests."
+                        raise EBISearchRateLimitedError(
+                            "EBI Search is receiving too many requests.",
+                            _retry_after(response.headers.get("retry-after")),
                         )
                     if response.status_code >= 500:
                         raise EBISearchUnavailableError(

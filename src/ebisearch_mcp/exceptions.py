@@ -22,6 +22,8 @@ class EBISearchError(Exception):
 
     cause: ClassVar[Cause] = "server"
     code: ClassVar[str] = "server_error"
+    # Seconds to wait before trying again, when known (guidelines §6).
+    retry_after: float | None = None
 
 
 class InvalidQueryError(EBISearchError):
@@ -68,6 +70,17 @@ class AllFailedError(EBISearchError):
             self.cause = causes[0]
 
 
+class RateLimitedError(EBISearchError):
+    """The caller made more tool calls in the last minute than allowed."""
+
+    cause: ClassVar[Cause] = "request"
+    code: ClassVar[str] = "rate_limited"
+
+    def __init__(self, message: str, retry_after: float) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
+
+
 class EBISearchUnavailableError(EBISearchError):
     """EBI Search could not be reached, had a server error or was too slow."""
 
@@ -80,6 +93,16 @@ class ServerBusyError(EBISearchUnavailableError):
 
     cause: ClassVar[Cause] = "busy"
     code: ClassVar[str] = "server_busy"
+
+
+class EBISearchRateLimitedError(EBISearchUnavailableError):
+    """EBI Search answered "too many requests" (HTTP 429)."""
+
+    code: ClassVar[str] = "ebi_search_rate_limited"
+
+    def __init__(self, message: str, retry_after: float | None = None) -> None:
+        super().__init__(message)
+        self.retry_after = retry_after
 
 
 class EBISearchTimeoutError(EBISearchUnavailableError):

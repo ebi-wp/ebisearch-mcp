@@ -27,10 +27,12 @@ from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import (
     EBISearchError,
     InvalidArgumentsError,
+    RateLimitedError,
     UnknownToolError,
 )
 from ebisearch_mcp.models.source import EBI_SEARCH_URL, EBI_TERMS_OF_USE_URL
 from ebisearch_mcp.observability import VERSION, log_tool_call
+from ebisearch_mcp.rate_limit import RateLimiter, caller_address
 from ebisearch_mcp.tools import register_tools
 from ebisearch_mcp.tools.errors import tool_error
 
@@ -186,13 +188,16 @@ class StopWhenCallerLeaves:
 
 
 class EBISearchMCPServer(MCPServer):
-    """The MCP library's server, with clearer errors for calls that never reach
-    a tool: wrong arguments, an unknown tool, or a crash.
+    """The MCP library's server, with a limit on each caller's tool calls per
+    minute (see rate_limit.py), and clearer errors for calls that never reach a
+    tool: too many calls, wrong arguments, an unknown tool, or a crash.
 
     The library answers these with its own text (e.g. a pydantic error with a
     web link) and no code. Here they get a short message, a cause and a code,
     like every other failure (see tools/errors.py), and a log line.
     """
+
+    rate_limiter: RateLimiter | None = None
 
     async def call_tool(
         self,
@@ -200,30 +205,50 @@ class EBISearchMCPServer(MCPServer):
         arguments: dict[str, Any],
         context: Context[Any, Any] | None = None,
     ) -> CallToolResult | InputRequiredResult:
-        try:
-            return await super().call_tool(name, arguments, context)
-        except UnexpectedToolError:
-            logger.exception("tool %r crashed", name)
-            problem: EBISearchError = EBISearchError(
-                f"Something went wrong in {name} on the server."
+        problem: EBISearchError
+        if (wait := self._rate_limit_wait(context)) is not None:
+            limit = self.rate_limiter.per_minute if self.rate_limiter else 0
+            problem = RateLimitedError(
+                f"Too many calls from your address: at most {limit} tool calls a "
+                "minute.",
+                retry_after=wait,
             )
-        except ToolError as exc:
-            if isinstance(exc.__cause__, ValidationError):
-                problem = InvalidArgumentsError(
-                    invalid_arguments_message(name, exc.__cause__)
+        else:
+            try:
+                return await super().call_tool(name, arguments, context)
+            except UnexpectedToolError:
+                logger.exception("tool %r crashed", name)
+                problem = EBISearchError(
+                    f"Something went wrong in {name} on the server."
                 )
-            elif name not in {tool.name for tool in await self.list_tools()}:
-                tools = ", ".join(tool.name for tool in await self.list_tools())
-                problem = UnknownToolError(
-                    f"There is no tool called {name}. The tools are: {tools}."
-                )
-            else:
-                raise
+            except ToolError as exc:
+                if isinstance(exc.__cause__, ValidationError):
+                    problem = InvalidArgumentsError(
+                        invalid_arguments_message(name, exc.__cause__)
+                    )
+                elif name not in {tool.name for tool in await self.list_tools()}:
+                    tools = ", ".join(tool.name for tool in await self.list_tools())
+                    problem = UnknownToolError(
+                        f"There is no tool called {name}. The tools are: {tools}."
+                    )
+                else:
+                    raise
         # One log line, like any tool call. The arguments are added here, not
         # as keywords, as the caller may have sent any names.
         with log_tool_call(name) as details:
             details["arguments"] = arguments
             return tool_error(problem, details)
+
+    def _rate_limit_wait(self, context: Context[Any, Any] | None) -> float | None:
+        """Count this call against its caller's limit: None if it may go ahead,
+        else the seconds to wait. Calls not over HTTP (stdio) are not limited."""
+        if self.rate_limiter is None or context is None:
+            return None
+        try:
+            request = context.request_context.request
+        except ValueError:  # no request in progress, e.g. a direct call
+            return None
+        return self.rate_limiter.wait_for(caller_address(request))
 
 
 def invalid_arguments_message(tool: str, error: ValidationError) -> str:
@@ -272,11 +297,22 @@ def create_server(
         f"{settings.mcp_path}/health", methods=["GET"], include_in_schema=False
     )
     async def health(request: Request) -> JSONResponse:
-        """Tell Kubernetes the server is up."""
+        """Tell Kubernetes the server is up, and callers which address the rate
+        limit counts them as (to find a test machine's address for
+        RATE_LIMIT_EXEMPT: docs/rate-limits.md). Only the caller's own address
+        is shown, and it is not logged."""
         return JSONResponse(
-            {"status": "ok", "version": VERSION, "environment": settings.environment}
+            {
+                "status": "ok",
+                "version": VERSION,
+                "environment": settings.environment,
+                "your_address": caller_address(request),
+            }
         )
 
+    server.rate_limiter = RateLimiter(
+        settings.rate_limit_per_minute, settings.rate_limit_exempt
+    )
     register_tools(server, settings)
     remove_unused_features(server)
     return server

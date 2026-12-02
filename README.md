@@ -96,6 +96,8 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `MAX_CONCURRENT_REQUESTS` | `10`                                        | Limit on simultaneous calls to EBI Search           |
 | `MAX_CONCURRENT_GLOBAL_SEARCHES` | `3`                                  | Separate, lower limit for global searches, the heaviest calls |
 | `MAX_QUEUE_WAIT_SECONDS`  | `10`                                        | A call that would wait longer for its turn gets a "busy" answer at once |
+| `RATE_LIMIT_PER_MINUTE`   | `30`                                        | Tool calls one caller (internet address) may make per minute, in each copy of the server; `0` for no limit (dev). See [docs/rate-limits.md](docs/rate-limits.md) |
+| `RATE_LIMIT_EXEMPT`       | `[]`                                        | JSON list of addresses or networks never limited: our own test machines |
 | `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
 | `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
 | `CACHE_TTL_SECONDS`       | `60`                                        | How long identical answers are reused (`0` = off)   |
@@ -326,6 +328,8 @@ renaming one is a breaking change:
 | `unknown_tool` | `request` | No tool has that name; the message lists the tools |
 | `invalid_request` | `request` | The arguments fit, but the request is invalid, e.g. an unknown domain or empty search |
 | `not_found` | `request` | None of the IDs asked for exist in the domain |
+| `rate_limited` | `request` | Too many calls from this caller in the last minute; `ebisearch-mcp/retry_after_seconds` says how long to wait |
+| `ebi_search_rate_limited` | `ebi_search` | EBI Search answered "too many requests"; its wait time, if it gave one, is in `ebisearch-mcp/retry_after_seconds` |
 | `all_failed` | the parts' cause | Every domain (multi search) or every entry (cross-references) failed, so there is no data |
 | `ebi_search_unavailable` | `ebi_search` | EBI Search could not be reached or had a server error |
 | `ebi_search_timeout` | `ebi_search` | EBI Search did not answer in time |

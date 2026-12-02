@@ -14,6 +14,14 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- A limit of 30 tool calls a minute for each caller (internet address); the next
+  call gets the error `rate_limited` saying how many seconds to wait. Our own test
+  machines can be exempted, and dev has no limit. Every call from one address goes
+  to the same copy of the server, so the limit is exact however many copies run. Why 30: [docs/rate-limits.md](docs/rate-limits.md)
+  (WG guidelines §9.3).
+- When EBI Search answers "too many requests", the error says how long it asked
+  to wait (code `ebi_search_rate_limited`, `ebisearch-mcp/retry_after_seconds`).
+- The health page (`/health`) shows the address the limit counts the caller as.
 - Answers say which release of each database's data was searched, when it was
   last updated, and the database's home page (for its licence and citation), as
   EBI Search publishes them (`release`, `target_release`); and the `source` block

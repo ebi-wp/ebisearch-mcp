@@ -76,3 +76,5 @@ ebi-search server.
 | Arguments that do not fit the tool, e.g. a missing `query`, or more IDs or domains than allowed | `invalid_arguments` | Fix the arguments |
 | A tool name that does not exist | `unknown_tool` | Use a tool from the list in the message |
 | Too many requests waiting for EBI Search (global search instead answers without counts) | `server_busy` | Try again in a moment |
+| Too many calls from this caller in the last minute ([docs/rate-limits.md](rate-limits.md)) | `rate_limited` | Wait the seconds in `ebisearch-mcp/retry_after_seconds` |
+| EBI Search answered "too many requests" | `ebi_search_rate_limited` | Wait the seconds in `ebisearch-mcp/retry_after_seconds`, if given |
