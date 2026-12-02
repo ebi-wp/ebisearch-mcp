@@ -23,6 +23,9 @@ entries. The server instructs AI clients to answer only from
 these results and cite entry IDs. Calls to EBI Search that time out or fail on
 EBI's side are retried automatically.
 
+Which ID forms the tools accept and return, including the prefixed IDs (CURIEs)
+such as `uniprot:P42212`, is listed in [docs/identifiers.md](docs/identifiers.md).
+
 Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
 [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),
 following the EMBL-EBI MCP Guidelines Working Group recommendations.

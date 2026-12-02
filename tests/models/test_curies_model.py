@@ -1,8 +1,11 @@
 """Tests for prefixed IDs (CURIEs), e.g. uniprot:P42212."""
 
+import re
+from pathlib import Path
+
 import pytest
 
-from ebisearch_mcp.models.curies import curie
+from ebisearch_mcp.models.curies import _PREFIXES, curie
 from ebisearch_mcp.models.entries import EBIEntry, build_entry
 from ebisearch_mcp.models.get_entries import entries_result_from_ebi
 
@@ -76,3 +79,13 @@ def test_whole_entries_carry_their_curie() -> None:
     )
 
     assert result.entries[0].curie == "uniprot:P42212"
+
+
+def test_the_identifiers_page_lists_exactly_the_prefixes_in_the_code() -> None:
+    # The guidelines (§10.1) require the ID forms to be documented; this keeps
+    # docs/identifiers.md from going out of date when a prefix is added.
+    page = Path(__file__).parents[2] / "docs" / "identifiers.md"
+    rows = re.findall(r"^\| `([^`]+)` \| `([^`]+)` \|$", page.read_text(), re.M)
+
+    assert dict(rows) == {domain: prefix for domain, (prefix, _) in _PREFIXES.items()}
+    assert len(rows) == len(_PREFIXES)
