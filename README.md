@@ -240,16 +240,22 @@ traffic, to test the server well past today's use:
 | Test | What it sends | What it answers |
 |---|---|---|
 | `smoke` | 1 answer a second for 30 seconds | Does the test itself work? |
+| `real` | 20 answers a minute (0.33 a second) for 15 minutes | Can it serve real people's busiest hour today? |
 | `load` | 13 answers a second for 15 minutes | Can it serve a busy hour, 40 times today's? |
 | `stress` | 13, 26, 39, 52, 65 answers a second, 3 minutes each | Where is the limit, and what breaks first? |
 | `spike` | from 1 to 13 answers a second in 10 seconds | Does it survive a sudden rush? |
 | `soak` | 4 answers a second for 1 hour | Does it slow down or use more memory over time? |
 
-A test passes when fewer than 1 request in 100 fails because of us, and the server's own
-work (`our_server`) takes under 100 ms for 95 requests in 100. The stress test stops by
+A test passes when fewer than 1 request in 100 fails because of us, the server's own
+work (`our_server`) takes under 100 ms for 95 requests in 100, and fewer than 1 global
+search in 10 comes back without hit counts (because the server was busy or EBI Search
+was too slow). The stress test stops by
 itself once 1 request in 20 fails, and reports each step separately.
 
-It runs on dev by default and refuses to run on prod. Dev calls the real EBI Search, and
+It runs on dev by default, and refuses prod unless `-e ALLOW_PROD=1` is given on
+purpose: real people use prod, and a run there slows them down too. Prod runs 2 copies of
+the server and dev 1, so only prod shows prod's true numbers; run it there only while
+hardly anyone uses it. Dev calls the real EBI Search, and
 each copy of the server sends it at most `MAX_CONCURRENT_REQUESTS` (10) requests at once.
 That does not make the load small: in the 19-20 Nov 2026 runs, EBI Search slowed down
 for its other users while the test ran (in Kibana, 13-14% of their requests took over
@@ -258,7 +264,9 @@ getting through. So each copy of the server now also sends at most
 `MAX_CONCURRENT_GLOBAL_SEARCHES` (3) global searches at once, and a request that would
 wait longer than `MAX_QUEUE_WAIT_SECONDS` (10) for its turn gets a quick "busy" answer
 instead. Busy answers are counted as `busy`, not as failures: they are the server
-protecting EBI Search. Check Kibana while it runs. It stops by itself within seconds
+protecting EBI Search. A busy global search is not turned away: it lists every domain
+without hit counts, as when EBI Search cannot count, so the test counts global searches
+answered without counts separately (`global_search_no_counts`), split by reason. Check Kibana while it runs. It stops by itself within seconds
 once 100 requests have failed, whatever failed ("busy" answers do not count), so it
 never keeps adding load to something already broken. Ctrl+C stops it at once. From the project folder:
 
@@ -267,6 +275,12 @@ mkdir -p benchmarks/levels/service/results/local
 k6 run -e TEST=smoke benchmarks/levels/service/load.js            # practice run
 k6 run -e TEST=load -e KEEP=1 benchmarks/levels/service/load.js   # a run to commit
 ```
+
+A long run needs a steady network: on 30 Nov 2026 a laptop lost its connection twice
+during a real-level run, which spoiled both runs. So it can also run from GitLab: press
+Run on the `load_test` job in any pipeline and set `LOAD_TEST` (default `real`). The
+result is in the job's artifacts; to keep it for the dashboard, press Run on
+`save_load_result` afterwards (a smoke test is never saved).
 
 While it runs, record the pod's CPU and memory in a second terminal:
 
@@ -306,11 +320,13 @@ do not depend on anyone remembering to run them:
 |---|---|---|
 | Protocol | `prod_conformance` | Weekly (kept); also after every deploy to prod, as a check only |
 | Service | `speed_test` | Weekly (kept); also by hand from any pipeline, as a check only |
+| Service | `load_test` | Only by hand, on dev; kept only when `save_load_result` is pressed too |
 
 Conformance and speed results are kept only here; runs on a laptop are practice runs.
-The agent level and the load test are not run by CI: every agent run costs money (the
-AI answers and the judge AI marks), and a load test puts heavy load on EBI Search.
-Their official runs are committed by hand to main (`--keep`, `-e KEEP=1`).
+The agent level and the load test are never run by CI on its own: every agent run costs
+money (the AI answers and the judge AI marks), and a load test puts heavy load on EBI
+Search. Official agent runs are committed by hand to main (`--keep`); load test results
+are saved by `save_load_result`, only when pressed.
 
 Each result is added to the `benchmark-results` branch, in the same folder as on main
 (e.g. `benchmarks/levels/service/results/`), so results are kept for good: a job's own copy is
@@ -330,8 +346,8 @@ from commits, so practice runs and uncommitted files never appear:
 
 | Results | Home |
 |---|---|
-| Conformance, speed | the `benchmark-results` branch (saved by CI) |
-| Agent, load tests | main (kept by hand) |
+| Conformance, speed, load tests | the `benchmark-results` branch (saved by CI) |
+| Agent | main (kept by hand) |
 
 To build it locally from the current commit and CI's latest results:
 

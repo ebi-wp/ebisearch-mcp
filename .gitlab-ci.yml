@@ -192,6 +192,58 @@ save_speed_result:
     RESULTS: benchmarks/levels/service/results
     PATTERN: "*_speed.json"
 
+# The load test on dev (see benchmarks/levels/service/load.js), run from GitLab
+# so a long run does not depend on a laptop's network. Only by hand, never on
+# the schedule: it puts heavy load on EBI Search. Choose the test with the
+# LOAD_TEST variable when pressing Run (smoke, real, load, stress, spike, soak).
+# For prod, also set LOAD_URL to https://www.ebi.ac.uk/ebisearch/mcp and
+# ALLOW_PROD to 1, only while hardly anyone uses it (see load.js).
+# The result is in the job's artifacts; to show it on the dashboard, press Run
+# on save_load_result once the run looks right (a spoiled run is never saved).
+load_test:
+  stage: test
+  image:
+    name: grafana/k6:2.3.0
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: manual
+      allow_failure: true
+  variables:
+    LOAD_TEST: real
+    LOAD_URL: https://wwwdev.ebi.ac.uk/ebisearch/mcp
+    ALLOW_PROD: "0"
+  # The soak test alone takes an hour.
+  timeout: 90m
+  script:
+    - mkdir -p benchmarks/levels/service/results/local
+    - k6 run -e TEST="${LOAD_TEST}" -e URL="${LOAD_URL}" -e ALLOW_PROD="${ALLOW_PROD}"
+      benchmarks/levels/service/load.js
+  artifacts:
+    when: always
+    expire_in: 1 year
+    paths:
+      - benchmarks/levels/service/results/local/
+
+# Saves a load test's result for the dashboard, only when pressed: decide from
+# the run (e.g. that the network held) whether it is worth keeping.
+save_load_result:
+  extends: .save_result
+  stage: test
+  needs: [load_test]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: manual
+      allow_failure: true
+  # A smoke test only checks the load test itself: never saved.
+  before_script:
+    - rm -f benchmarks/levels/service/results/local/*_smoke.json
+  variables:
+    RESULTS: benchmarks/levels/service/results
+    PATTERN: "*.json"
+
 dependency_audit:
   extends: .uv
   stage: test
