@@ -117,6 +117,8 @@ def test_every_kind_of_failure_has_its_own_stable_code() -> None:
         "InvalidQueryError": "invalid_request",
         "InvalidArgumentsError": "invalid_arguments",
         "UnknownToolError": "unknown_tool",
+        "EntriesNotFoundError": "not_found",
+        "AllFailedError": "all_failed",
         "EBISearchUnavailableError": "ebi_search_unavailable",
         "ServerBusyError": "server_busy",
         "EBISearchTimeoutError": "ebi_search_timeout",

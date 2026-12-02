@@ -45,6 +45,29 @@ class UnknownToolError(EBISearchError):
     code: ClassVar[str] = "unknown_tool"
 
 
+class EntriesNotFoundError(EBISearchError):
+    """None of the entry IDs asked for exist in the domain."""
+
+    cause: ClassVar[Cause] = "request"
+    code: ClassVar[str] = "not_found"
+
+
+class AllFailedError(EBISearchError):
+    """Every part of a call failed (every domain, or every entry), so there is
+    no data at all. Its cause is the parts' cause when they agree; otherwise
+    EBI Search's, if it failed any part, as trying again may then work."""
+
+    cause: Cause = "ebi_search"
+    code: ClassVar[str] = "all_failed"
+
+    def __init__(self, message: str, causes: list[Cause]) -> None:
+        super().__init__(message)
+        if len(set(causes)) == 1:
+            self.cause = causes[0]
+        elif "ebi_search" not in causes:
+            self.cause = causes[0]
+
+
 class EBISearchUnavailableError(EBISearchError):
     """EBI Search could not be reached, had a server error or was too slow."""
 

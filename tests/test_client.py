@@ -5,6 +5,7 @@ import json
 import time
 from collections.abc import Callable
 from typing import Any
+from urllib.parse import unquote
 
 import httpx2
 import pytest
@@ -13,6 +14,7 @@ import ebisearch_mcp.client as client_module
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import (
+    AllFailedError,
     EBISearchTimeoutError,
     EBISearchUnavailableError,
     InvalidQueryError,
@@ -28,15 +30,35 @@ FakeEBI = Callable[..., EBISearchClient]
 
 
 class Recorder:
-    """Answers searches with a fixed response and remembers each request."""
+    """Answers searches with a fixed response, or one made for each request by
+    a function, and remembers each request."""
 
-    def __init__(self, response: httpx2.Response) -> None:
+    def __init__(
+        self,
+        response: httpx2.Response | Callable[[httpx2.Request], httpx2.Response],
+    ) -> None:
         self.response = response
         self.requests: list[httpx2.Request] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         self.requests.append(request)
+        if callable(self.response):
+            return self.response(request)
         return self.response
+
+
+def found(request: httpx2.Request) -> httpx2.Response:
+    """EBI Search's answer for an entry request: every ID asked for exists."""
+    # The raw path, so IDs containing "/" or "," are split correctly.
+    last = request.url.raw_path.decode().split("?")[0].rsplit("/", 1)[-1]
+    ids = [unquote(i) for i in last.split(",")]
+    return httpx2.Response(200, json={"entries": [{"id": i} for i in ids]})
+
+
+def one_link(request: httpx2.Request) -> httpx2.Response:
+    """EBI Search's answer for links into a domain: the entry has one link."""
+    entry = {"referenceCount": 1, "references": [{"id": "1ABC"}]}
+    return httpx2.Response(200, json={"entries": [entry]})
 
 
 # ---------- Global search ----------
@@ -245,7 +267,10 @@ async def test_global_search_waits_longer_than_other_requests(
 
     async with fake_ebi(recorder) as client:
         await client.global_search("brca1")
-        await client.multi_search("brca1", ["uniprot"])
+        # A global search's answer does not fit a domain search: only the
+        # request's timeout matters here.
+        with pytest.raises(AllFailedError):
+            await client.multi_search("brca1", ["uniprot"])
 
     global_request, domain_request = recorder.requests
     assert global_request.extensions["timeout"]["read"] == 24
@@ -352,7 +377,7 @@ async def test_incomplete_answers_are_not_cached(
 class InFlight:
     """A slow fake EBI Search that counts the most requests it had at once,
     separately for global searches and for everything else. Global searches
-    get `global_response`; entry requests get no entries."""
+    get `global_response`; entry requests find the IDs asked for."""
 
     def __init__(self, global_response: Any = None, seconds: float = 0.01) -> None:
         self.global_response = global_response
@@ -372,7 +397,7 @@ class InFlight:
             self.now[kind] -= 1
         if kind == "global":
             return httpx2.Response(200, json=self.global_response)
-        return httpx2.Response(200, json={"entries": []})
+        return found(request)
 
 
 async def test_simultaneous_requests_are_limited(fake_ebi: FakeEBI) -> None:
@@ -683,19 +708,31 @@ async def test_one_failing_domain_does_not_fail_the_others(
     assert not any("No entries were retrieved" in note for note in result.notes)
 
 
-async def test_when_every_domain_fails_the_ai_is_told_nothing_was_retrieved(
-    fake_ebi: FakeEBI,
-) -> None:
+async def test_when_every_domain_fails_it_is_an_error(fake_ebi: FakeEBI) -> None:
+    # Nothing worked, so the answer must not look like an empty success
+    # (guidelines §6).
     def answer(request: httpx2.Request) -> httpx2.Response:
         return httpx2.Response(503)
 
     async with fake_ebi(answer) as client:
-        result = await client.multi_search("brca1", ["uniprot", "pdbe"])
+        with pytest.raises(AllFailedError) as caught:
+            await client.multi_search("brca1", ["uniprot", "pdbe"])
 
-    assert result.results == []
-    assert len(result.failures) == 2
-    assert result.notes[0].startswith("No entries were retrieved")
-    assert "Do not present an answer as coming from EBI data" in result.notes[0]
+    assert str(caught.value) == (
+        "No domain could be searched: uniprot: EBI Search had a server error "
+        "(503); pdbe: EBI Search had a server error (503)."
+    )
+    assert caught.value.cause == "ebi_search"
+
+
+async def test_when_every_domain_is_unknown_it_is_the_requests_fault(
+    fake_ebi: FakeEBI,
+) -> None:
+    async with fake_ebi() as client:
+        with pytest.raises(AllFailedError) as caught:
+            await client.multi_search("brca1", ["uniprotkb"])
+
+    assert caught.value.cause == "request"
 
 
 async def test_without_the_catalogue_every_name_is_tried(fake_ebi: FakeEBI) -> None:
@@ -809,7 +846,7 @@ async def test_get_entries_returns_whole_entries_and_lists_missing_ids(
 async def test_get_entries_asks_for_the_domains_fields_by_id(
     fake_ebi: FakeEBI,
 ) -> None:
-    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    recorder = Recorder(found)
 
     async with fake_ebi(recorder) as client:
         await client.get_entries("uniprot", [" P38398 ", "P04637", "P38398"])
@@ -820,7 +857,7 @@ async def test_get_entries_asks_for_the_domains_fields_by_id(
 
 
 async def test_get_entries_encodes_ids_safely(fake_ebi: FakeEBI) -> None:
-    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    recorder = Recorder(found)
 
     async with fake_ebi(recorder) as client:
         await client.get_entries("uniprot", ["A/B", "C,D"])
@@ -876,7 +913,7 @@ async def test_invalid_read_on_requests_are_rejected_without_calling_ebi(
 
 
 async def test_get_entries_are_cached(fake_ebi: FakeEBI) -> None:
-    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    recorder = Recorder(found)
 
     async with fake_ebi(recorder) as client:
         await client.get_entries("uniprot", ["P38398"])
@@ -909,7 +946,7 @@ async def test_reading_on_in_a_long_entry_does_not_download_it_again(
 
 
 async def test_reading_on_asks_ebi_for_only_that_field(fake_ebi: FakeEBI) -> None:
-    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    recorder = Recorder(found)
 
     async with fake_ebi(recorder) as client:
         await client.get_entries("uniprot", ["P38398"], field="descRecName")
@@ -935,7 +972,7 @@ async def test_get_entries_accepts_answers_larger_than_search_answers(
 async def test_without_the_catalogue_get_entries_says_fields_may_be_missing(
     fake_ebi: FakeEBI,
 ) -> None:
-    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    recorder = Recorder(found)
 
     async with fake_ebi(recorder, catalogue=False) as client:
         result = await client.get_entries("pdbe", ["1jm7"])
@@ -1067,7 +1104,7 @@ async def test_an_entry_whose_links_fail_is_reported_alongside_the_others(
 async def test_cross_references_ask_for_the_target_fields_and_page(
     fake_ebi: FakeEBI,
 ) -> None:
-    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    recorder = Recorder(one_link)
 
     async with fake_ebi(recorder) as client:
         await client.get_cross_references(
@@ -1125,7 +1162,7 @@ async def test_invalid_cross_reference_requests_are_rejected_without_calling_ebi
 
 
 async def test_linked_entries_per_call_are_capped(fake_ebi: FakeEBI) -> None:
-    recorder = Recorder(httpx2.Response(200, json={"entries": []}))
+    recorder = Recorder(one_link)
     ids = [f"P{n}" for n in range(10)]
 
     async with fake_ebi(recorder) as client:
@@ -1233,9 +1270,9 @@ async def test_an_answer_still_too_large_is_reported_as_a_failure(
     recorder = Recorder(httpx2.Response(200, content=b"x" * 5_000))
 
     async with fake_ebi(recorder, max_response_bytes=2_000) as client:
-        result = await client.multi_search("brca1", ["pdbe"])
+        with pytest.raises(AllFailedError, match="larger than"):
+            await client.multi_search("brca1", ["pdbe"])
 
-    assert "larger than" in result.failures[0].reason
     assert len(recorder.requests) == 2
 
 

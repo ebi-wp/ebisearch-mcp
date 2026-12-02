@@ -21,9 +21,11 @@ import httpx2
 
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import (
+    AllFailedError,
     EBISearchError,
     EBISearchTimeoutError,
     EBISearchUnavailableError,
+    EntriesNotFoundError,
     InvalidQueryError,
     ResponseTooLargeError,
     ServerBusyError,
@@ -74,11 +76,6 @@ _FALLBACK_NOTE = (
 )
 # First note when no domain could be searched, so the AI does not answer as if
 # its answer came from EBI data.
-_NOTHING_RETRIEVED_NOTE = (
-    "No entries were retrieved: every domain failed (see failures). Do not "
-    "present an answer as coming from EBI data; tell the user the search could "
-    "not be completed, or try again."
-)
 _TOO_LARGE_NOTE = (
     "EBI Search's answer with every field was too large for {}, so only the "
     "common fields (name, description) were requested there. "
@@ -301,7 +298,14 @@ class EBISearchClient:
         if reduced:
             notes.append(_TOO_LARGE_NOTE.format(", ".join(reduced)))
         if not results:
-            notes.insert(0, _NOTHING_RETRIEVED_NOTE)
+            # Nothing worked, so this is an error, not an empty answer
+            # (guidelines §6: the error flag and the data must agree).
+            raise AllFailedError(
+                "No domain could be searched: "
+                + "; ".join(f"{f.domain}: {f.reason.rstrip('.')}" for f in failures)
+                + ".",
+                [f.cause for f in failures],
+            )
 
         first = next((r for r in results if r.entries), None)
         return MultiSearchResult(
@@ -528,7 +532,15 @@ class EBISearchClient:
             start=start,
             notes=notes,
         )
-        result.notes.extend(_prefix_hints(domain, result.not_found))
+        hints = _prefix_hints(domain, result.not_found)
+        if not result.entries and not result.not_included:
+            # Asking for records that do not exist is a "not found" error
+            # (guidelines §6), not an empty answer.
+            raise EntriesNotFoundError(
+                f"None of these IDs exist in {domain}: "
+                f"{', '.join(result.not_found)}. {' '.join(hints)}".strip()
+            )
+        result.notes.extend(hints)
         if not notes:
             self._cache_put(key, result)
             if len(ids) == 1 and result.entries and result.entries[0].fields_continued:
@@ -663,7 +675,26 @@ class EBISearchClient:
             else:
                 raise outcome
 
-        notes.extend(_prefix_hints(domain, not_found))
+        hints = _prefix_hints(domain, not_found)
+        if not results:
+            # No entry's links could be given: an error, not an empty answer
+            # (guidelines §6). Failures first, as trying again may help.
+            missing = (
+                f"These IDs do not exist in {domain}: {', '.join(not_found)}."
+                if not_found
+                else ""
+            )
+            if failures:
+                reasons = "; ".join(f"{f.id}: {f.reason.rstrip('.')}" for f in failures)
+                raise AllFailedError(
+                    f"No entry's links could be fetched: {reasons}. {missing}".strip(),
+                    [f.cause for f in failures],
+                )
+            raise EntriesNotFoundError(
+                f"None of these IDs exist in {domain}: "
+                f"{', '.join(not_found)}. {' '.join(hints)}".strip()
+            )
+        notes.extend(hints)
         targets = [r.target for r in results if r.target is not None]
         if target_domain is None or any(t.total_linked == 0 for t in targets):
             notes.append(ONE_WAY_NOTE)

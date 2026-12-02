@@ -20,10 +20,17 @@ benchmarks, CI and deployment are listed too, for the team.
 - A policy for breaking changes: announced in this changelog, the old form kept
   working for at least 3 months, then removed in a new major version (README,
   "Breaking changes").
+- [docs/outcomes.md](docs/outcomes.md): what each tool returns when nothing
+  matches, when IDs do not exist, and when part or all of a call fails.
 - [docs/identifiers.md](docs/identifiers.md): which ID forms the tools accept and
   return, and which of the 64 domains get a prefixed ID (CURIE) (WG guidelines §10.1).
 
 ### Changed
+- **Calls where nothing worked are now errors**, not empty answers (WG guidelines
+  §6): `ebisearch_multi_search` when every domain failed, and
+  `ebisearch_get_cross_references` when every entry failed (code `all_failed`);
+  `ebisearch_get_entries` and `ebisearch_get_cross_references` when none of the IDs
+  exist (code `not_found`). Calls that partly worked are unchanged.
 - `ebisearch_get_entries` and `ebisearch_get_cross_references` accept prefixed IDs
   for the domain, e.g. `uniprot:P42212`, as well as `P42212`. A prefixed ID that is
   not found gets a note saying which domain it belongs to, or to give it without

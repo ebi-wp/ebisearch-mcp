@@ -25,6 +25,8 @@ EBI's side are retried automatically.
 
 Which ID forms the tools accept and return, including the prefixed IDs (CURIEs)
 such as `uniprot:P42212`, is listed in [docs/identifiers.md](docs/identifiers.md).
+What each tool returns when nothing matches, when IDs do not exist, and when part
+or all of a call fails, is in [docs/outcomes.md](docs/outcomes.md).
 
 Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
 [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),
@@ -323,6 +325,8 @@ renaming one is a breaking change:
 | `invalid_arguments` | `request` | The arguments do not fit the tool's input schema, e.g. a missing `query` |
 | `unknown_tool` | `request` | No tool has that name; the message lists the tools |
 | `invalid_request` | `request` | The arguments fit, but the request is invalid, e.g. an unknown domain or empty search |
+| `not_found` | `request` | None of the IDs asked for exist in the domain |
+| `all_failed` | the parts' cause | Every domain (multi search) or every entry (cross-references) failed, so there is no data |
 | `ebi_search_unavailable` | `ebi_search` | EBI Search could not be reached or had a server error |
 | `ebi_search_timeout` | `ebi_search` | EBI Search did not answer in time |
 | `server_busy` | `busy` | Too many requests were waiting for EBI Search, so this one was not sent |
