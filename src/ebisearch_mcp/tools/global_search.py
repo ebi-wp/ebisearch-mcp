@@ -14,8 +14,32 @@ from ebisearch_mcp.models.global_search import GlobalSearchResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
 from ebisearch_mcp.tools.errors import tool_error
+from ebisearch_mcp.tools.limits import query_limit, with_limits
 
 TOOL_NAME = "ebisearch_global_search"
+
+DESCRIPTION = """\
+Find which EMBL-EBI databases ("domains") have results, and how many.
+
+Search even when the text looks misspelt, unusual or meaningless: it
+may be a name or ID you do not know, and only EBI Search can tell
+whether it exists.
+
+Use this first, to see where data exists across EMBL-EBI resources
+(e.g. UniProt, Europe PMC, PDBe, Ensembl) before searching specific
+domains with ebisearch_multi_search. It returns hit counts per
+domain, with each domain's name, description and category, not the
+entries themselves. Domains that are not listed have no results,
+except those in `unavailable_domains`, which EBI Search could not count
+this time and may have results. Each domain's `id` is the name to use
+when searching that domain.
+
+If EBI Search cannot count hits this time, `counts_available` is false,
+the counts are null and `unavailable_domains` lists every domain. That
+does not mean there are no results, and searching domains may still
+work: choose the relevant domains by their descriptions and
+search them with ebisearch_multi_search.
+"""
 
 
 def register(server: MCPServer, settings: Settings) -> None:
@@ -23,6 +47,11 @@ def register(server: MCPServer, settings: Settings) -> None:
 
     @server.tool(
         name=TOOL_NAME,
+        description=with_limits(
+            DESCRIPTION,
+            settings,
+            query_limit(settings),
+        ),
         title="EBI Search: where are the results?",
         annotations=ToolAnnotations(
             read_only_hint=True, idempotent_hint=True, open_world_hint=True
@@ -38,27 +67,7 @@ def register(server: MCPServer, settings: Settings) -> None:
         ],
         ctx: Context,
     ) -> Annotated[CallToolResult, GlobalSearchResult]:
-        """Find which EMBL-EBI databases ("domains") have results, and how many.
-
-        Search even when the text looks misspelt, unusual or meaningless: it
-        may be a name or ID you do not know, and only EBI Search can tell
-        whether it exists.
-
-        Use this first, to see where data exists across EMBL-EBI resources
-        (e.g. UniProt, Europe PMC, PDBe, Ensembl) before searching specific
-        domains with ebisearch_multi_search. It returns hit counts per
-        domain, with each domain's name, description and category, not the
-        entries themselves. Domains that are not listed have no results,
-        except those in `unavailable_domains`, which EBI Search could not count
-        this time and may have results. Each domain's `id` is the name to use
-        when searching that domain.
-
-        If EBI Search cannot count hits this time, `counts_available` is false,
-        the counts are null and `unavailable_domains` lists every domain. That
-        does not mean there are no results, and searching domains may still
-        work: choose the relevant domains by their descriptions and
-        search them with ebisearch_multi_search.
-        """
+        """Answer the call; what the tool does is in DESCRIPTION."""
         client: EBISearchClient = ctx.request_context.lifespan_context
 
         with log_tool_call(TOOL_NAME, query=query) as details:

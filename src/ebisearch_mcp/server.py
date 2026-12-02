@@ -59,6 +59,19 @@ knowledge. To find entries related to one you have (e.g. a protein's domains
 or structures), use ebisearch_get_cross_references."""
 
 
+def instructions(settings: Settings) -> str:
+    """INSTRUCTIONS, plus the rate limit (guidelines §9.3: document limits in
+    tool descriptions and server instructions)."""
+    if not settings.rate_limit_per_minute:
+        return INSTRUCTIONS
+    return (
+        f"{INSTRUCTIONS}\n\nEach caller may make at most "
+        f"{settings.rate_limit_per_minute} tool calls a minute; above that, a call "
+        "is refused with the number of seconds to wait. Each tool's description "
+        "ends with its other limits."
+    )
+
+
 # What a person sees on opening the MCP address in a browser, instead of the
 # open stream of "ping" messages an AI app gets there.
 BROWSER_PAGE = """\
@@ -288,7 +301,7 @@ def create_server(
     server = EBISearchMCPServer(
         SERVER_NAME,
         version=VERSION,
-        instructions=INSTRUCTIONS,
+        instructions=instructions(settings),
         log_level=settings.log_level,
         lifespan=lifespan,
     )
