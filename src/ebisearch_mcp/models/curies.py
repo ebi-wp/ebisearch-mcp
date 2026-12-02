@@ -142,3 +142,56 @@ def curie(domain: str, entry_id: str) -> str | None:
     if entry_id.lower().startswith(f"{prefix}:"):
         return entry_id
     return f"{prefix}:{entry_id}"
+
+
+# identifiers.org prefix -> the domains whose IDs it is used for.
+_DOMAINS_BY_PREFIX: dict[str, list[str]] = {}
+for _domain, (_prefix, _) in sorted(_PREFIXES.items()):
+    _DOMAINS_BY_PREFIX.setdefault(_prefix, []).append(_domain)
+
+
+def resolve_id(domain: str, entry_id: str) -> str:
+    """The ID to look up in EBI Search for an ID given in this domain.
+
+    A prefixed ID (CURIE) whose prefix is this domain's, e.g. uniprot:P42212
+    in uniprot, is looked up without the prefix (guidelines §10.1: accept known,
+    unambiguous aliases). The prefix is matched in any case, but the ID after
+    it is kept exactly as given. IDs whose own form already starts with their
+    prefix (e.g. CHEBI:15377) are kept whole. Anything else is returned as it
+    is, for EBI Search to look up, so a missing ID is reported, never guessed.
+    """
+    known = _PREFIXES.get(domain)
+    if known is None or ":" not in entry_id:
+        return entry_id
+    prefix, pattern = known
+    if pattern.fullmatch(entry_id):
+        return entry_id
+    given_prefix, _, rest = entry_id.partition(":")
+    if given_prefix.lower() == prefix and pattern.fullmatch(rest):
+        return rest
+    return entry_id
+
+
+def prefix_hint(domain: str, entry_id: str) -> str | None:
+    """Why an ID with a prefix was not found in this domain, or None.
+
+    For an ID that was not found: if it starts with another database's prefix,
+    say which domain it belongs to; if the prefix is not one this server knows,
+    say to give the ID without it. Only the prefix is judged: the namespace is
+    never guessed from the rest of the ID.
+    """
+    given_prefix, colon, rest = entry_id.partition(":")
+    if not colon or not rest:
+        return None
+    domains = _DOMAINS_BY_PREFIX.get(given_prefix.lower(), [])
+    if domain in domains:
+        return None
+    if domains:
+        return (
+            f"'{entry_id}' is a {given_prefix} ID, which belongs to the domain "
+            f"{' or '.join(domains)}, not {domain}: look it up there."
+        )
+    return (
+        f"'{entry_id}' was not found in {domain}. If '{given_prefix}:' is a "
+        f"prefix, give the ID without it, as {domain} lists it."
+    )

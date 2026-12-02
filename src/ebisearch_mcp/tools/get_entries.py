@@ -39,7 +39,8 @@ def register(server: MCPServer, settings: Settings) -> None:
                 min_length=1,
                 max_length=settings.get_entries_max_ids,
                 description="Entry IDs (accessions) from that domain, e.g. "
-                "['P38398', 'P04637'].",
+                "['P38398', 'P04637']. Prefixed IDs for the domain work too, "
+                "e.g. 'uniprot:P38398'.",
             ),
         ],
         ctx: Context,

@@ -52,6 +52,14 @@ async def test_returns_linked_domains_then_linked_entries(fake_ebi: FakeEBI) -> 
     )
 
 
+async def test_a_prefixed_id_finds_the_same_links(fake_ebi: FakeEBI) -> None:
+    result = await call(fake_ebi, {"domain": "uniprot", "ids": ["uniprot:P38398"]})
+
+    [links] = result.structured_content["results"]
+    assert links["id"] == "P38398"
+    assert result.structured_content["not_found"] == []
+
+
 async def test_with_no_links_entries_mentioning_the_id_are_returned(
     fake_ebi: FakeEBI,
 ) -> None:

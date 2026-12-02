@@ -40,6 +40,7 @@ from ebisearch_mcp.models.cross_references import (
     linked_domains_from_ebi,
     target_links_from_ebi,
 )
+from ebisearch_mcp.models.curies import prefix_hint, resolve_id
 from ebisearch_mcp.models.entries import Entry, cite_note, describe_fields, entry_url
 from ebisearch_mcp.models.get_entries import GetEntriesResult, entries_result_from_ebi
 from ebisearch_mcp.models.global_search import GlobalSearchResult
@@ -85,6 +86,13 @@ _TOO_LARGE_NOTE = (
 )
 # Longest entry ID accepted; real accessions are far shorter.
 _MAX_ID_LENGTH = 100
+
+
+def _prefix_hints(domain: str, not_found: list[str]) -> list[str]:
+    """A note for each ID not found whose prefix explains why (see prefix_hint)."""
+    return [hint for i in not_found if (hint := prefix_hint(domain, i)) is not None]
+
+
 # A retry is only worth starting with at least this much of the time limit left.
 _MIN_RETRY_SECONDS = 5.0
 # Entries too long for one answer are kept briefly, so reading on comes from
@@ -447,7 +455,8 @@ class EBISearchClient:
         """
         settings = self._settings
         domain = domain.strip()
-        ids = list(dict.fromkeys(entry_id.strip() for entry_id in ids))
+        # A prefixed ID for this domain (uniprot:P42212) is looked up without it.
+        ids = list(dict.fromkeys(resolve_id(domain, i.strip()) for i in ids))
         ids = [entry_id for entry_id in ids if entry_id]
         field = field.strip() if field else None
         if not domain:
@@ -519,6 +528,7 @@ class EBISearchClient:
             start=start,
             notes=notes,
         )
+        result.notes.extend(_prefix_hints(domain, result.not_found))
         if not notes:
             self._cache_put(key, result)
             if len(ids) == 1 and result.entries and result.entries[0].fields_continued:
@@ -547,7 +557,8 @@ class EBISearchClient:
         settings = self._settings
         domain = domain.strip()
         target_domain = target_domain.strip() if target_domain else None
-        ids = list(dict.fromkeys(entry_id.strip() for entry_id in ids))
+        # A prefixed ID for this domain (uniprot:P42212) is looked up without it.
+        ids = list(dict.fromkeys(resolve_id(domain, i.strip()) for i in ids))
         ids = [entry_id for entry_id in ids if entry_id]
         if not domain:
             raise InvalidQueryError("Give the domain the entries are in.")
@@ -652,6 +663,7 @@ class EBISearchClient:
             else:
                 raise outcome
 
+        notes.extend(_prefix_hints(domain, not_found))
         targets = [r.target for r in results if r.target is not None]
         if target_domain is None or any(t.total_linked == 0 for t in targets):
             notes.append(ONE_WAY_NOTE)

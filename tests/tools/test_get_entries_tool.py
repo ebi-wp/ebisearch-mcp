@@ -49,6 +49,24 @@ async def test_returns_whole_entries_and_ids_not_found(fake_ebi: FakeEBI) -> Non
     assert data["not_found"] == ["NOTREAL1"]
 
 
+async def test_a_prefixed_id_finds_the_same_entry(fake_ebi: FakeEBI) -> None:
+    result = await call(fake_ebi(), {"domain": "uniprot", "ids": ["uniprot:P38398"]})
+
+    data = result.structured_content
+    [entry] = data["entries"]
+    assert entry["id"] == "P38398"
+    assert entry["curie"] == "uniprot:P38398"
+    assert data["not_found"] == []
+
+
+async def test_a_prefix_of_another_database_is_explained(fake_ebi: FakeEBI) -> None:
+    result = await call(fake_ebi(), {"domain": "uniprot", "ids": ["pdb:1JM7"]})
+
+    data = result.structured_content
+    assert data["not_found"] == ["pdb:1JM7"]
+    assert any("pdbe" in note for note in data["notes"])
+
+
 async def test_long_text_can_be_read_to_the_end_in_parts(fake_ebi: FakeEBI) -> None:
     client = fake_ebi(get_entries_max_chars=1_000)
     arguments: dict[str, Any] = {"domain": "europepmc", "ids": ["27325824"]}

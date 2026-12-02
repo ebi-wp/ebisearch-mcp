@@ -38,7 +38,8 @@ def register(server: MCPServer, settings: Settings) -> None:
             Field(
                 min_length=1,
                 max_length=settings.cross_references_max_ids,
-                description="Entry IDs in that domain, e.g. ['P38398'].",
+                description="Entry IDs in that domain, e.g. ['P38398']. "
+                "Prefixed IDs for the domain work too, e.g. 'uniprot:P38398'.",
             ),
         ],
         ctx: Context,

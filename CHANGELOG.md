@@ -24,6 +24,10 @@ benchmarks, CI and deployment are listed too, for the team.
   return, and which of the 64 domains get a prefixed ID (CURIE) (WG guidelines §10.1).
 
 ### Changed
+- `ebisearch_get_entries` and `ebisearch_get_cross_references` accept prefixed IDs
+  for the domain, e.g. `uniprot:P42212`, as well as `P42212`. A prefixed ID that is
+  not found gets a note saying which domain it belongs to, or to give it without
+  an unknown prefix (WG guidelines §10.1).
 - Calls with wrong arguments, or to a tool that does not exist, get a short, clear
   message naming the argument (or listing the tools), instead of the MCP library's
   raw text. These calls are now logged like any other.

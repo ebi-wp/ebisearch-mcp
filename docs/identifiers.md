@@ -9,11 +9,20 @@ server. A test (`tests/models/test_curies_model.py`) fails if it and the code di
 | Argument | Form | Example |
 |---|---|---|
 | `domains`, `domain`, `target_domain` | An EBI Search domain ID, as listed by `ebisearch_global_search` (its `id`) | `uniprot`, `ensembl_gene` |
-| `ids` | Entry IDs in that domain's own form, as EBI Search lists them | `P42212` in `uniprot`, `1JM7` in `pdbe`, `CHEBI:15377` in `chebi` |
+| `ids` | Entry IDs in that domain's own form, as EBI Search lists them, or with the domain's prefix | `P42212` or `uniprot:P42212` in `uniprot`; `1JM7` or `pdb:1JM7` in `pdbe`; `CHEBI:15377` in `chebi` |
 | `query` | Free text, EBI Search's query syntax | `brca1`, `hemoglobin AND TAXONOMY:9606` |
 
-Prefixed IDs (CURIEs) such as `uniprot:P42212` are not accepted as `ids` yet: they
-are reported in `not_found`.
+**Prefixed IDs (CURIEs) in `ids`:**
+
+- **The domain's own prefix** (listed in the table below), in any case, e.g.
+  `uniprot:P42212` or `UniProt:P42212` in `uniprot`: the ID is looked up without it.
+  The answer gives it in its usual form, `P42212`, with `curie: uniprot:P42212`.
+- **Another database's prefix**, e.g. `pdb:1JM7` in `uniprot`: the ID is not found,
+  and a note says which domain it belongs to (`pdbe`).
+- **A prefix this server does not know**, e.g. `mystery:P42212`: the ID is not
+  found, and a note says to give it without the prefix.
+
+Only the prefix is judged: the database is never guessed from the rest of an ID.
 
 ## What you get back
 
