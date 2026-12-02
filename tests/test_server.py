@@ -182,6 +182,34 @@ async def test_mcp_clients_can_connect(fake_ebi: FakeEBI) -> None:
     ]
 
 
+async def test_the_server_only_says_it_offers_tools(fake_ebi: FakeEBI) -> None:
+    # The guidelines (§8.1) require accurate capabilities. The MCP library
+    # switches on prompts, resources and change notifications for every
+    # server; this server has none of them, and its tools never change.
+    discover = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "server/discover",
+        "params": {
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            }
+        },
+    }
+    headers = {
+        **MCP_HEADERS,
+        "MCP-Protocol-Version": "2026-07-28",
+        "Mcp-Method": "server/discover",
+    }
+    async with http_client(Settings(), "localhost:8000", fake_ebi) as http:
+        response = await http.post("/mcp", json=discover, headers=headers)
+
+    assert response.json()["result"]["capabilities"] == {
+        "tools": {"listChanged": False}
+    }
+
+
 def test_each_call_creates_an_independent_server() -> None:
     assert create_server(Settings()) is not create_server(Settings())
 
