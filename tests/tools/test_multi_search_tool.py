@@ -112,3 +112,16 @@ async def test_the_answer_says_how_long_it_took_and_how_much_was_ebi_search(
     assert 0 <= timing["ebi_search_ms"] <= timing["server_ms"]
     # The same search again comes from the server's cache: no EBI Search wait.
     assert again.structured_content["source"]["timing"]["ebi_search_ms"] == 0
+
+
+async def test_each_domain_says_which_release_was_searched(fake_ebi: FakeEBI) -> None:
+    async with Client(create_server(Settings(), client=fake_ebi())) as client:
+        result = await client.call_tool(
+            "ebisearch_multi_search", {"query": "brca1", "domains": ["uniprot", "pdbe"]}
+        )
+
+    releases = {r["domain"]: r["release"] for r in result.structured_content["results"]}
+    assert releases["uniprot"]["version"] == "2026_04"
+    assert releases["uniprot"]["home_page"] == "https://www.uniprot.org"
+    # The saved domain list has no release facts for PDBe.
+    assert releases["pdbe"] is None

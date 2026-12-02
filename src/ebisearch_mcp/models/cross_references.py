@@ -14,7 +14,12 @@ from ebisearch_mcp.exceptions import Cause, UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
 from ebisearch_mcp.models.entries import EBIEntry, Entry, build_entry
 from ebisearch_mcp.models.multi_search import EBI_MAX_RETRIEVABLE
-from ebisearch_mcp.models.source import STATUS_DESCRIPTION, Source, Status
+from ebisearch_mcp.models.source import (
+    STATUS_DESCRIPTION,
+    DomainRelease,
+    Source,
+    Status,
+)
 
 ONE_WAY_NOTE = (
     "Cross-references are stored in one direction only: entries in domains not "
@@ -110,6 +115,12 @@ class CrossReferencesResult(BaseModel):
         description="Domain the links were followed into, if one was given."
     )
     target_domain_name: str | None = Field(description="Its readable name.")
+    target_release: DomainRelease | None = Field(
+        default=None,
+        description="Which release of the target domain's data was searched, its "
+        "date, and the database's home page (for its licence and citation); null "
+        "when EBI Search gives none.",
+    )
     field_descriptions: dict[str, str] = Field(
         description="What each field of the returned entries means, as described "
         "by EBI Search."

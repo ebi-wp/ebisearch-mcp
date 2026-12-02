@@ -53,6 +53,7 @@ from ebisearch_mcp.models.multi_search import (
     MultiSearchResult,
     domain_result_from_ebi,
 )
+from ebisearch_mcp.models.source import DomainRelease
 from ebisearch_mcp.observability import (
     VERSION,
     waiting_for_ebi_search,
@@ -363,6 +364,7 @@ class EBISearchClient:
             size=size,
             text_max_chars=self._settings.text_max_chars,
         )
+        result.release = self._release_of(domain, catalogue)
         # Answers made without the domain list are not kept, so the next call
         # gets every field once the list is there.
         if catalogue is not None:
@@ -418,6 +420,12 @@ class EBISearchClient:
         info = catalogue.get(domain) if catalogue else None
         fields = info.fields if info and info.fields else _FALLBACK_FIELDS
         return (info.name if info else None), fields
+
+    @staticmethod
+    def _release_of(domain: str, catalogue: Catalogue | None) -> DomainRelease | None:
+        """Which release of a domain's data EBI Search has, if it says."""
+        info = catalogue.get(domain) if catalogue else None
+        return info.release if info else None
 
     @staticmethod
     def _check_domain(domain: str, catalogue: Catalogue | None) -> str | None:
@@ -532,6 +540,7 @@ class EBISearchClient:
             start=start,
             notes=notes,
         )
+        result.release = self._release_of(domain, catalogue)
         hints = _prefix_hints(domain, result.not_found)
         if not result.entries and not result.not_included:
             # Asking for records that do not exist is a "not found" error
@@ -730,6 +739,9 @@ class EBISearchClient:
             domain=domain,
             target_domain=target_domain,
             target_domain_name=target_name,
+            target_release=(
+                self._release_of(target_domain, catalogue) if target_domain else None
+            ),
             field_descriptions=describe_fields(fields, used),
             results=results,
             not_found=not_found,

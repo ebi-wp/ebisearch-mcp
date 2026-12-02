@@ -14,6 +14,10 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- Answers say which release of each database's data was searched, when it was
+  last updated, and the database's home page (for its licence and citation), as
+  EBI Search publishes them (`release`, `target_release`); and the `source` block
+  gives the publication to cite for EBI Search (WG guidelines §5.3).
 - Every answer starts with `status`: `"ok"` when everything asked for is answered,
   `"partial"` when part is missing (a domain failed, IDs not found, domains not
   counted), so callers need not check each list (WG guidelines §5.2).

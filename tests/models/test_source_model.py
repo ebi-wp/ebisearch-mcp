@@ -36,3 +36,13 @@ def test_results_get_a_source_when_they_are_built() -> None:
     )
 
     assert result.source.name == "EBI Search"
+
+
+def test_source_says_how_to_cite_ebi_search() -> None:
+    # The publication EBI Search's About page asks for ("How to cite").
+    cite = Source.now().cite
+
+    assert (
+        "EBI Search: providing discovery tools for biological metadata in 2025" in cite
+    )
+    assert "doi:10.1093/nar/gkaf359" in cite

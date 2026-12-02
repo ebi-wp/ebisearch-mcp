@@ -18242,6 +18242,32 @@
           }
          ]
         }
+       ],
+       "indexInfos": [
+        {
+         "name": "Number of entries",
+         "value": "154222205"
+        },
+        {
+         "name": "Last modification date",
+         "value": "Wed Dec 02 02:01:00 GMT 2026"
+        },
+        {
+         "name": "Release date",
+         "value": "Wed Nov 04 00:00:00 GMT 2026"
+        },
+        {
+         "name": "Update date",
+         "value": "Thu Sep 10 14:27:00 BST 2026"
+        },
+        {
+         "name": "URL",
+         "value": "https://www.uniprot.org"
+        },
+        {
+         "name": "Release version",
+         "value": "2026_04"
+        }
        ]
       },
       {

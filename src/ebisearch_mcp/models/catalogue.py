@@ -9,12 +9,14 @@ fields change.
 
 import difflib
 import re
+from datetime import datetime
 from typing import Any, Self
 
 from pydantic import BaseModel, ValidationError
 
 from ebisearch_mcp.exceptions import UnexpectedResponseError
 from ebisearch_mcp.helpers.text import shorten
+from ebisearch_mcp.models.source import DomainRelease
 
 # The top of EBI Search's tree ("All results"): never a searchable domain.
 ROOT_ID = "allebi"
@@ -44,6 +46,8 @@ class DomainInfo(BaseModel):
     search_fields: set[str] = set()
     """Fields a query can name, e.g. TAXONOMY in TAXONOMY:9606. Case-sensitive.
     Empty when EBI Search does not list them; then queries are not checked."""
+    release: DomainRelease | None = None
+    """Which version of the data EBI Search has; None if it says nothing."""
 
     @property
     def is_searchable(self) -> bool:
@@ -81,6 +85,7 @@ class Catalogue(BaseModel):
                 search_fields={
                     field.id for field in node.fieldInfos if field.is_searchable()
                 },
+                release=_release(node.indexInfos),
             )
             child_path = path if node.id == ROOT_ID else [*path, node.name or node.id]
             for child in node.subdomains:
@@ -208,6 +213,38 @@ def _closest_field(name: str, fields: set[str]) -> str | None:
     return by_lower[matches[0]] if matches else None
 
 
+def _release(infos: list[_EBIIndexInfo]) -> DomainRelease | None:
+    """A domain's release, from EBI Search's facts about its index."""
+    values = {info.name: info.value for info in infos}
+    release = DomainRelease(
+        version=values.get("Release version") or None,
+        date=_day(values.get("Release date")),
+        updated=_day(values.get("Last modification date")),
+        home_page=values.get("URL") or None,
+    )
+    return release if any(release.model_dump().values()) else None
+
+
+def _day(value: str | None) -> str | None:
+    """The day of a date as EBI Search writes it, e.g. 'Wed Nov 04 00:00:00 GMT
+    2026' -> '2026-11-04'; None if it is missing or in another form."""
+    parts = (value or "").split()
+    if len(parts) < 6:
+        return None
+    try:
+        day = datetime.strptime(f"{parts[2]} {parts[1]} {parts[-1]}", "%d %b %Y")
+    except ValueError:
+        return None
+    return day.strftime("%Y-%m-%d")
+
+
+class _EBIIndexInfo(BaseModel):
+    """One fact about a domain's index, e.g. its release version."""
+
+    name: str
+    value: str | None = None
+
+
 class _EBIFieldOption(BaseModel):
     name: str
     value: str | None = None  # some options have no value
@@ -245,6 +282,7 @@ class _EBICatalogueNode(BaseModel):
     name: str | None = None
     description: str | None = None
     fieldInfos: list[_EBIFieldInfo] = []
+    indexInfos: list[_EBIIndexInfo] = []
     subdomains: list[_EBICatalogueNode] = []
 
 
