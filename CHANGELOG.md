@@ -14,6 +14,16 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- docs/dependencies.md says why callers do not log in: every operation is public
+  and read-only, and none uses significant computing, so under the WG guidelines
+  (§9.2) login and accounting records are not required while the rate limit and
+  abuse controls are in place.
+- `server.json`, describing the hosted server for the official MCP Registry
+  (`io.github.ebi-wp/ebisearch-mcp`), checked against the registry's schema.
+
+## 0.31.0 — 2026-12-03
+
+### Added
 - Every entry links to its page at its own database (`database_url`, e.g.
   https://identifiers.org/uniprot:P42212), through its prefixed ID; the citation
   hint uses it. In testing, the AI built such links itself.
