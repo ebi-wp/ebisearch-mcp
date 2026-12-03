@@ -3,6 +3,9 @@
 An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
+**Code:** public at https://github.com/ebi-wp/ebisearch-mcp, a read-only mirror of
+EBI's GitLab, where it is developed (https://gitlab.ebi.ac.uk/ebi-wp/ebisearch-mcp).
+
 **Status:** early development. Tools available: `ebi_ebisearch_get_matching_domains`,
 `ebi_ebisearch_get_matching_entries`, `ebi_ebisearch_get_entries_by_id`,
 `ebi_ebisearch_get_cross_references` and `ebi_ebisearch_get_instructions`.
@@ -554,7 +557,7 @@ helm upgrade --install ebisearch-mcp deploy/ebisearch-mcp \
 
 ## Contributing
 
-Development happens on GitLab; any GitHub copy is a read-only mirror. How to
+Development happens on GitLab; the GitHub copy is a read-only mirror. How to
 propose a change: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence

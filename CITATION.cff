@@ -16,7 +16,7 @@ abstract: >-
   searching chosen databases, reading whole entries and following links between
   them. It follows the EMBL-EBI MCP Guidelines Working Group recommendations.
 url: "https://www.ebi.ac.uk/ebisearch/mcp"
-repository-code: "https://gitlab.ebi.ac.uk/ebi-wp/ebisearch-mcp"
+repository-code: "https://github.com/ebi-wp/ebisearch-mcp"
 keywords:
   - MCP
   - Model Context Protocol
