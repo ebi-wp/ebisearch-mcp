@@ -48,13 +48,14 @@ def guide(settings: Settings) -> str:
         else ""
     )
     return f"""\
-1. Find where results are: ebi_ebisearch_global_search with the user's words. It lists
-   the EBI Search domains (databases) that have results, with how many and what
-   each domain contains.
-2. Get entries: ebi_ebisearch_multi_search on the few domains relevant to the question
-   (usually 1-5), chosen by what they contain, not by how many results they have.
-3. Read whole entries: ebi_ebisearch_get_entries, for the entries needed to answer, or
-   when the question gives an entry ID.
+1. Find where results are: ebi_ebisearch_get_matching_domains with the user's
+   words. It lists the EBI Search domains (databases) that have results, with how
+   many and what each domain contains.
+2. Get entries: ebi_ebisearch_get_matching_entries on the few domains relevant to
+   the question (usually 1-5), chosen by what they contain, not by how many
+   results they have.
+3. Read whole entries: ebi_ebisearch_get_entries_by_id, for the entries needed to
+   answer, or when the question gives an entry ID.
 4. Follow links between databases: ebi_ebisearch_get_cross_references, e.g. a
    protein's structures or domains.
 
@@ -68,9 +69,11 @@ Writing searches
   only EBI Search knows. Ask what the user meant only after searching.
 
 Getting more
-- Multi search and cross-references return one page: `next_start` gets the next.
-- Multi search shortens long text (`fields_shortened`); ebi_ebisearch_get_entries gives
-  it in full. Very long entries come in parts (`not_included`, `fields_continued`).
+- ebi_ebisearch_get_matching_entries and ebi_ebisearch_get_cross_references
+  return one page: `next_start` gets the next.
+- ebi_ebisearch_get_matching_entries shortens long text (`fields_shortened`);
+  ebi_ebisearch_get_entries_by_id gives it in full. Very long entries come in
+  parts (`not_included`, `fields_continued`).
 
 Entry IDs
 - As the domain lists them (P42212) or with its prefix (uniprot:P42212). Answers

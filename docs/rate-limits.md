@@ -19,7 +19,7 @@ Settings: `RATE_LIMIT_PER_MINUTE` (`0` means no limit) and `RATE_LIMIT_EXEMPT`, 
 ## Why 30
 
 The calls are made by the **AI app**, not by the person: one question makes the AI
-call our tools several times (global search, then multi search, then get entries).
+call our tools several times (matching domains, then matching entries, then entries by ID).
 Our agent benchmark (18 November 2026, 96 questions answered with our tools, on
 prod) measured:
 

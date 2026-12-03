@@ -33,9 +33,9 @@ async def test_the_guide_covers_order_searches_answers_and_citing(
     assert data["status"] == "ok"
     assert data["domain_help"] is None
     for expected in (
-        "ebi_ebisearch_global_search",
-        "ebi_ebisearch_multi_search",
-        "ebi_ebisearch_get_entries",
+        "ebi_ebisearch_get_matching_domains",
+        "ebi_ebisearch_get_matching_entries",
+        "ebi_ebisearch_get_entries_by_id",
         "ebi_ebisearch_get_cross_references",
         "TAXONOMY:9606",
         "next_start",

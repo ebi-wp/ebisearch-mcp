@@ -1,4 +1,4 @@
-"""The ebi_ebisearch_get_entries tool: whole entries from one domain, by ID."""
+"""The ebi_ebisearch_get_entries_by_id tool: whole entries from one domain, by ID."""
 
 from typing import Annotated
 
@@ -16,13 +16,13 @@ from ebisearch_mcp.observability import log_tool_call
 from ebisearch_mcp.tools.errors import tool_error
 from ebisearch_mcp.tools.limits import with_limits
 
-TOOL_NAME = "ebi_ebisearch_get_entries"
+TOOL_NAME = "ebi_ebisearch_get_entries_by_id"
 
 DESCRIPTION = """\
 Get whole entries from one EMBL-EBI database ("domain") by their IDs.
 
 Use this for the few entries needed to answer the question: when
-ebi_ebisearch_multi_search shortened their text (`fields_shortened`), or
+ebi_ebisearch_get_matching_entries shortened their text (`fields_shortened`), or
 when the question gives an entry ID. Text is never shortened.
 
 Very long answers come in parts. Entries that did not fit are listed in
@@ -56,7 +56,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             read_only_hint=True, idempotent_hint=True, open_world_hint=True
         ),
     )
-    async def ebi_ebisearch_get_entries(
+    async def ebi_ebisearch_get_entries_by_id(
         domain: Annotated[
             str,
             Field(description="ID of the domain the entries are in, e.g. 'uniprot'."),

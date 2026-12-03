@@ -13,6 +13,22 @@ benchmarks, CI and deployment are listed too, for the team.
 
 ## Unreleased
 
+### Changed
+- **Three tools are renamed** so that every name starts with a verb, as the WG
+  guidelines ask (§4.1, `verb_object`), and the names say what each tool takes:
+  `ebi_ebisearch_global_search` is now `ebi_ebisearch_get_matching_domains`,
+  `ebi_ebisearch_multi_search` is now `ebi_ebisearch_get_matching_entries` (both
+  take a search), and `ebi_ebisearch_get_entries` is now
+  `ebi_ebisearch_get_entries_by_id` (takes IDs). The old names are not kept: the
+  server is not yet in use outside this project. The settings keep their names.
+  The benchmark questions, speed and load tests use the new names, and the
+  dashboard shows results saved under any earlier name under the new one, so each
+  tool keeps one history.
+- A note in CONTRIBUTING.md: the GitHub copy is a read-only mirror of GitLab, and
+  how to contribute.
+
+## 0.28.2 — 2026-12-03
+
 ### Fixed
 - The rate limit exempts EBI's GitLab network (`10.42.0.0/16`), not one address:
   a GitLab machine's address changes between jobs.

@@ -39,19 +39,23 @@ async def test_every_tool_declares_its_status(fake_ebi: FakeEBI) -> None:
     ("tool", "arguments", "expected"),
     [
         (
-            "ebi_ebisearch_multi_search",
+            "ebi_ebisearch_get_matching_entries",
             {"query": "brca1", "domains": ["uniprot"]},
             "ok",
         ),
         # One domain is unknown, the other answers.
         (
-            "ebi_ebisearch_multi_search",
+            "ebi_ebisearch_get_matching_entries",
             {"query": "brca1", "domains": ["uniprot", "uniprotkb"]},
             "partial",
         ),
-        ("ebi_ebisearch_get_entries", {"domain": "uniprot", "ids": ["P38398"]}, "ok"),
         (
-            "ebi_ebisearch_get_entries",
+            "ebi_ebisearch_get_entries_by_id",
+            {"domain": "uniprot", "ids": ["P38398"]},
+            "ok",
+        ),
+        (
+            "ebi_ebisearch_get_entries_by_id",
             {"domain": "uniprot", "ids": ["P38398", "NOPE1"]},
             "partial",
         ),
@@ -76,12 +80,12 @@ async def test_global_search_is_partial_when_some_domains_were_not_counted(
 
     complete = await status_of(
         fake_ebi(answer(brca1_response)),
-        "ebi_ebisearch_global_search",
+        "ebi_ebisearch_get_matching_domains",
         {"query": "brca1"},
     )
     partial = await status_of(
         fake_ebi(answer(p53_partial_response)),
-        "ebi_ebisearch_global_search",
+        "ebi_ebisearch_get_matching_domains",
         {"query": "p53"},
     )
 

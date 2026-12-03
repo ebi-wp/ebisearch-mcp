@@ -27,18 +27,18 @@ ebi-search server.
 
 ## Per tool
 
-### `ebi_ebisearch_global_search`
+### `ebi_ebisearch_get_matching_domains`
 
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|
 | Matches found | `domains`, with hit counts | No | — |
 | Nothing matches | `domains: []`, `total_hits: 0` | No | Try other words |
-| EBI Search could not count some domains | Those domains in `unavailable_domains` | No, *partial* | They may still have results: search them with `ebi_ebisearch_multi_search` |
+| EBI Search could not count some domains | Those domains in `unavailable_domains` | No, *partial* | They may still have results: search them with `ebi_ebisearch_get_matching_entries` |
 | EBI Search could not count at all, or this server is busy | `counts_available: false`, every domain in `unavailable_domains`, and a note saying why | No, *partial* | Choose domains by their descriptions and search them |
 | EBI Search is down and the domain list is not available either | Code `ebi_search_unavailable` or `ebi_search_timeout` | Yes | Try again in a moment |
 | Empty or too long search text | Code `invalid_request` | Yes | Fix the search text |
 
-### `ebi_ebisearch_multi_search`
+### `ebi_ebisearch_get_matching_entries`
 
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|
@@ -48,7 +48,7 @@ ebi-search server.
 | **Every** domain failed | Code `all_failed`, with each domain's reason | Yes | Fix the request, or try again if EBI Search failed |
 | Empty search text, or no domains | Code `invalid_request` | Yes | Fix the request |
 
-### `ebi_ebisearch_get_entries`
+### `ebi_ebisearch_get_entries_by_id`
 
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|
@@ -75,6 +75,6 @@ ebi-search server.
 |---|---|---|
 | Arguments that do not fit the tool, e.g. a missing `query`, or more IDs or domains than allowed | `invalid_arguments` | Fix the arguments |
 | A tool name that does not exist | `unknown_tool` | Use a tool from the list in the message |
-| Too many requests waiting for EBI Search (global search instead answers without counts) | `server_busy` | Try again in a moment |
+| Too many requests waiting for EBI Search (`ebi_ebisearch_get_matching_domains` instead answers without counts) | `server_busy` | Try again in a moment |
 | Too many calls from this caller in the last minute ([docs/rate-limits.md](rate-limits.md)) | `rate_limited` | Wait the seconds in `ebisearch-mcp/retry_after_seconds` |
 | EBI Search answered "too many requests" | `ebi_search_rate_limited` | Wait the seconds in `ebisearch-mcp/retry_after_seconds`, if given |

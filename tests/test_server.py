@@ -90,7 +90,9 @@ def tool_call(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
 
 
 async def call_from(
-    http: httpx2.AsyncClient, address: str, name: str = "ebi_ebisearch_get_entries"
+    http: httpx2.AsyncClient,
+    address: str,
+    name: str = "ebi_ebisearch_get_entries_by_id",
 ) -> dict[str, Any]:
     arguments = {"domain": "uniprot", "ids": ["P38398"]}
     headers = {
@@ -208,7 +210,7 @@ def test_instructions_ask_for_answers_grounded_in_tool_results() -> None:
 
     assert "only from these tools' results" in instructions
     assert "cite the domain and entry IDs" in instructions
-    assert "Choose domains from ebi_ebisearch_global_search" in instructions
+    assert "Choose domains from ebi_ebisearch_get_matching_domains" in instructions
 
 
 async def test_tools_returning_entries_ask_for_citations(fake_ebi: FakeEBI) -> None:
@@ -219,8 +221,8 @@ async def test_tools_returning_entries_ask_for_citations(fake_ebi: FakeEBI) -> N
 
     descriptions = {tool.name: tool.description or "" for tool in tools.tools}
     for name in [
-        "ebi_ebisearch_multi_search",
-        "ebi_ebisearch_get_entries",
+        "ebi_ebisearch_get_matching_entries",
+        "ebi_ebisearch_get_entries_by_id",
         "ebi_ebisearch_get_cross_references",
     ]:
         assert "name the domain and entry IDs used" in descriptions[name], name
@@ -243,9 +245,9 @@ async def test_mcp_clients_can_connect(fake_ebi: FakeEBI) -> None:
 
     assert server.name == SERVER_NAME
     assert [tool.name for tool in tools.tools] == [
-        "ebi_ebisearch_global_search",
-        "ebi_ebisearch_multi_search",
-        "ebi_ebisearch_get_entries",
+        "ebi_ebisearch_get_matching_domains",
+        "ebi_ebisearch_get_matching_entries",
+        "ebi_ebisearch_get_entries_by_id",
         "ebi_ebisearch_get_cross_references",
         "ebi_ebisearch_get_instructions",
     ]
@@ -301,7 +303,7 @@ async def test_work_stops_when_the_caller_hangs_up(fake_ebi: FakeEBI) -> None:
         "id": 1,
         "method": "tools/call",
         "params": {
-            "name": "ebi_ebisearch_multi_search",
+            "name": "ebi_ebisearch_get_matching_entries",
             "arguments": {"query": "brca1", "domains": ["uniprot", "pdbe"]},
         },
     }

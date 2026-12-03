@@ -69,7 +69,7 @@ class GlobalSearchResult(BaseModel):
         description="False when EBI Search could not count hits this time. That "
         "does not mean there are no results: `unavailable_domains` then lists "
         "every domain, to choose from by description and search with "
-        "ebi_ebisearch_multi_search."
+        "ebi_ebisearch_get_matching_entries."
     )
     notes: list[str] = Field(description="Anything else to know about this answer.")
     total_hits: int | None = Field(
@@ -160,7 +160,7 @@ class GlobalSearchResult(BaseModel):
                 "there are no results, and searching domains may still work: "
                 "choose the domains relevant to the question from "
                 "unavailable_domains by their descriptions and search them with "
-                "ebi_ebisearch_multi_search."
+                "ebi_ebisearch_get_matching_entries."
             ],
             total_hits=None,
             domains_with_hits=None,

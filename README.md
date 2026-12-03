@@ -3,24 +3,26 @@
 An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
-**Status:** early development. Tools available: `ebi_ebisearch_global_search`,
-`ebi_ebisearch_multi_search`, `ebi_ebisearch_get_entries`,
+**Status:** early development. Tools available: `ebi_ebisearch_get_matching_domains`,
+`ebi_ebisearch_get_matching_entries`, `ebi_ebisearch_get_entries_by_id`,
 `ebi_ebisearch_get_cross_references` and `ebi_ebisearch_get_instructions`.
 
 ## Tools
 
 | Tool | What it does |
 |------|--------------|
-| `ebi_ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
-| `ebi_ebisearch_multi_search` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
-| `ebi_ebisearch_get_entries` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
+| `ebi_ebisearch_get_matching_domains` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
+| `ebi_ebisearch_get_matching_entries` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
+| `ebi_ebisearch_get_entries_by_id` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
 | `ebi_ebisearch_get_cross_references` | Follows links from 1–10 entries to related entries in other domains (e.g. a protein's InterPro domains or AlphaFold model). Without a target domain, lists the linked domains with counts; with one, returns the linked entries as previews, with paging. EBI Search stores links one way only, so when an entry has no links to the target domain, entries there that mention its ID are returned separately as `mentioned_in`. Reports IDs that do not exist. |
 | `ebi_ebisearch_get_instructions` | How to use the tools: which to call first, how to write searches, getting more results, what answers and error codes mean, how to cite, and the limits. With a domain, also lists the fields it can be searched by (e.g. `TAXONOMY:9606`), with what each means. For AI apps that ignore the server's instructions (WG guidelines §4.3). |
 
-All are read-only. The suggested flow is global search, then multi-search on
-the domains relevant to the question, then get-entries for the full text of the
-entries needed to answer, and cross-references to follow links between
-entries. The server instructs AI clients to answer only from
+All are read-only, and every name follows the WG guidelines' pattern:
+institute (`ebi_`), service (`ebisearch_`), then a verb and what it acts on
+(`get_matching_domains`). The suggested flow is matching domains, then matching
+entries in the domains relevant to the question, then entries by ID for the full
+text of the entries needed to answer, and cross-references to follow links
+between entries. The server instructs AI clients to answer only from
 these results and cite entry IDs. Calls to EBI Search that time out or fail on
 EBI's side are retried automatically.
 
@@ -106,6 +108,9 @@ already in use on your machine, change the first number in `ports:` in
 All settings are environment variables, validated at startup by
 [`config.py`](src/ebisearch_mcp/config.py); an invalid value stops the server with a
 clear error. For local overrides, copy `.env.example` to `.env` (never committed).
+Settings named `GLOBAL_SEARCH_…` are for `ebi_ebisearch_get_matching_domains`, and
+`MULTI_SEARCH_…` for `ebi_ebisearch_get_matching_entries`: they keep the tools' old
+names, so that no deployment has to change.
 
 | Setting                   | Default                                     | Meaning                                             |
 |---------------------------|---------------------------------------------|-----------------------------------------------------|
@@ -358,7 +363,7 @@ renaming one is a breaking change:
 | `not_found` | `request` | None of the IDs asked for exist in the domain |
 | `rate_limited` | `request` | Too many calls from this caller in the last minute; `ebisearch-mcp/retry_after_seconds` says how long to wait |
 | `ebi_search_rate_limited` | `ebi_search` | EBI Search answered "too many requests"; its wait time, if it gave one, is in `ebisearch-mcp/retry_after_seconds` |
-| `all_failed` | the parts' cause | Every domain (multi search) or every entry (cross-references) failed, so there is no data |
+| `all_failed` | the parts' cause | Every domain (`get_matching_entries`) or every entry (cross-references) failed, so there is no data |
 | `ebi_search_unavailable` | `ebi_search` | EBI Search could not be reached or had a server error |
 | `ebi_search_timeout` | `ebi_search` | EBI Search did not answer in time |
 | `server_busy` | `busy` | Too many requests were waiting for EBI Search, so this one was not sent |
@@ -546,6 +551,11 @@ helm upgrade --install ebisearch-mcp deploy/ebisearch-mcp \
   -f deploy/ebisearch-mcp/values.<env>.yaml \
   --set image.tag=<version>
 ```
+
+## Contributing
+
+Development happens on GitLab; any GitHub copy is a read-only mirror. How to
+propose a change: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
