@@ -61,21 +61,22 @@ the table below has `curie: null`, for one of these reasons:
   pipeline version (`MGYA00484974_4.1`). In `emblcon`, scaffold IDs such as
   `ALWZ05S0379616` get no CURIE, while its other IDs do.
 - **A prefix fits, but means something else:** e.g. PaxDb IDs fit a prefix for a
-  protein, not a dataset; IMGT/HLA IDs fit one for an allele name, not an accession.
+  protein, not a dataset; IMGT/HLA IDs fit one for an allele name, not an accession;
+  Single Cell Expression Atlas genes fit the prefix for the (bulk) Expression Atlas,
+  which opens a different site.
 - **The IDs are not the database's own:** e.g. Reactome's IDs in EBI Search;
   Europe PMC's, which are PubMed IDs only for some articles; PDBe-KB's and
   VarSite's, which are UniProt accessions; IntAct's and Open Targets', which join
-  two IDs.
-- **Not decided yet:** InterPro domains whose IDs are other databases' (e.g.
-  PANTHER, Pfam), and Expression Atlas's differential and single-cell genes.
+  two IDs; and the EXPOSE mappings, which mix other databases' IDs.
 - **Not database records:** e.g. the EBI website's pages, people and training.
 
-### Domains with a CURIE (90)
+### Domains with a CURIE (94)
 
 | Domain | identifiers.org prefix |
 |---|---|
 | `atlas-experiments` | `gxa.expt` |
 | `atlas-genes` | `gxa.gene` |
+| `atlas-genes-differential` | `gxa.gene` |
 | `bioimages` | `biostudies` |
 | `biomodels` | `biomodels.db` |
 | `biosamples` | `biosample` |
@@ -119,8 +120,11 @@ the table below has `curie: null`, for one of these reasons:
 | `intenz` | `ec-code` |
 | `interpro7_active-site` | `interpro` |
 | `interpro7_binding-site` | `interpro` |
+| `interpro7_coiled_coil` | `pfam` |
 | `interpro7_conserved-site` | `interpro` |
+| `interpro7_disordered` | `pfam` |
 | `interpro7_domain` | `interpro` |
+| `interpro7_family` | `panther.family` |
 | `interpro7_ptm` | `interpro` |
 | `interpro7_repeat` | `interpro` |
 | `iprox` | `px` |

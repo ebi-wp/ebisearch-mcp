@@ -40,6 +40,9 @@ from ebisearch_mcp.models.get_entries import entries_result_from_ebi
         ("bioimages", "S-BIAD465", "biostudies:S-BIAD465"),
         ("eva", "PRJEB6930", "bioproject:PRJEB6930"),
         ("wgs_masters", "CDEVXG010000000.1", "insdc:CDEVXG010000000.1"),
+        ("interpro7_family", "PTHR33790", "panther.family:PTHR33790"),
+        ("interpro7_coiled_coil", "PF07889", "pfam:PF07889"),
+        ("atlas-genes-differential", "BRADI_4g24417v3", "gxa.gene:BRADI_4g24417v3"),
     ],
 )
 def test_ids_get_their_identifiers_org_prefix(
@@ -65,6 +68,9 @@ def test_an_id_that_already_has_its_prefix_keeps_it_once(
         # Their IDs fit a prefix that means something else.
         ("paxdb", "723550849"),
         ("imgt-hla", "HLA00036"),
+        # A record of mixed databases' IDs; another site than the prefix's.
+        ("expose-cohorts-mappings", "MTBLS93"),
+        ("sc-genes", "ENSG00000286106"),
         # No prefix fits.
         ("alphafold", "AF-V6M9D6-F1"),
         ("coding_wgs_1", "MBG7273021"),

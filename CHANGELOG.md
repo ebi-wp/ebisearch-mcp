@@ -14,10 +14,11 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
-- Prefixed IDs (CURIEs) for 26 more EBI Search domains, 90 in all, e.g.
+- Prefixed IDs (CURIEs) for 30 more EBI Search domains, 94 in all, e.g.
   `pride.project:PXD077433` (PRIDE), `ec-code:1.1.1.1` (IntEnz),
-  `ega.dataset:EGAD00001003698` (EGA), `gcst:GCST90238578` (GWAS Catalog) and
-  `px:PXD041499` (jPOST, iProX, PanoramaPublic). All 187 domains were checked
+  `ega.dataset:EGAD00001003698` (EGA), `gcst:GCST90238578` (GWAS Catalog),
+  `px:PXD041499` (jPOST, iProX, PanoramaPublic) and `panther.family:PTHR33790`
+  (InterPro's PANTHER families). All 187 domains were checked
   against identifiers.org with real IDs; docs/identifiers.md says why each other
   domain has none (WG guidelines §10.1). An ID that does not fit its prefix still
   gets no CURIE.
