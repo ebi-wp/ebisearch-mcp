@@ -22,7 +22,9 @@ one that is already running.
 import argparse
 import json
 import os
+import re
 import socket
+import statistics
 import subprocess
 import sys
 import time
@@ -50,7 +52,20 @@ _EBI_UNAVAILABLE = (
     "EBI Search is receiving too many requests",
     # Our server turned the request away because too many were waiting.
     "Too many requests are waiting for EBI Search",
+    # Our server's rate limit refused the call: the benchmark's machine should
+    # be exempt (docs/rate-limits.md), so this is a setup problem, not a fault.
+    "Too many calls from your address",
 )
+# Rate-limit refusals, from our server or from EBI Search (service impact).
+_RATE_LIMITED = ("Too many calls from your address", "EBI Search is receiving too many")
+# How long a tool's answer waited for EBI Search; above 0, it reached EBI Search
+# rather than being answered from the server's memory (see models/source.py).
+_EBI_SEARCH_MS = re.compile(r'"ebi_search_ms":\s*(\d+)')
+# What cannot be measured here, said rather than left out (WG guidelines §3.5).
+UNAVAILABLE = {
+    "server_cpu_memory": "not measured: the server has no resource monitoring yet",
+    "data_release": "not kept here: each tool answer gives it, in `release`",
+}
 
 
 def main() -> int:
@@ -98,9 +113,12 @@ def main() -> int:
             server.terminate()
             server.wait(timeout=10)
 
+    by_id = {question["id"]: question for question in questions}
     for record in runs:
         record["result"] = classify(record)
-        # Only needed to classify; the full conversations are in the logs.
+        record.update(from_tool_outputs(record["tool_outputs"]))
+        record["completeness"] = completeness(record, by_id[record["question"]])
+        # Only needed above; the full conversations are in the logs.
         del record["tool_outputs"]
     summary = {
         "tool": inspect_runner.TOOL,
@@ -116,6 +134,11 @@ def main() -> int:
         "repeats": args.repeats,
         "questions_version": json.loads(QUESTIONS.read_text())["version"],
         "totals": totals(runs),
+        # WG guidelines §3.5: success, completeness, time, efficiency, service
+        # impact; the run's conditions; and what is not measured.
+        "measures": measures(runs),
+        "conditions": conditions(inspect_runner, url),
+        "unavailable": UNAVAILABLE,
         "runs": runs,
     }
 
@@ -162,6 +185,115 @@ def totals(runs: list[dict[str, Any]]) -> dict[str, dict[str, int]]:
     for record in runs:
         counts[record["setup"]][record["result"]] += 1
     return counts
+
+
+def from_tool_outputs(outputs: list[str]) -> dict[str, int]:
+    """From the tools' answers: how many reached EBI Search (not answered from
+    the server's memory), and how many were refused by a rate limit."""
+    return {
+        "tool_results_reaching_ebi_search": sum(
+            any(int(ms) > 0 for ms in _EBI_SEARCH_MS.findall(text)) for text in outputs
+        ),
+        "rate_limited": sum(
+            any(marker in text for marker in _RATE_LIMITED) for text in outputs
+        ),
+    }
+
+
+def completeness(record: dict[str, Any], question: dict[str, Any]) -> float | None:
+    """The share of the IDs a question expects that the answer named; None when
+    the question lists none (marked by the judge) or the answer was not checked."""
+    expected = question.get("expected_ids") or []
+    if not expected or record.get("marked_by") != "code" or record["passed"] is None:
+        return None
+    return round(len(record.get("ids_found") or []) / len(expected), 3)
+
+
+def measures(runs: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """The WG's benchmark measures (guidelines §3.5), with and without the tools.
+
+    Success counts every scheduled answer, including errors and those not
+    counted; tokens per pass divide every answer's tokens by the passes.
+    """
+    result = {}
+    for setup in SETUPS:
+        mine = [record for record in runs if record["setup"] == setup]
+        passes = sum(record["result"] == "pass" for record in mine)
+        tokens = sum(record.get("tokens") or 0 for record in mine)
+        complete = [
+            r["completeness"] for r in mine if r.get("completeness") is not None
+        ]
+        seconds = [record.get("seconds") or 0 for record in mine]
+        result[setup] = {
+            "success": {
+                "passed": passes,
+                "scheduled": len(mine),
+                "percent": round(100 * passes / len(mine), 1) if mine else None,
+            },
+            "completeness": {
+                "answers_checked": len(complete),
+                "average": round(statistics.mean(complete), 3) if complete else None,
+            },
+            "time_seconds": {
+                "total": round(sum(seconds), 1),
+                "median": statistics.median(seconds) if seconds else None,
+                "limits_hit": sum(
+                    record.get("limit_hit") is not None for record in mine
+                ),
+                "errors": sum(record["result"] == "error" for record in mine),
+            },
+            "efficiency": {
+                "tokens": tokens,
+                "tokens_per_pass": round(tokens / passes) if passes else None,
+                "tool_calls": sum(record.get("tool_calls") or 0 for record in mine),
+                "retries": sum(record.get("retries") or 0 for record in mine),
+            },
+            "service_impact": {
+                "tool_errors": sum(record.get("tool_errors") or 0 for record in mine),
+                "tool_results_reaching_ebi_search": sum(
+                    record.get("tool_results_reaching_ebi_search") or 0
+                    for record in mine
+                ),
+                "rate_limit_events": sum(
+                    record.get("rate_limited") or 0 for record in mine
+                ),
+            },
+        }
+    return result
+
+
+def conditions(runner: Any, url: str) -> dict[str, Any]:
+    """How the run was set up (WG guidelines §3.5)."""
+    from importlib.metadata import version
+
+    return {
+        "client": f"{runner.TOOL} {runner.TOOL_VERSION}, with the mcp library "
+        f"{version('mcp')}",
+        "mcp_protocol_version": "chosen by the mcp library's client; not recorded",
+        "system_prompt": "none: the AI gets only the question and the server's tools",
+        "tools_offered": _tools_offered(url),
+        "message_limit": runner.MESSAGE_LIMIT,
+        "time_limit": "none",
+        "judge_settings": "effort low",
+        "cache": "not controlled: the server keeps answers for up to a minute (global "
+        "search counts up to 6 hours), so repeats may be answered from its memory",
+    }
+
+
+def _tools_offered(url: str) -> list[str] | None:
+    """The tools the server offers, as listed to the AI; None if it cannot say."""
+    import asyncio
+
+    from mcp import Client
+
+    async def names() -> list[str]:
+        async with Client(url) as client:
+            return [tool.name for tool in (await client.list_tools()).tools]
+
+    try:
+        return asyncio.run(names())
+    except Exception:  # the run's results matter more than this detail
+        return None
 
 
 def report(runs: list[dict[str, Any]]) -> str:

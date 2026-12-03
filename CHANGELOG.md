@@ -14,6 +14,13 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- Benchmark results record what the WG asks of a benchmark report (guidelines §3.5):
+  the agent benchmark its success over every scheduled answer, completeness (the
+  share of expected IDs named), time, tokens per correct answer, tool calls, retries,
+  tool errors and calls reaching EBI Search; the speed and load tests the calls
+  reaching EBI Search and rate-limit refusals; all three their run conditions
+  (protocol and library versions, time limits, retries, cache) and what is not
+  measured (`unavailable`).
 - The code is open source, under the Apache License 2.0 (`LICENSE`) (WG guidelines
   checklist: OSI-approved licence).
 - README: how to connect any MCP app, with the live address and the usual JSON
@@ -72,6 +79,10 @@ benchmarks, CI and deployment are listed too, for the team.
 - Calls with wrong arguments, or to a tool that does not exist, get a short, clear
   message naming the argument (or listing the tools), instead of the MCP library's
   raw text. These calls are now logged like any other.
+
+### Fixed
+- The speed and load tests, and the agent benchmark, count a call refused by a rate
+  limit as such, never as the server's tools failing.
 
 ## 0.27.0 — 2026-12-02
 

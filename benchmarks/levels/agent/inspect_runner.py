@@ -37,7 +37,7 @@ from inspect_ai.tool import mcp_server_http
 TOOL = "inspect-ai"
 TOOL_VERSION = version("inspect-ai")
 # Most messages in one conversation, so an AI stuck calling tools still stops.
-_MESSAGE_LIMIT = 40
+MESSAGE_LIMIT = 40
 
 
 def run(
@@ -61,7 +61,7 @@ def run(
         model=model,
         epochs=repeats,
         log_dir=str(log_dir),
-        message_limit=_MESSAGE_LIMIT,
+        message_limit=MESSAGE_LIMIT,
         fail_on_error=False,
     )
     return [
@@ -181,4 +181,15 @@ def _record(setup: str, sample: EvalSample) -> dict[str, Any]:
         "judge_explanation": score.explanation if score else None,
         "seconds": round(sample.total_time or 0, 1),
         "tokens": sum(usage.total_tokens for usage in sample.model_usage.values()),
+        # WG guidelines §3.5: tool calls, failed tool calls, limits and retries.
+        "tool_calls": len(tool_calls),
+        "tool_errors": sum(
+            1
+            for message in sample.messages
+            if isinstance(message, ChatMessageTool) and message.error
+        ),
+        # e.g. the message limit, when the AI kept calling tools.
+        "limit_hit": sample.limit.type if sample.limit else None,
+        # Calls to the AI that failed and were tried again.
+        "retries": len(sample.error_retries or []),
     }
