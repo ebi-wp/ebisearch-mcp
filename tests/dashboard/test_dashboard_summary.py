@@ -34,7 +34,7 @@ def test_conformance_rows_count_scenarios_and_name_problems() -> None:
     assert row.status == "problems"
     assert (row.scenarios_passed, row.scenarios_expected_to_fail) == (1, 1)
     assert (row.tool_checks_passed, row.tool_checks) == (1, 2)
-    assert row.problems == ["multi search"]
+    assert row.problems == ["get matching entries"]
 
 
 def checks(*outcomes: dict) -> list[dict]:
@@ -101,8 +101,9 @@ def test_speed_points_are_per_tool_and_call_with_unmeasured_parts_unknown() -> N
         result_file("speed", speed("2026-11-23T07:50Z")),
     )
 
-    old, new = dashboard.speed["global_search"]["first"]
-    assert set(dashboard.speed["global_search"]) == {"first", "repeat"}
+    # Saved as global_search, shown under its current name.
+    old, new = dashboard.speed["get_matching_domains"]["first"]
+    assert set(dashboard.speed["get_matching_domains"]) == {"first", "repeat"}
     assert (new.p50, new.p95) == (700, 1800)
     assert new.count == 10
     # Not measured before 0.24: unknown, never 0.
@@ -152,9 +153,13 @@ def test_an_empty_dashboard_still_builds() -> None:
 
 @pytest.mark.parametrize(
     "tool",
-    ["ebi_ebisearch_multi_search", "ebisearch_multi_search"],
+    [
+        "ebi_ebisearch_get_matching_entries",
+        "ebi_ebisearch_multi_search",
+        "ebisearch_multi_search",
+    ],
 )
 def test_tools_are_named_as_people_say_them_by_new_and_old_names(tool: str) -> None:
-    # The tools were renamed to ebi_ebisearch_... in December 2026; saved
-    # results keep the names they had.
-    assert tool_name(tool) == "multi search"
+    # The tools were renamed twice in December 2026; saved results keep the
+    # names they had, and are shown under the current one.
+    assert tool_name(tool) == "get matching entries"

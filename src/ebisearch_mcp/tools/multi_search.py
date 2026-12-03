@@ -1,4 +1,5 @@
-"""The ebi_ebisearch_multi_search tool: entries from chosen EBI Search domains."""
+"""The ebi_ebisearch_get_matching_entries tool: entries found by a search, in
+chosen EBI Search domains."""
 
 from typing import Annotated
 
@@ -16,18 +17,18 @@ from ebisearch_mcp.observability import log_tool_call, outcome_of
 from ebisearch_mcp.tools.errors import tool_error
 from ebisearch_mcp.tools.limits import query_limit, with_limits
 
-TOOL_NAME = "ebi_ebisearch_multi_search"
+TOOL_NAME = "ebi_ebisearch_get_matching_entries"
 
 DESCRIPTION = """\
 Get entries from chosen EMBL-EBI databases ("domains"), in parallel.
 
-Use ebi_ebisearch_global_search first to see which domains have results,
+Use ebi_ebisearch_get_matching_domains first to see which domains have results,
 then choose the domains relevant to the question by what they contain,
 not by how many hits they have. Entries are returned best match first,
 each with an ID, the domain's own fields and a link for citing. What
 each field means is in that domain's `field_descriptions`. Long text is
 shortened; `fields_shortened` lists which fields, and
-ebi_ebisearch_get_entries returns the full text.
+ebi_ebisearch_get_entries_by_id returns the full text.
 
 Results are partial: `total_hits` is how many entries match and
 `returned` how many are included. If the answer is not in the returned
@@ -62,7 +63,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             read_only_hint=True, idempotent_hint=True, open_world_hint=True
         ),
     )
-    async def ebi_ebisearch_multi_search(
+    async def ebi_ebisearch_get_matching_entries(
         query: Annotated[
             str,
             Field(
@@ -79,7 +80,7 @@ def register(server: MCPServer, settings: Settings) -> None:
                 min_length=1,
                 max_length=settings.multi_search_max_domains,
                 description="IDs of the domains to search, as listed by "
-                "ebi_ebisearch_global_search, e.g. ['uniprot', 'ensembl_gene']. "
+                "ebi_ebisearch_get_matching_domains, e.g. ['uniprot', 'ensembl_gene']. "
                 "Choose the few most relevant to the question, usually 1-5 (at "
                 f"most {settings.multi_search_max_domains}).",
             ),

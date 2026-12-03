@@ -27,7 +27,7 @@ same protein in other species. Without `target_domain`, it lists the
 domains each entry links to, with counts; call again with one of them
 as `target_domain` to get the linked entries, each with an ID, the
 domain's own fields and a link for citing. Long text is shortened;
-ebi_ebisearch_get_entries returns the full text.
+ebi_ebisearch_get_entries_by_id returns the full text.
 
 Links are stored in one direction only, so a domain that is not
 listed may still have entries linking to these ones. When an entry

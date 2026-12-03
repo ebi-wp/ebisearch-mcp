@@ -50,7 +50,7 @@ const LINKS = [
   "P69905", "P15498", "Q16637", "P00519", "P02042", "P69891",
 ];
 
-const TOOLS = ["global_search", "multi_search", "get_entries", "get_cross_references"];
+const TOOLS = ["get_matching_domains", "get_matching_entries", "get_entries_by_id", "get_cross_references"];
 // "first": not asked recently, so not in the server's cache; "repeat": the
 // same request straight after.
 const CALLS = TOOLS.flatMap((tool) => [`${tool}_first`, `${tool}_repeat`]);
@@ -85,9 +85,9 @@ export default function () {
   const term = TERMS[i];
   const [domain, id] = ENTRIES[i];
   const calls = [
-    ["global_search", { query: term }],
-    ["multi_search", { query: term, domains: ["uniprot"] }],
-    ["get_entries", { domain, ids: [id] }],
+    ["get_matching_domains", { query: term }],
+    ["get_matching_entries", { query: term, domains: ["uniprot"] }],
+    ["get_entries_by_id", { domain, ids: [id] }],
     ["get_cross_references", { domain: "uniprot", ids: [LINKS[i]] }],
   ];
   for (const [tool, args] of calls) {

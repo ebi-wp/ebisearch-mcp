@@ -1,4 +1,4 @@
-"""Tests for the ebi_ebisearch_global_search tool, as an AI client sees it."""
+"""Tests for the ebi_ebisearch_get_matching_domains tool, as an AI client sees it."""
 
 import logging
 from collections.abc import Callable

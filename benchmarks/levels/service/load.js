@@ -133,7 +133,7 @@ const TARGETS = {
 const STOP_AFTER_FAILURES = 100;
 const failedRequests = new Counter("failed_requests");
 
-const TOOLS = ["global_search", "multi_search", "get_entries", "get_cross_references"];
+const TOOLS = ["get_matching_domains", "get_matching_entries", "get_entries_by_id", "get_cross_references"];
 const times = {};
 for (const tool of TOOLS) {
   for (const part of PARTS) times[`${tool}_${part}`] = new Trend(`${tool}_${part}`, true);
@@ -236,7 +236,7 @@ function record(tool, args) {
 // sometimes read entries found and follow their cross-references.
 export default function () {
   const query = SEARCHES[Math.floor(Math.random() * SEARCHES.length)];
-  const found = record("global_search", { query });
+  const found = record("get_matching_domains", { query });
   if (found) {
     const tags = TEST === "stress" ? { step: String(currentStep()) } : {};
     const noCounts = found.counts_available === false;
@@ -249,13 +249,13 @@ export default function () {
     ? found.domains.filter((domain) => domain.hit_count > 0).slice(0, 3).map((domain) => domain.id)
     : [];
   if (!domains.length) return;
-  const searched = record("multi_search", { query, domains, entries_per_domain: 5 });
+  const searched = record("get_matching_entries", { query, domains, entries_per_domain: 5 });
   const hits = searched
     ? searched.results.find((result) => result.entries && result.entries.length)
     : null;
   if (!hits || Math.random() >= 0.6) return;
   const ids = hits.entries.slice(0, 3).map((entry) => entry.id);
-  record("get_entries", { domain: hits.domain, ids });
+  record("get_entries_by_id", { domain: hits.domain, ids });
   if (Math.random() >= 0.4) return;
   record("get_cross_references", { domain: hits.domain, ids: ids.slice(0, 1) });
 }

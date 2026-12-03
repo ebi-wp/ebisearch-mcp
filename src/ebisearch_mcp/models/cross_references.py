@@ -24,7 +24,7 @@ from ebisearch_mcp.models.source import (
 ONE_WAY_NOTE = (
     "Cross-references are stored in one direction only: entries in domains not "
     "listed here may still link to these entries. To find them, search that "
-    "domain for the entry ID with ebi_ebisearch_multi_search."
+    "domain for the entry ID with ebi_ebisearch_get_matching_entries."
 )
 MENTIONS_NOTE = (
     "`mentioned_in` lists entries whose text mentions the ID, found by searching "
@@ -65,9 +65,9 @@ class TargetLinks(BaseModel):
     )
     mentions_total: int = Field(
         description="How many entries in the target domain mention the ID; "
-        "ebi_ebisearch_multi_search pages through them. Exact when all of them are in "
-        "`mentioned_in`; otherwise EBI Search's count of matches, which can count "
-        "an entry more than once (e.g. once per PDBe chain)."
+        "ebi_ebisearch_get_matching_entries pages through them. Exact when all of "
+        "them are in `mentioned_in`; otherwise EBI Search's count of matches, which "
+        "can count an entry more than once (e.g. once per PDBe chain)."
     )
 
 

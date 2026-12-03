@@ -8,14 +8,15 @@
 
 const data = JSON.parse(document.getElementById("dashboard-data").textContent);
 
-// The speed test's tools: global search first (most answers in our agent runs
+// The speed test's tools (results saved under their old names are shown under
+// these; summary.py): matching domains first (most answers in our agent runs
 // start with it), then the others in the speed test's own order; any other
 // tool a result names follows.
-const TOOL_ORDER = ["global_search", "multi_search", "get_entries", "get_cross_references"];
+const TOOL_ORDER = ["get_matching_domains", "get_matching_entries", "get_entries_by_id", "get_cross_references"];
 const TOOL_NAMES = {
-  global_search: "Global search",
-  multi_search: "Multi search",
-  get_entries: "Get entries",
+  get_matching_domains: "Matching domains",
+  get_matching_entries: "Matching entries",
+  get_entries_by_id: "Entries by ID",
   get_cross_references: "Cross-references",
 };
 // Parts of a request's time, as the speed and load tests split them:

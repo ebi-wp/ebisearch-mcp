@@ -186,10 +186,27 @@ def not_completed_reason(outcome: str, seconds: float | None) -> str:
     return "no reply"
 
 
+# Tools renamed on 3 December 2026 (WG guidelines §4.1: verb_object), by their
+# short name. Results saved before then use the old names; they are shown under
+# the new ones, so each tool keeps one history.
+RENAMED_TOOLS = {
+    "global_search": "get_matching_domains",
+    "multi_search": "get_matching_entries",
+    "get_entries": "get_entries_by_id",
+}
+
+
+def short_tool(tool: str) -> str:
+    """A tool's current short name, from any name it has had:
+    ebi_ebisearch_get_matching_entries, ebi_ebisearch_multi_search or
+    ebisearch_multi_search -> get_matching_entries."""
+    short = tool.removeprefix("ebi_").removeprefix("ebisearch_")
+    return RENAMED_TOOLS.get(short, short)
+
+
 def tool_name(tool: str) -> str:
-    """A tool as people say it: ebi_ebisearch_multi_search, or its name before
-    December 2026, ebisearch_multi_search -> multi search."""
-    return tool.removeprefix("ebi_").removeprefix("ebisearch_").replace("_", " ")
+    """A tool as people say it: ebisearch_multi_search -> get matching entries."""
+    return short_tool(tool).replace("_", " ")
 
 
 def conformance_row(item: Checked) -> ConformanceRow:
@@ -228,6 +245,7 @@ def speed_points(items: list[Checked]) -> dict[str, dict[str, list[SpeedPoint]]]
         assert isinstance(run, SpeedRun)
         for key, parts in run.times_ms.items():
             tool, _, call = key.rpartition("_")
+            tool = short_tool(tool)
             total = parts.get("total", Stats())
             series[tool].setdefault(call, []).append(
                 SpeedPoint(
