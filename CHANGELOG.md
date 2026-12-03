@@ -14,6 +14,8 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- The code is open source, under the Apache License 2.0 (`LICENSE`) (WG guidelines
+  checklist: OSI-approved licence).
 - README: how to connect any MCP app, with the live address and the usual JSON
   config block, instead of one app's commands; and `CITATION.cff`, saying how to cite
   this server and EBI Search (WG guidelines checklist).

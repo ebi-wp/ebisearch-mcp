@@ -546,3 +546,10 @@ helm upgrade --install ebisearch-mcp deploy/ebisearch-mcp \
   -f deploy/ebisearch-mcp/values.<env>.yaml \
   --set image.tag=<version>
 ```
+
+## Licence
+
+The code is under the [Apache License 2.0](LICENSE). Data found through the server
+comes from EBI Search and the databases behind it, under the
+[EMBL-EBI terms of use](https://www.ebi.ac.uk/about/terms-of-use/) and each
+database's own licence (see each answer's `source` and `release`).

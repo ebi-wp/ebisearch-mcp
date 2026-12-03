@@ -5,6 +5,7 @@ message: >-
   answer, under source.server_version.
 title: "ebisearch-mcp: an MCP server for EBI Search"
 type: software
+license: Apache-2.0
 authors:
   - given-names: Winifred
     family-names: Esomonu
