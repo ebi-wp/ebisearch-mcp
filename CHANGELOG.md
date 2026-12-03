@@ -13,6 +13,14 @@ benchmarks, CI and deployment are listed too, for the team.
 
 ## Unreleased
 
+### Added
+- The code is public on GitHub, https://github.com/ebi-wp/ebisearch-mcp, a
+  read-only mirror of GitLab updated after every merge (WG guidelines checklist:
+  public repository, published on GitHub). The README, CONTRIBUTING.md and
+  CITATION.cff give its address.
+
+## 0.29.0 — 2026-12-03
+
 ### Changed
 - **Three tools are renamed** so that every name starts with a verb, as the WG
   guidelines ask (§4.1, `verb_object`), and the names say what each tool takes:
