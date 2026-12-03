@@ -32,33 +32,34 @@ Every entry in an answer has:
 |---|---|---|
 | `domain` | The domain the entry is in | `uniprot` |
 | `id` | The entry's ID in that domain's own form, always present | `P42212` |
-| `curie` | The ID with its database's prefix (a CURIE), as registered at [identifiers.org](https://identifiers.org/); `null` when there is none | `uniprot:P42212` |
+| `curie` | The ID with its database's prefix (a CURIE), as registered at [identifiers.org](https://identifiers.org/) (for 5 domains, only at [Bioregistry](https://bioregistry.io/)); `null` when there is none | `uniprot:P42212` |
 | `url` | A link to the entry in EBI Search, for citing | `https://www.ebi.ac.uk/ebisearch/search?query=P42212&db=uniprot` |
 
 `https://identifiers.org/<curie>` opens the entry at its home database, e.g.
-<https://identifiers.org/uniprot:P42212>.
+<https://identifiers.org/uniprot:P42212>. `https://bioregistry.io/<curie>` opens
+every CURIE we give, including the 5 that identifiers.org does not have yet.
 
 ### When an entry gets a CURIE
 
-Only for the domains below, and only when the ID matches the pattern identifiers.org
+Only for the domains below, and only when the ID matches the pattern the registry
 gives for that prefix, so an unexpected ID never gets a wrong CURIE. Some IDs already
 contain their prefix (e.g. `CHEBI:15377`, `GO:0008150`); they are returned as they are.
 
-The prefixes come from identifiers.org only (copied on 10 and 16 November and
-3 December 2026), which the guidelines prefer. No other registry (e.g. Bioregistry)
-is used, so there are no exceptions to document.
+The prefixes come from identifiers.org (copied on 10 and 16 November and 3 December
+2026), which the guidelines prefer. Where identifiers.org has none, we looked in
+Bioregistry, as the guidelines ask: the 5 prefixes used from there are listed,
+with why, in "Prefixes from Bioregistry" below.
 
 All 187 EBI Search domains were checked on 3 December 2026: five or more real IDs
 from each were tested against every identifiers.org prefix. Every domain not in
 the table below has `curie: null`, for one of these reasons:
 
 - **No prefix fits:** identifiers.org has no prefix for the database's IDs, e.g.
-  AlphaFold DB (`AF-V6M9D6-F1`), UniProt Proteomes (`UP000240834`), IPD-KIR
-  (`KIR00001`) and G2P (`G2P00001`). These are to be reported to identifiers.org
-  as gaps (WG guidelines §10.1).
-- **The prefix does not cover every ID form:** e.g. ENA protein IDs such as
-  `MBG7273021` (the `coding_*` domains), and MGnify analysis IDs, which carry a
-  pipeline version (`MGYA00484974_4.1`). In `emblcon`, scaffold IDs such as
+  AlphaFold DB (`AF-V6M9D6-F1`), IPD-KIR (`KIR00001`), IPD-MHC (`NHP00001`) and
+  CancerModels.org (`SIDM00995_CMP`); nor has Bioregistry. These are to be reported
+  to identifiers.org as gaps (WG guidelines §10.1).
+- **The prefix does not cover every ID form:** e.g. MGnify analysis IDs, which
+  carry a pipeline version (`MGYA00484974_4.1`). In `emblcon`, scaffold IDs such as
   `ALWZ05S0379616` get no CURIE, while its other IDs do.
 - **A prefix fits, but means something else:** e.g. PaxDb IDs fit a prefix for a
   protein, not a dataset; IMGT/HLA IDs fit one for an allele name, not an accession;
@@ -70,7 +71,7 @@ the table below has `curie: null`, for one of these reasons:
   two IDs; and the EXPOSE mappings, which mix other databases' IDs.
 - **Not database records:** e.g. the EBI website's pages, people and training.
 
-### Domains with a CURIE (94)
+### Domains with an identifiers.org CURIE (102)
 
 | Domain | identifiers.org prefix |
 |---|---|
@@ -79,6 +80,7 @@ the table below has `curie: null`, for one of these reasons:
 | `atlas-genes-differential` | `gxa.gene` |
 | `bioimages` | `biostudies` |
 | `biomodels` | `biomodels.db` |
+| `biomodels_autogen` | `biomodels.db` |
 | `biosamples` | `biosample` |
 | `biosamples-covid19` | `biosample` |
 | `biostudies-arrayexpress` | `arrayexpress` |
@@ -91,9 +93,16 @@ the table below has `curie: null`, for one of these reasons:
 | `chembl-document` | `chembl` |
 | `chembl-molecule` | `chembl.compound` |
 | `chembl-target` | `chembl.target` |
-| `coding_std` | `insdc.cds` |
+| `coding_con` | `ena.embl` |
+| `coding_std` | `ena.embl` |
+| `coding_tls` | `ena.embl` |
+| `coding_tsa` | `ena.embl` |
+| `coding_wgs_1` | `ena.embl` |
+| `coding_wgs_2` | `ena.embl` |
+| `coding_wgs_3` | `ena.embl` |
 | `complex-portal` | `complexportal` |
 | `dbgap` | `dbgap` |
+| `dome-registry` | `dome` |
 | `earlycause-molecular-sequences` | `bioproject` |
 | `efo` | `efo` |
 | `ega` | `ega.dataset` |
@@ -168,3 +177,24 @@ the table below has `curie: null`, for one of these reasons:
 | `uniref50` | `uniref` |
 | `uniref90` | `uniref` |
 | `wgs_masters` | `insdc` |
+
+### Prefixes from Bioregistry (5)
+
+For these domains identifiers.org has no prefix, so Bioregistry's is used
+(copied on 3 December 2026), as the guidelines allow (§10.1). In each case the
+ID is the database's own accession, the prefix means the same thing, and 100 real
+IDs from EBI Search were checked against it. `https://bioregistry.io/<curie>`
+opens them; `https://identifiers.org/<curie>` does not yet. Each is to be
+reported to identifiers.org; once it adds the prefix, it replaces this one.
+
+| Domain | Bioregistry prefix | What the ID is | ID form | Opens at |
+|---|---|---|---|---|
+| `g2p` | `g2p` | Gene2Phenotype record (a gene–disease link) | `G2P00001` | `https://www.ebi.ac.uk/gene2phenotype/lgd/<id>` |
+| `human_diseases` | `uniprot.disease` | UniProt disease | `DI-04240` | `https://www.uniprot.org/diseases/<id>` |
+| `interpro7_region` | `antifam` | AntiFam family (spurious protein families) | `ANF00001` | `https://www.ebi.ac.uk/interpro/entry/antifam/<id>` |
+| `merops_clan` | `merops.clan` | MEROPS peptidase clan | `AA` | `https://www.ebi.ac.uk/merops/cgi-bin/clansum?clan=<id>` |
+| `proteomes` | `uniprot.proteome` | UniProt proteome | `UP000240834` | `https://www.uniprot.org/proteomes/<id>` |
+
+MEROPS clans have no ID pattern in Bioregistry: we accept two capital letters
+(e.g. `AA`), which leaves out the placeholders for peptidases in no clan (e.g.
+`A-`), so they get no CURIE.

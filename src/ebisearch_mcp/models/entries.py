@@ -23,7 +23,9 @@ class Entry(BaseModel):
     id: str = Field(description="Accession or identifier of the entry.")
     curie: str | None = Field(
         description="The ID with its database's prefix, e.g. 'uniprot:P42212', "
-        "as registered at identifiers.org; null if there is none."
+        "as registered at identifiers.org (or, for a few domains, only at "
+        "Bioregistry); https://bioregistry.io/<curie> opens any of them. Null if "
+        "there is none."
     )
     fields: dict[str, str] = Field(
         description="The entry's information, by field ID. What each field "

@@ -13,7 +13,7 @@ import re
 
 # EBI Search domain -> identifiers.org prefix and the pattern its IDs match.
 # Copied from the identifiers.org registry on 2026-11-10, 2026-11-16 and
-# 2026-12-03.
+# 2026-12-03; then the few from Bioregistry, below.
 _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
     domain: (prefix, re.compile(pattern))
     for domain, prefix, pattern in [
@@ -22,6 +22,7 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
         ("atlas-genes-differential", "gxa.gene", r"^\w+$"),
         ("bioimages", "biostudies", r"^S-[A-Z]{4}[\-\_A-Z\d]+$"),
         ("biomodels", "biomodels.db", r"^((BIOMD|MODEL)\d{10})|(BMID\d{12})$"),
+        ("biomodels_autogen", "biomodels.db", r"^((BIOMD|MODEL)\d{10})|(BMID\d{12})$"),
         ("biosamples", "biosample", r"^SAM[NED](\w)?\d+$"),
         ("biosamples-covid19", "biosample", r"^SAM[NED](\w)?\d+$"),
         ("biostudies-arrayexpress", "arrayexpress", r"^[AEP]-\w{4}-\d+$"),
@@ -34,14 +35,16 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
         ("chembl-document", "chembl", r"^CHEMBL\d+$"),
         ("chembl-molecule", "chembl.compound", r"^CHEMBL\d+$"),
         ("chembl-target", "chembl.target", r"^CHEMBL\d+$"),
-        (
-            "coding_std",
-            "insdc.cds",
-            r"^([A-Z]\d{5}|[A-Z]{2}\d{6}|[A-Z]{4}\d{8}|"
-            r"[A-J][A-Z]{2}\d{5})(\.\d+)?$",
-        ),
+        ("coding_con", "ena.embl", r"^[A-Z]+[0-9]+(\.\d+)?$"),
+        ("coding_std", "ena.embl", r"^[A-Z]+[0-9]+(\.\d+)?$"),
+        ("coding_tls", "ena.embl", r"^[A-Z]+[0-9]+(\.\d+)?$"),
+        ("coding_tsa", "ena.embl", r"^[A-Z]+[0-9]+(\.\d+)?$"),
+        ("coding_wgs_1", "ena.embl", r"^[A-Z]+[0-9]+(\.\d+)?$"),
+        ("coding_wgs_2", "ena.embl", r"^[A-Z]+[0-9]+(\.\d+)?$"),
+        ("coding_wgs_3", "ena.embl", r"^[A-Z]+[0-9]+(\.\d+)?$"),
         ("complex-portal", "complexportal", r"^CPX-[0-9]+$"),
         ("dbgap", "dbgap", r"^phs[0-9]{6}(.v\d+.p\d+)?$"),
+        ("dome-registry", "dome", r"^[a-z0-9]{10}$"),
         ("earlycause-molecular-sequences", "bioproject", r"^PRJ[DEN][A-Z]\d+$"),
         ("efo", "efo", r"^\d{7}$"),
         ("ega", "ega.dataset", r"^EGAD\d{11}$"),
@@ -189,6 +192,24 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
         ),
     ]
 }
+
+# Where identifiers.org has no prefix, Bioregistry's is used (guidelines §10.1:
+# consult Bioregistry for gaps), copied on 2026-12-03. Each is documented in
+# docs/identifiers.md, with why, and reported to identifiers.org.
+# https://bioregistry.io/<curie> opens them, as it opens identifiers.org's.
+# MEROPS clans have no pattern in Bioregistry: two capital letters, which leaves
+# out the placeholders for unassigned clans (e.g. "A-").
+BIOREGISTRY_DOMAINS: dict[str, tuple[str, re.Pattern[str]]] = {
+    domain: (prefix, re.compile(pattern))
+    for domain, prefix, pattern in [
+        ("g2p", "g2p", r"^G2P\d{5}$"),
+        ("human_diseases", "uniprot.disease", r"^DI-\d{5}$"),
+        ("interpro7_region", "antifam", r"^ANF\d{5}$"),
+        ("merops_clan", "merops.clan", r"^[A-Z]{2}$"),
+        ("proteomes", "uniprot.proteome", r"^UP\d{9}$"),
+    ]
+}
+_PREFIXES.update(BIOREGISTRY_DOMAINS)
 
 
 def curie(domain: str, entry_id: str) -> str | None:

@@ -14,11 +14,14 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
-- Prefixed IDs (CURIEs) for 30 more EBI Search domains, 94 in all, e.g.
+- Prefixed IDs (CURIEs) for 43 more EBI Search domains, 107 in all, e.g.
   `pride.project:PXD077433` (PRIDE), `ec-code:1.1.1.1` (IntEnz),
   `ega.dataset:EGAD00001003698` (EGA), `gcst:GCST90238578` (GWAS Catalog),
-  `px:PXD041499` (jPOST, iProX, PanoramaPublic) and `panther.family:PTHR33790`
-  (InterPro's PANTHER families). All 187 domains were checked
+  `px:PXD041499` (jPOST, iProX, PanoramaPublic), `panther.family:PTHR33790`
+  (InterPro's PANTHER families) and `ena.embl:MBG7273021` (ENA protein IDs, which
+  now all get one). For 5 domains identifiers.org has no prefix, so Bioregistry's
+  is used, e.g. `uniprot.proteome:UP000240834`; docs/identifiers.md lists them,
+  with why, and `https://bioregistry.io/<curie>` opens every CURIE. All 187 domains were checked
   against identifiers.org with real IDs; docs/identifiers.md says why each other
   domain has none (WG guidelines §10.1). An ID that does not fit its prefix still
   gets no CURIE.

@@ -5,7 +5,13 @@ from pathlib import Path
 
 import pytest
 
-from ebisearch_mcp.models.curies import _PREFIXES, curie, prefix_hint, resolve_id
+from ebisearch_mcp.models.curies import (
+    _PREFIXES,
+    BIOREGISTRY_DOMAINS,
+    curie,
+    prefix_hint,
+    resolve_id,
+)
 from ebisearch_mcp.models.entries import EBIEntry, build_entry
 from ebisearch_mcp.models.get_entries import entries_result_from_ebi
 
@@ -43,6 +49,16 @@ from ebisearch_mcp.models.get_entries import entries_result_from_ebi
         ("interpro7_family", "PTHR33790", "panther.family:PTHR33790"),
         ("interpro7_coiled_coil", "PF07889", "pfam:PF07889"),
         ("atlas-genes-differential", "BRADI_4g24417v3", "gxa.gene:BRADI_4g24417v3"),
+        ("coding_wgs_1", "MBG7273021", "ena.embl:MBG7273021"),
+        ("coding_std", "UJO46683", "ena.embl:UJO46683"),
+        ("biomodels_autogen", "BMID000000141580", "biomodels.db:BMID000000141580"),
+        ("dome-registry", "5i5yt6gjy3", "dome:5i5yt6gjy3"),
+        # From Bioregistry, where identifiers.org has none.
+        ("proteomes", "UP000240834", "uniprot.proteome:UP000240834"),
+        ("human_diseases", "DI-04240", "uniprot.disease:DI-04240"),
+        ("g2p", "G2P00001", "g2p:G2P00001"),
+        ("interpro7_region", "ANF00001", "antifam:ANF00001"),
+        ("merops_clan", "AA", "merops.clan:AA"),
     ],
 )
 def test_ids_get_their_identifiers_org_prefix(
@@ -73,7 +89,8 @@ def test_an_id_that_already_has_its_prefix_keeps_it_once(
         ("sc-genes", "ENSG00000286106"),
         # No prefix fits.
         ("alphafold", "AF-V6M9D6-F1"),
-        ("coding_wgs_1", "MBG7273021"),
+        # A placeholder for peptidases in no clan, not a clan.
+        ("merops_clan", "A-"),
     ],
 )
 def test_a_domain_without_a_prefix_gets_no_curie(domain: str, entry_id: str) -> None:
@@ -126,10 +143,20 @@ def test_the_identifiers_page_lists_exactly_the_prefixes_in_the_code() -> None:
     # The guidelines (§10.1) require the ID forms to be documented; this keeps
     # docs/identifiers.md from going out of date when a prefix is added.
     page = Path(__file__).parents[2] / "docs" / "identifiers.md"
-    rows = re.findall(r"^\| `([^`]+)` \| `([^`]+)` \|$", page.read_text(), re.M)
+    text = page.read_text()
+    rows = re.findall(r"^\| `([^`]+)` \| `([^`]+)` \|$", text, re.M)
+    # Bioregistry's are in their own table, with what each ID is and why.
+    fallbacks = re.findall(r"^\| `([^`]+)` \| `([^`]+)` \| [^|]+ \| `", text, re.M)
 
-    assert dict(rows) == {domain: prefix for domain, (prefix, _) in _PREFIXES.items()}
-    assert len(rows) == len(_PREFIXES)
+    assert dict(rows) == {
+        domain: prefix
+        for domain, (prefix, _) in _PREFIXES.items()
+        if domain not in BIOREGISTRY_DOMAINS
+    }
+    assert dict(fallbacks) == {
+        domain: prefix for domain, (prefix, _) in BIOREGISTRY_DOMAINS.items()
+    }
+    assert len(rows) + len(fallbacks) == len(_PREFIXES)
 
 
 @pytest.mark.parametrize(
