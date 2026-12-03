@@ -172,7 +172,7 @@ async def test_wrong_input_is_logged_without_the_search_text(
         await call(
             fake_ebi(),
             "ebisearch_multi_search",
-            {"query": "Henning Hermjakob", "domains": "europepmc"},
+            {"query": "Jane Example-Name", "domains": "europepmc"},
         )
 
     [record] = [r for r in caplog.records if r.getMessage() == "tool call"]

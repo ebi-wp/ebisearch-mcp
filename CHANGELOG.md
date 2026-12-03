@@ -30,8 +30,8 @@ benchmarks, CI and deployment are listed too, for the team.
   ignore the server's instructions; with a domain, also the fields it can be
   searched by and what each means (WG guidelines §4.3).
 - [docs/dependencies.md](docs/dependencies.md): what the server depends on and who
-  runs each part, and how EBI Search is protected, including the known gap (no known
-  limit on calls straight to the EBI Search API) (WG guidelines §9.3, §9.5).
+  runs each part, and how EBI Search is protected, including the gap: calls straight
+  to the EBI Search API are not limited (WG guidelines §9.3, §9.5).
 - A limit of 30 tool calls a minute for each caller (internet address); the next
   call gets the error `rate_limited` saying how many seconds to wait. Our own test
   machines can be exempted, and dev has no limit. Every call from one address goes
@@ -59,6 +59,9 @@ benchmarks, CI and deployment are listed too, for the team.
   return, and which of the 64 domains get a prefixed ID (CURIE) (WG guidelines §10.1).
 
 ### Changed
+- docs/dependencies.md: the EBI Search API has no rate limit (confirmed by the EBI
+  Search team and EBI's front door rules), how one could be added at the front
+  door, and which front door and cluster the server uses.
 - Every tool's description ends with its limits (most domains, IDs and entries,
   default and largest page sizes, text cut-off, the rate limit), and each input
   says its default and maximum; the server's instructions give the rate limit. The

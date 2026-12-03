@@ -149,7 +149,7 @@ def test_queueing_while_another_request_waits_for_ebi_search_counts_once() -> No
 def test_search_text_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:
     # It can contain people's names (guidelines §9.4: no personal data in
     # logs). Its length and the fields it names are kept; IDs and domains too.
-    query = "AUTHORS:Hermjakob AND title:proteomics"
+    query = "AUTHORS:Example AND title:proteomics"
     with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
         with log_tool_call("some_tool", query=query, domains=["europepmc"]):
             pass
@@ -160,7 +160,7 @@ def test_search_text_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:
         "query_fields": ["AUTHORS", "title"],
         "domains": ["europepmc"],
     }
-    assert "Hermjakob" not in json.dumps(JsonFormatter("test").format(record))
+    assert "Example" not in json.dumps(JsonFormatter("test").format(record))
 
 
 @pytest.mark.parametrize("level", ["DEBUG", "INFO"])
