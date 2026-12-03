@@ -326,6 +326,7 @@ class EBISearchClient:
                     first.domain_name or first.domain,
                     first.entries[0].id,
                     first.entries[0].url,
+                    first.entries[0].database_url,
                 )
                 if first
                 else None
@@ -759,7 +760,9 @@ class EBISearchClient:
             (e for t in targets for e in (*t.linked_entries, *t.mentioned_in)), None
         )
         if linked is not None:
-            cite = cite_note(target_name or linked.domain, linked.id, linked.url)
+            cite = cite_note(
+                target_name or linked.domain, linked.id, linked.url, linked.database_url
+            )
         elif results:
             info = catalogue.get(domain) if catalogue else None
             cite = cite_note(

@@ -84,3 +84,18 @@ async def test_the_server_instructions_point_to_the_tool(fake_ebi: FakeEBI) -> N
     server = create_server(Settings(), client=fake_ebi())
 
     assert "ebi_ebisearch_get_instructions" in server.instructions
+
+
+async def test_links_citations_and_licences_come_from_the_answers(
+    fake_ebi: FakeEBI,
+) -> None:
+    # In testing, the AI built links itself and stated a database's licence
+    # from memory (December 2026).
+    server = create_server(Settings(), client=fake_ebi())
+    async with Client(server) as client:
+        guide = (await client.call_tool(TOOL_NAME, {})).structured_content["guide"]
+
+    assert "never links\nyou build yourself" in server.instructions
+    assert "home\npage" in server.instructions
+    assert "`database_url`" in guide
+    assert "do not state them from memory" in guide

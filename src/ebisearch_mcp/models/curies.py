@@ -211,6 +211,19 @@ BIOREGISTRY_DOMAINS: dict[str, tuple[str, re.Pattern[str]]] = {
 }
 _PREFIXES.update(BIOREGISTRY_DOMAINS)
 
+_BIOREGISTRY_PREFIXES = {prefix for prefix, _ in BIOREGISTRY_DOMAINS.values()}
+
+
+def curie_url(value: str | None) -> str | None:
+    """The link that opens a CURIE's entry at its own database: through
+    identifiers.org, or Bioregistry for the prefixes only it has."""
+    if value is None:
+        return None
+    prefix = value.partition(":")[0].lower()
+    if prefix in _BIOREGISTRY_PREFIXES:
+        return f"https://bioregistry.io/{value}"
+    return f"https://identifiers.org/{value}"
+
 
 def curie(domain: str, entry_id: str) -> str | None:
     """The entry's CURIE, or None if its domain has no prefix or the ID does

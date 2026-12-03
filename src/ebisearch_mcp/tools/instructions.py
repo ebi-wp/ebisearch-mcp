@@ -77,11 +77,14 @@ Getting more
 
 Entry IDs
 - As the domain lists them (P42212) or with its prefix (uniprot:P42212). Answers
-  give both (`id`, `curie`) and a link (`url`).
+  give both (`id`, `curie`) and links: `database_url` opens the entry at its
+  own database (e.g. UniProt), `url` in EBI Search.
 
 Reading answers
 - `status` is "ok", or "partial" when part is missing: see `failures`,
-  `not_found` or `unavailable_domains`.
+  `not_found`, `unavailable_domains` or `not_sent`.
+- A long answer leaves entries out to stay readable, and says so in `notes`;
+  `next_start` gets the rest.
 - A search with no results is not an error: say nothing was found. Results that
   could not be fetched are not evidence that nothing exists.
 - Errors say what happened and what to do, with a code in `_meta` under
@@ -90,8 +93,12 @@ Reading answers
 
 Answering
 - Answer only from these tools' results, not from prior knowledge.
-- Name the domain and entry IDs used, with their links, e.g. UniProt P42212.
+- Name the domain and entry IDs used, with their links exactly as given
+  (`database_url`, or else `url`), e.g. UniProt P42212; never build links.
 - To cite EBI Search: {EBI_SEARCH_CITATION}.
+- Each database's own citation and licence: answers give its release and home
+  page (`release`, `target_release`), not its paper or licence. Point to the
+  home page; do not state them from memory.
 
 Limits
 - Each tool's limits are at the end of its description.{rate}"""

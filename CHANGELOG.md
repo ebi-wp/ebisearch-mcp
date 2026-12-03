@@ -14,6 +14,31 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- Every entry links to its page at its own database (`database_url`, e.g.
+  https://identifiers.org/uniprot:P42212), through its prefixed ID; the citation
+  hint uses it. In testing, the AI built such links itself.
+- Cross-references say how many repeated entries were removed
+  (`repeats_removed`) and how many linked entries EBI Search counted but did not
+  send (`not_sent`; the answer is then `partial`).
+
+### Changed
+- **Answers stay readable for MCP apps**: no tool answer is longer than 30,000
+  characters (`ANSWER_MAX_CHARS`). In testing, 25 PRIDE entries made a
+  62,000-character answer that one app could not take in. Above the limit,
+  entries are left out from the end and `next_start` continues from the first
+  one left out; the list of domains keeps every domain, with shorter
+  descriptions. `GET_ENTRIES_MAX_CHARS` is now 25,000 (was 40,000) so that a
+  whole entry fits too.
+- Cross-references show each linked entry once: EBI Search can list an entry
+  once per part (e.g. UniProt P38398 → PDBe: 50 links, 30 structures), and
+  `total_linked` is exact when the whole list is in the answer.
+- The instructions ask the AI to use the links given, never to build its own,
+  and to point to a database's home page for its citation and licence rather
+  than state them from memory.
+
+## 0.30.0 — 2026-12-03
+
+### Added
 - Prefixed IDs (CURIEs) for 43 more EBI Search domains, 107 in all, e.g.
   `pride.project:PXD077433` (PRIDE), `ec-code:1.1.1.1` (IntEnz),
   `ega.dataset:EGAD00001003698` (EGA), `gcst:GCST90238578` (GWAS Catalog),

@@ -10,6 +10,7 @@ from pydantic import Field
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import EBISearchError
+from ebisearch_mcp.models.answer_size import fit_global_search
 from ebisearch_mcp.models.global_search import GlobalSearchResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
@@ -51,6 +52,8 @@ def register(server: MCPServer, settings: Settings) -> None:
             DESCRIPTION,
             settings,
             query_limit(settings),
+            f"answers up to {settings.answer_max_chars:,} characters: when longer, "
+            "domain descriptions are shortened (every domain is still listed)",
         ),
         title="EBI Search: where are the results?",
         annotations=ToolAnnotations(
@@ -83,4 +86,4 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["outcome"] = outcome_of(
                 len(result.domains), len(result.unavailable_domains)
             )
-            return with_timing(result)
+            return with_timing(fit_global_search(result, settings.answer_max_chars))

@@ -8,7 +8,7 @@ mention it are returned separately from confirmed links.
 
 from typing import Any
 
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field, PrivateAttr, ValidationError
 
 from ebisearch_mcp.exceptions import Cause, UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
@@ -48,13 +48,26 @@ class TargetLinks(BaseModel):
     """An entry's links into the target domain."""
 
     total_linked: int = Field(
-        description="How many entries in the target domain this entry links to."
+        description="How many entries in the target domain this entry links to. "
+        "Exact when all of them are in this answer; otherwise EBI Search's count, "
+        "which can count an entry more than once (e.g. once per PDBe chain)."
     )
     start: int = Field(description="Position of the first linked entry returned.")
     returned: int = Field(description="Number of linked entries returned.")
     next_start: int | None = Field(
         description="Pass as `start`, with only this entry ID, to get the next "
         "linked entries. Empty when there are no more."
+    )
+    repeats_removed: int = Field(
+        default=0,
+        description="Entries EBI Search listed more than once on this page (e.g. "
+        "once per PDBe chain); each is shown once.",
+    )
+    not_sent: int = Field(
+        default=0,
+        description="Linked entries EBI Search counted but did not send, with no "
+        "further page: normally 0. When above 0 the list is incomplete (status "
+        "'partial'); asking again later may return them.",
     )
     linked_entries: list[Entry] = Field(
         description="The linked entries, as EBI Search lists them."
@@ -63,6 +76,9 @@ class TargetLinks(BaseModel):
         description="Only when there are no links: entries in the target domain "
         "whose text mentions this entry's ID, best match first. Not confirmed links."
     )
+    # Where each linked entry is in EBI Search's full list (repeats included), so
+    # a page shortened later still continues at the right place.
+    _positions: list[int] = PrivateAttr(default_factory=list)
     mentions_total: int = Field(
         description="How many entries in the target domain mention the ID; "
         "ebi_ebisearch_get_matching_entries pages through them. Exact when all of "
@@ -142,8 +158,13 @@ class CrossReferencesResult(BaseModel):
     )
 
     def is_partial(self) -> bool:
-        """Whether some IDs were not found or failed (see `status`)."""
-        return bool(self.not_found or self.failures)
+        """Whether some IDs were not found or failed, or EBI Search left linked
+        entries out (see `status`)."""
+        return bool(
+            self.not_found
+            or self.failures
+            or any(r.target and r.target.not_sent for r in self.results)
+        )
 
 
 def linked_domains_from_ebi(
@@ -189,23 +210,38 @@ def target_links_from_ebi(
         return None
 
     entry = response.entries[0]
-    linked = [
-        build_entry(target_domain, reference, text_max_chars)
-        for reference in entry.references
-    ]
-    end = start + len(linked)
-    has_more = (
-        end < min(entry.referenceCount, EBI_MAX_RETRIEVABLE) and len(linked) == size
-    )
-    return TargetLinks(
-        total_linked=entry.referenceCount,
+    # Some domains list an entry once per part (e.g. PDBe chains): each is kept
+    # once, with where it is in EBI Search's list.
+    linked: list[Entry] = []
+    positions: list[int] = []
+    seen: set[str] = set()
+    for offset, reference in enumerate(entry.references):
+        built = build_entry(target_domain, reference, text_max_chars)
+        if built.id in seen:
+            continue
+        seen.add(built.id)
+        linked.append(built)
+        positions.append(start + offset)
+    sent = len(entry.references)
+    end = start + sent
+    expected = min(entry.referenceCount, EBI_MAX_RETRIEVABLE)
+    has_more = end < expected and sent == size
+    # The whole list is here, so every entry is counted once.
+    whole = start == 0 and not has_more and sent >= entry.referenceCount
+    target = TargetLinks(
+        total_linked=len(linked) if whole else entry.referenceCount,
         start=start,
         returned=len(linked),
         next_start=end if has_more else None,
+        repeats_removed=sent - len(linked),
+        # Fewer than counted, and no page to follow: EBI Search left some out.
+        not_sent=0 if has_more else max(0, expected - end),
         linked_entries=linked,
         mentioned_in=[],
         mentions_total=0,
     )
+    target._positions = positions
+    return target
 
 
 def _name(catalogue: Catalogue | None, domain: str) -> str | None:

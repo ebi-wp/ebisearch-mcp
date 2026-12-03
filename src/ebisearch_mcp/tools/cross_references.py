@@ -10,11 +10,12 @@ from pydantic import Field
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import EBISearchError
+from ebisearch_mcp.models.answer_size import fit_cross_references
 from ebisearch_mcp.models.cross_references import CrossReferencesResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
 from ebisearch_mcp.tools.errors import tool_error
-from ebisearch_mcp.tools.limits import with_limits
+from ebisearch_mcp.tools.limits import answer_limit, with_limits
 
 TOOL_NAME = "ebi_ebisearch_get_cross_references"
 
@@ -54,6 +55,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             "linked entries per entry by default, at most "
             f"{settings.cross_references_max_entries} (and at most "
             f"{settings.cross_references_max_total_entries} in all)",
+            answer_limit(settings),
         ),
         title="EBI Search: follow links to other domains",
         annotations=ToolAnnotations(
@@ -130,4 +132,4 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["outcome"] = outcome_of(
                 len(result.results) + len(result.not_found), len(result.failures)
             )
-            return with_timing(result)
+            return with_timing(fit_cross_references(result, settings.answer_max_chars))
