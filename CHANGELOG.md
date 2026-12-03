@@ -13,6 +13,14 @@ benchmarks, CI and deployment are listed too, for the team.
 
 ## Unreleased
 
+### Changed
+- EBI's GitLab machines (`10.42.28.188`, as the server sees them) are exempt from
+  the rate limit on test and prod, so our scheduled tests are never refused.
+- The manual CI job `check_caller_address` prints the address that both dev and
+  prod see.
+
+## 0.28.0 — 2026-12-03
+
 ### Added
 - Benchmark results record what the WG asks of a benchmark report (guidelines §3.5):
   the agent benchmark its success over every scheduled answer, completeness (the

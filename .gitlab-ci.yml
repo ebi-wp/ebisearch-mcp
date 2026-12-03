@@ -212,12 +212,10 @@ check_caller_address:
       when: never
     - when: manual
       allow_failure: true
-  variables:
-    CHECK_URL: https://wwwdev.ebi.ac.uk/ebisearch/mcp
   script:
-    - python3 -c "import json, os, urllib.request;
-      health = json.load(urllib.request.urlopen(os.environ['CHECK_URL'] + '/health'));
-      print('The server counts this machine as:', health.get('your_address'))"
+    - python3 -c "import json, urllib.request;
+      urls = ['https://wwwdev.ebi.ac.uk/ebisearch/mcp', 'https://www.ebi.ac.uk/ebisearch/mcp'];
+      [print(url, 'counts this machine as:', json.load(urllib.request.urlopen(url + '/health')).get('your_address')) for url in urls]"
 
 load_test:
   stage: test
