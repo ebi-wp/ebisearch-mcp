@@ -13,6 +13,12 @@ benchmarks, CI and deployment are listed too, for the team.
 
 ## Unreleased
 
+### Fixed
+- The rate limit exempts EBI's GitLab network (`10.42.0.0/16`), not one address:
+  a GitLab machine's address changes between jobs.
+
+## 0.28.1 — 2026-12-03
+
 ### Changed
 - EBI's GitLab machines (`10.42.28.188`, as the server sees them) are exempt from
   the rate limit on test and prod, so our scheduled tests are never refused.
