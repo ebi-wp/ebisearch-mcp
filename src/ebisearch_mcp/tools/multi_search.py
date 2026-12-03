@@ -11,11 +11,12 @@ from pydantic import Field
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import EBISearchError
+from ebisearch_mcp.models.answer_size import fit_multi_search
 from ebisearch_mcp.models.multi_search import EBI_MAX_RETRIEVABLE, MultiSearchResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call, outcome_of
 from ebisearch_mcp.tools.errors import tool_error
-from ebisearch_mcp.tools.limits import query_limit, with_limits
+from ebisearch_mcp.tools.limits import answer_limit, query_limit, with_limits
 
 TOOL_NAME = "ebi_ebisearch_get_matching_entries"
 
@@ -55,6 +56,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             f"{settings.multi_search_max_total_entries} in all, shared between the "
             "domains)",
             f"long text cut to {settings.text_max_chars} characters",
+            answer_limit(settings),
             f"`start` up to {EBI_MAX_RETRIEVABLE:,}",
             query_limit(settings),
         ),
@@ -127,4 +129,4 @@ def register(server: MCPServer, settings: Settings) -> None:
             details["domains_searched"] = len(result.results)
             details["domains_failed"] = len(result.failures)
             details["outcome"] = outcome_of(len(result.results), len(result.failures))
-            return with_timing(result)
+            return with_timing(fit_multi_search(result, settings.answer_max_chars))

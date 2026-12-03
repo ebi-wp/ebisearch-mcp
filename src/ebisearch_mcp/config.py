@@ -63,6 +63,11 @@ class Settings(BaseSettings):
     rate_limit_exempt: list[str] = []
     max_query_length: int = Field(default=500, ge=1)
     max_response_bytes: int = Field(default=1_000_000, ge=1)
+    # Longest answer (JSON text) the entry-listing tools send. MCP apps limit
+    # how much of one tool answer they read in one go: 62,000 characters was too
+    # much for one app in testing. Above this, entries are left out and the
+    # rest is one call away (models/answer_size.py).
+    answer_max_chars: int = Field(default=30_000, ge=5_000)
     cache_ttl_seconds: int = Field(default=60, ge=0)
     # Global search counts only change when EBI Search's data is updated, so
     # they are kept longer. CACHE_TTL_SECONDS=0 still turns all caching off.
@@ -81,9 +86,9 @@ class Settings(BaseSettings):
 
     # Get entries (EBI Search accepts at most 100 IDs per request)
     get_entries_max_ids: int = Field(default=20, ge=1, le=100)
-    # Most text returned per call; longer text continues in the next call. About
-    # 10,000 tokens, which AI apps accept without truncating or warning.
-    get_entries_max_chars: int = Field(default=40_000, ge=1_000)
+    # Most text returned per call; longer text continues in the next call. Kept
+    # below ANSWER_MAX_CHARS, which the whole answer must fit in.
+    get_entries_max_chars: int = Field(default=25_000, ge=1_000)
     # Some entries are very large (e.g. OMIM articles), so this answer gets its
     # own, larger limit; what is returned is limited by GET_ENTRIES_MAX_CHARS.
     get_entries_max_response_bytes: int = Field(default=10_000_000, ge=1)
@@ -106,6 +111,11 @@ class Settings(BaseSettings):
             raise ValueError(
                 "CROSS_REFERENCES_DEFAULT_ENTRIES cannot be larger than "
                 "CROSS_REFERENCES_MAX_ENTRIES"
+            )
+        if self.get_entries_max_chars >= self.answer_max_chars:
+            raise ValueError(
+                "GET_ENTRIES_MAX_CHARS must be smaller than ANSWER_MAX_CHARS, "
+                "which the whole answer must fit in"
             )
         return self
 

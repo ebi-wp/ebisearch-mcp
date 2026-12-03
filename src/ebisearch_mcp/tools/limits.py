@@ -20,5 +20,12 @@ def with_limits(description: str, settings: Settings, *limits: str) -> str:
     return f"{description}\n\nLimits: {'; '.join(items)}."
 
 
+def answer_limit(settings: Settings) -> str:
+    return (
+        f"answers up to {settings.answer_max_chars:,} characters: when more entries "
+        "would not fit, the rest are left out and `next_start` continues from them"
+    )
+
+
 def query_limit(settings: Settings) -> str:
     return f"search text up to {settings.max_query_length} characters"

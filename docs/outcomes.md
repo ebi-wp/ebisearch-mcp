@@ -33,6 +33,7 @@ ebi-search server.
 |---|---|---|---|
 | Matches found | `domains`, with hit counts | No | — |
 | Nothing matches | `domains: []`, `total_hits: 0` | No | Try other words |
+| So many domains that the answer would be too long for apps | Every domain still listed, with shorter descriptions, and a note | No | `ebi_ebisearch_get_instructions` with a domain describes it in full |
 | EBI Search could not count some domains | Those domains in `unavailable_domains` | No, *partial* | They may still have results: search them with `ebi_ebisearch_get_matching_entries` |
 | EBI Search could not count at all, or this server is busy | `counts_available: false`, every domain in `unavailable_domains`, and a note saying why | No, *partial* | Choose domains by their descriptions and search them |
 | EBI Search is down and the domain list is not available either | Code `ebi_search_unavailable` or `ebi_search_timeout` | Yes | Try again in a moment |
@@ -44,6 +45,7 @@ ebi-search server.
 |---|---|---|---|
 | Entries found | `results`, one per domain, with `total_hits` and `returned` | No | More with `next_start` |
 | A domain has no matches | That domain in `results` with `returned: 0` | No | — |
+| More entries than fit in an answer apps can read (`ANSWER_MAX_CHARS`) | Fewer entries, a note saying how many were left out, and `next_start` at the first one left out | No | Get the rest with `next_start` |
 | Some domains failed (unknown domain, a field the domain does not have, EBI Search failed) | The other domains in `results`; each failed one in `failures`, with its `reason` and `cause` | No, *partial* | Fix the domain or field, or try that domain again |
 | **Every** domain failed | Code `all_failed`, with each domain's reason | Yes | Fix the request, or try again if EBI Search failed |
 | Empty search text, or no domains | Code `invalid_request` | Yes | Fix the request |
@@ -64,6 +66,9 @@ ebi-search server.
 |---|---|---|---|
 | Links found | `results`, one per ID | No | More with `next_start` |
 | An entry has no links into the target domain | `mentioned_in`: entries there that mention its ID, with a note | No | Check them before relying on them |
+| EBI Search lists a linked entry more than once (e.g. once per PDBe chain) | Each entry once; `repeats_removed` says how many repeats were dropped | No | — |
+| EBI Search counted more linked entries than it sent, with no next page | `not_sent`: how many are missing | No, *partial* | Ask again later |
+| More linked entries than fit in an answer apps can read | Fewer entries, a note, and `next_start` at the first one left out | No | Get the rest with `next_start` |
 | Some IDs do not exist, or some entries' links could not be fetched | The others in `results`; missing IDs in `not_found`, failed ones in `failures` | No, *partial* | Check those IDs, or try them again |
 | **None** of the IDs exist | Code `not_found`, listing them | Yes | Check the IDs and the domain |
 | **Every** entry's links failed | Code `all_failed`, with each entry's reason (and any IDs not found) | Yes | Try again if EBI Search failed |

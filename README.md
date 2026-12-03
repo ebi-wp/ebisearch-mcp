@@ -136,6 +136,7 @@ names, so that no deployment has to change.
 | `RATE_LIMIT_EXEMPT`       | `[]`                                        | JSON list of addresses or networks never limited: our own test machines |
 | `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
 | `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
+| `ANSWER_MAX_CHARS`        | `30000`                                     | Longest answer sent to an app (MCP apps limit how much of one answer they read). Above it, entries are left out and `next_start` gets them; domain lists get shorter descriptions instead |
 | `CACHE_TTL_SECONDS`       | `60`                                        | How long identical answers are reused (`0` = off)   |
 | `GLOBAL_SEARCH_CACHE_TTL_SECONDS` | `21600`                             | How long global search counts are reused (6 hours) |
 | `CATALOGUE_TTL_SECONDS`   | `86400`                                     | How long the list of domains (names, descriptions, fields) is reused |
@@ -146,7 +147,7 @@ names, so that no deployment has to change.
 | `MULTI_SEARCH_MAX_TOTAL_ENTRIES` | `200`                                | Most entries per multi-search call                  |
 | `TEXT_MAX_CHARS`          | `300`                                       | Long field text (e.g. abstracts) is shortened to this in multi-search; shortened fields are listed in each entry |
 | `GET_ENTRIES_MAX_IDS`     | `20`                                        | Most entry IDs per get-entries call                |
-| `GET_ENTRIES_MAX_CHARS`   | `40000`                                     | Most text per get-entries call (about 10,000 tokens); the rest comes in further calls |
+| `GET_ENTRIES_MAX_CHARS`   | `25000`                                     | Most text per entries-by-ID call, kept below `ANSWER_MAX_CHARS`; the rest comes in further calls |
 | `GET_ENTRIES_MAX_RESPONSE_BYTES` | `10000000`                           | Largest EBI Search answer accepted for get-entries  |
 | `CROSS_REFERENCES_MAX_IDS` | `10`                                       | Most entry IDs per cross-references call (fetched in parallel) |
 | `CROSS_REFERENCES_DEFAULT_ENTRIES` | `10`                               | Linked entries per entry when not specified         |

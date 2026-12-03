@@ -11,7 +11,7 @@ from urllib.parse import quote
 from pydantic import BaseModel, Field
 
 from ebisearch_mcp.helpers.text import first_text, shorten
-from ebisearch_mcp.models.curies import curie
+from ebisearch_mcp.models.curies import curie, curie_url
 
 
 class Entry(BaseModel):
@@ -36,6 +36,11 @@ class Entry(BaseModel):
         "ebi_ebisearch_get_entries_by_id returns the full text."
     )
     url: str = Field(description="Link to the entry in EBI Search, for citing.")
+    database_url: str | None = Field(
+        description="Link to the entry's page at its own database (e.g. UniProt), "
+        "through its CURIE. Null when it has no CURIE. Use this or `url` as given; "
+        "do not build links yourself."
+    )
 
 
 class EBIEntry(BaseModel):
@@ -70,16 +75,18 @@ def build_entry(
             fields[name] = text
         if fields[name] != text:
             shortened.append(name)
+    # The ID as shown (acc) usually fits the prefix; where it does not,
+    # EBI Search's plain ID may: IntEnz shows "EC 1.1.1.1" for 1.1.1.1,
+    # Rhea "RHEA:10000" for 10000.
+    prefixed = curie(domain, entry_id) or curie(domain, entry.id)
     return Entry(
         domain=domain,
         id=entry_id,
-        # The ID as shown (acc) usually fits the prefix; where it does not,
-        # EBI Search's plain ID may: IntEnz shows "EC 1.1.1.1" for 1.1.1.1,
-        # Rhea "RHEA:10000" for 10000.
-        curie=curie(domain, entry_id) or curie(domain, entry.id),
+        curie=prefixed,
         fields=fields,
         fields_shortened=shortened,
         url=entry_url(domain, entry_id),
+        database_url=curie_url(prefixed),
     )
 
 
@@ -105,13 +112,16 @@ def describe_fields(
     }
 
 
-def cite_note(database: str, entry_id: str, url: str) -> str:
+def cite_note(
+    database: str, entry_id: str, url: str, database_url: str | None = None
+) -> str:
     """A reminder to cite entries, with an entry from the same answer as the
     example: the AI reads it just before answering, and a real example is
     easier to follow than a rule (in benchmarks it often left IDs out)."""
     return (
         "In your answer, name each entry you use by its database and ID, with "
-        f"its link, e.g. {database} {entry_id} ({url})."
+        "its link (`database_url`, or else `url`) exactly as given, e.g. "
+        f"{database} {entry_id} ({database_url or url})."
     )
 
 

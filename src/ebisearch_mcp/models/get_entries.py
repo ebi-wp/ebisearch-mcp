@@ -56,6 +56,11 @@ class FullEntry(BaseModel):
         "and `start` set to the position."
     )
     url: str = Field(description="Link to the entry in EBI Search, for citing.")
+    database_url: str | None = Field(
+        description="Link to the entry's page at its own database (e.g. UniProt), "
+        "through its CURIE. Null when it has no CURIE. Use this or `url` as given; "
+        "do not build links yourself."
+    )
 
 
 class GetEntriesResult(BaseModel):
@@ -143,7 +148,12 @@ def entries_result_from_ebi(
         notes.append(CONTINUED_NOTE)
     return GetEntriesResult(
         cite=(
-            cite_note(domain_name or domain, entries[0].id, entries[0].url)
+            cite_note(
+                domain_name or domain,
+                entries[0].id,
+                entries[0].url,
+                entries[0].database_url,
+            )
             if entries
             else None
         ),
@@ -257,6 +267,7 @@ def _full(entry: Entry, fields: dict[str, str], continued: dict[str, int]) -> Fu
         fields=fields,
         fields_continued=continued,
         url=entry.url,
+        database_url=entry.database_url,
     )
 
 

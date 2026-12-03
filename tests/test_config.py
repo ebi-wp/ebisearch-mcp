@@ -77,3 +77,8 @@ def test_default_entries_cannot_exceed_the_maximum(
 
 def test_get_settings_loads_once() -> None:
     assert get_settings() is get_settings()
+
+
+def test_whole_entries_must_fit_in_an_answer() -> None:
+    with pytest.raises(ValidationError, match="smaller than ANSWER_MAX_CHARS"):
+        Settings(get_entries_max_chars=30_000, answer_max_chars=30_000)
