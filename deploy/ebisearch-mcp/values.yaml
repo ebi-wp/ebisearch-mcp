@@ -35,7 +35,9 @@ settings:
   # no limit. Exempt: addresses or networks never limited (our test machines),
   # as a JSON list. See docs/rate-limits.md.
   RATE_LIMIT_PER_MINUTE: "30"
-  RATE_LIMIT_EXEMPT: "[]"
+  # 10.42.28.188: EBI's GitLab machines, as the server sees them (found with
+  # the manual CI job check_caller_address, on dev and prod, 2026-12-03).
+  RATE_LIMIT_EXEMPT: '["10.42.28.188"]'
   MAX_QUERY_LENGTH: "500"
   MAX_RESPONSE_BYTES: "1000000"
   CACHE_TTL_SECONDS: "60"
