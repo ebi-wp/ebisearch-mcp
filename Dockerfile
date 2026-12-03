@@ -19,8 +19,8 @@ WORKDIR /app
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project
 
-# Then the app itself.
-COPY README.md ./
+# Then the app itself. The licence file is part of the package (pyproject.toml).
+COPY README.md LICENSE ./
 COPY src ./src
 RUN if [ -n "$APP_VERSION" ]; then uv version "$APP_VERSION" --no-sync; fi \
     && uv sync --locked --no-dev --no-editable

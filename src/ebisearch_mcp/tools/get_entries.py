@@ -1,4 +1,4 @@
-"""The ebisearch_get_entries tool: whole entries from one domain, by ID."""
+"""The ebi_ebisearch_get_entries tool: whole entries from one domain, by ID."""
 
 from typing import Annotated
 
@@ -14,8 +14,28 @@ from ebisearch_mcp.models.get_entries import GetEntriesResult
 from ebisearch_mcp.models.source import with_timing
 from ebisearch_mcp.observability import log_tool_call
 from ebisearch_mcp.tools.errors import tool_error
+from ebisearch_mcp.tools.limits import with_limits
 
-TOOL_NAME = "ebisearch_get_entries"
+TOOL_NAME = "ebi_ebisearch_get_entries"
+
+DESCRIPTION = """\
+Get whole entries from one EMBL-EBI database ("domain") by their IDs.
+
+Use this for the few entries needed to answer the question: when
+ebi_ebisearch_multi_search shortened their text (`fields_shortened`), or
+when the question gives an entry ID. Text is never shortened.
+
+Very long answers come in parts. Entries that did not fit are listed in
+`not_included`: ask for them in another call. A field whose text
+continues is listed in the entry's `fields_continued`: to read on, call
+again with that entry's ID only, `field` and `start`. IDs that do not
+exist in the domain are listed in `not_found`. Cross-references to
+other databases are not included: ebi_ebisearch_get_cross_references
+follows them.
+
+When answering from these entries, name the domain and entry IDs used
+(e.g. UniProt P42212), with their links.
+"""
 
 
 def register(server: MCPServer, settings: Settings) -> None:
@@ -23,12 +43,20 @@ def register(server: MCPServer, settings: Settings) -> None:
 
     @server.tool(
         name=TOOL_NAME,
+        description=with_limits(
+            DESCRIPTION,
+            settings,
+            f"up to {settings.get_entries_max_ids} IDs",
+            f"at most {settings.get_entries_max_chars:,} characters of text in "
+            "one answer; the rest is listed in `not_included` or "
+            "`fields_continued`",
+        ),
         title="EBI Search: get whole entries by ID",
         annotations=ToolAnnotations(
             read_only_hint=True, idempotent_hint=True, open_world_hint=True
         ),
     )
-    async def ebisearch_get_entries(
+    async def ebi_ebisearch_get_entries(
         domain: Annotated[
             str,
             Field(description="ID of the domain the entries are in, e.g. 'uniprot'."),
@@ -39,7 +67,8 @@ def register(server: MCPServer, settings: Settings) -> None:
                 min_length=1,
                 max_length=settings.get_entries_max_ids,
                 description="Entry IDs (accessions) from that domain, e.g. "
-                "['P38398', 'P04637'].",
+                f"['P38398', 'P04637'], at most {settings.get_entries_max_ids}. "
+                "Prefixed IDs for the domain work too, e.g. 'uniprot:P38398'.",
             ),
         ],
         ctx: Context,
@@ -60,23 +89,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             ),
         ] = 0,
     ) -> Annotated[CallToolResult, GetEntriesResult]:
-        """Get whole entries from one EMBL-EBI database ("domain") by their IDs.
-
-        Use this for the few entries needed to answer the question: when
-        ebisearch_multi_search shortened their text (`fields_shortened`), or
-        when the question gives an entry ID. Text is never shortened.
-
-        Very long answers come in parts. Entries that did not fit are listed in
-        `not_included`: ask for them in another call. A field whose text
-        continues is listed in the entry's `fields_continued`: to read on, call
-        again with that entry's ID only, `field` and `start`. IDs that do not
-        exist in the domain are listed in `not_found`. Cross-references to
-        other databases are not included: ebisearch_get_cross_references
-        follows them.
-
-        When answering from these entries, name the domain and entry IDs used
-        (e.g. UniProt P42212), with their links.
-        """
+        """Answer the call; what the tool does is in DESCRIPTION."""
         client: EBISearchClient = ctx.request_context.lifespan_context
 
         with log_tool_call(

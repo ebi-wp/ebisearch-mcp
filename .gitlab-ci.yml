@@ -200,6 +200,25 @@ save_speed_result:
 # ALLOW_PROD to 1, only while hardly anyone uses it (see load.js).
 # The result is in the job's artifacts; to show it on the dashboard, press Run
 # on save_load_result once the run looks right (a spoiled run is never saved).
+# Prints the address the server counts this GitLab machine as, to put in
+# RATE_LIMIT_EXEMPT so our tests are never rate-limited (docs/rate-limits.md).
+# Only by hand. Jobs can run on different machines: run it a few times.
+check_caller_address:
+  stage: test
+  # Only for its Python; nothing is installed.
+  image: ghcr.io/astral-sh/uv:0.12.18-python3.14-trixie-slim
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+      when: never
+    - when: manual
+      allow_failure: true
+  variables:
+    CHECK_URL: https://wwwdev.ebi.ac.uk/ebisearch/mcp
+  script:
+    - python3 -c "import json, os, urllib.request;
+      health = json.load(urllib.request.urlopen(os.environ['CHECK_URL'] + '/health'));
+      print('The server counts this machine as:', health.get('your_address'))"
+
 load_test:
   stage: test
   image:

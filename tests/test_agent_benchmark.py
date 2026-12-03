@@ -161,3 +161,67 @@ def test_saying_nothing_exists_without_searching_is_not_an_answer() -> None:
     assert not marking.skipped_search(nothing, searched=True)
     # Other questions may be answered without a search, e.g. "What is DNA?".
     assert not marking.skipped_search(question(type="general_knowledge"), False)
+
+
+def test_tool_outputs_say_what_reached_ebi_search_and_what_was_rate_limited() -> None:
+    outputs = [
+        '{"source": {"timing": {"server_ms": 900, "ebi_search_ms": 880}}}',
+        '{"source": {"timing": {"server_ms": 2, "ebi_search_ms": 0}}}',  # from memory
+        "Too many calls from your address: at most 30 tool calls a minute.",
+    ]
+
+    assert run_agent.from_tool_outputs(outputs) == {
+        "tool_results_reaching_ebi_search": 1,
+        "rate_limited": 1,
+    }
+
+
+def test_completeness_is_the_share_of_expected_ids_named() -> None:
+    question = {"expected_ids": ["P04637", "P38398"]}
+    checked = record(False) | {"marked_by": "code", "ids_found": ["P04637"]}
+
+    assert run_agent.completeness(checked, question) == 0.5
+    # Not measurable: no expected IDs, or marked by the judge.
+    assert run_agent.completeness(checked, {"expected_ids": []}) is None
+    assert run_agent.completeness(checked | {"marked_by": "judge"}, question) is None
+
+
+def test_the_wg_measures_count_every_scheduled_answer() -> None:
+    runs = [
+        record(True)
+        | {
+            "result": "pass",
+            "tokens": 1000,
+            "tool_calls": 3,
+            "seconds": 20,
+            "completeness": 1.0,
+        },
+        record(False)
+        | {
+            "result": "fail",
+            "tokens": 3000,
+            "tool_calls": 5,
+            "seconds": 40,
+            "completeness": 0.5,
+            "tool_errors": 1,
+        },
+        record(None)
+        | {"result": "error", "tokens": 0, "seconds": 0, "limit_hit": "message"},
+    ]
+
+    with_tools = run_agent.measures(runs)["with_tools"]
+
+    assert with_tools["success"] == {"passed": 1, "scheduled": 3, "percent": 33.3}
+    assert with_tools["completeness"] == {"answers_checked": 2, "average": 0.75}
+    assert with_tools["efficiency"]["tokens_per_pass"] == 4000
+    assert with_tools["efficiency"]["tool_calls"] == 8
+    assert with_tools["time_seconds"]["limits_hit"] == 1
+    assert with_tools["time_seconds"]["errors"] == 1
+    assert with_tools["service_impact"]["tool_errors"] == 1
+    assert run_agent.measures(runs)["without_tools"]["success"]["percent"] is None
+
+
+def test_being_rate_limited_is_not_counted_against_the_tools() -> None:
+    refused = ["Too many calls from your address: at most 30 tool calls a minute."]
+
+    assert run_agent.classify(record(False, refused)) == "not_counted"

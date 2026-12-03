@@ -21,9 +21,12 @@ import httpx2
 
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.exceptions import (
+    AllFailedError,
     EBISearchError,
+    EBISearchRateLimitedError,
     EBISearchTimeoutError,
     EBISearchUnavailableError,
+    EntriesNotFoundError,
     InvalidQueryError,
     ResponseTooLargeError,
     ServerBusyError,
@@ -40,9 +43,11 @@ from ebisearch_mcp.models.cross_references import (
     linked_domains_from_ebi,
     target_links_from_ebi,
 )
+from ebisearch_mcp.models.curies import prefix_hint, resolve_id
 from ebisearch_mcp.models.entries import Entry, cite_note, describe_fields, entry_url
 from ebisearch_mcp.models.get_entries import GetEntriesResult, entries_result_from_ebi
 from ebisearch_mcp.models.global_search import GlobalSearchResult
+from ebisearch_mcp.models.instructions import DomainHelp
 from ebisearch_mcp.models.multi_search import (
     EBI_MAX_RETRIEVABLE,
     DomainFailure,
@@ -50,6 +55,7 @@ from ebisearch_mcp.models.multi_search import (
     MultiSearchResult,
     domain_result_from_ebi,
 )
+from ebisearch_mcp.models.source import DomainRelease
 from ebisearch_mcp.observability import (
     VERSION,
     waiting_for_ebi_search,
@@ -73,18 +79,29 @@ _FALLBACK_NOTE = (
 )
 # First note when no domain could be searched, so the AI does not answer as if
 # its answer came from EBI data.
-_NOTHING_RETRIEVED_NOTE = (
-    "No entries were retrieved: every domain failed (see failures). Do not "
-    "present an answer as coming from EBI data; tell the user the search could "
-    "not be completed, or try again."
-)
 _TOO_LARGE_NOTE = (
     "EBI Search's answer with every field was too large for {}, so only the "
     "common fields (name, description) were requested there. "
-    "ebisearch_get_entries returns every field of chosen entries."
+    "ebi_ebisearch_get_entries returns every field of chosen entries."
 )
 # Longest entry ID accepted; real accessions are far shorter.
 _MAX_ID_LENGTH = 100
+
+
+def _retry_after(value: str | None) -> float | None:
+    """Seconds from a Retry-After header; None if it is missing or a date."""
+    try:
+        seconds = float(value or "")
+    except ValueError:
+        return None
+    return seconds if seconds >= 0 else None
+
+
+def _prefix_hints(domain: str, not_found: list[str]) -> list[str]:
+    """A note for each ID not found whose prefix explains why (see prefix_hint)."""
+    return [hint for i in not_found if (hint := prefix_hint(domain, i)) is not None]
+
+
 # A retry is only worth starting with at least this much of the time limit left.
 _MIN_RETRY_SECONDS = 5.0
 # Entries too long for one answer are kept briefly, so reading on comes from
@@ -293,7 +310,14 @@ class EBISearchClient:
         if reduced:
             notes.append(_TOO_LARGE_NOTE.format(", ".join(reduced)))
         if not results:
-            notes.insert(0, _NOTHING_RETRIEVED_NOTE)
+            # Nothing worked, so this is an error, not an empty answer
+            # (guidelines §6: the error flag and the data must agree).
+            raise AllFailedError(
+                "No domain could be searched: "
+                + "; ".join(f"{f.domain}: {f.reason.rstrip('.')}" for f in failures)
+                + ".",
+                [f.cause for f in failures],
+            )
 
         first = next((r for r in results if r.entries), None)
         return MultiSearchResult(
@@ -351,6 +375,7 @@ class EBISearchClient:
             size=size,
             text_max_chars=self._settings.text_max_chars,
         )
+        result.release = self._release_of(domain, catalogue)
         # Answers made without the domain list are not kept, so the next call
         # gets every field once the list is there.
         if catalogue is not None:
@@ -408,6 +433,12 @@ class EBISearchClient:
         return (info.name if info else None), fields
 
     @staticmethod
+    def _release_of(domain: str, catalogue: Catalogue | None) -> DomainRelease | None:
+        """Which release of a domain's data EBI Search has, if it says."""
+        info = catalogue.get(domain) if catalogue else None
+        return info.release if info else None
+
+    @staticmethod
     def _check_domain(domain: str, catalogue: Catalogue | None) -> str | None:
         """Explain why a domain cannot be searched, or None if it can.
 
@@ -429,6 +460,30 @@ class EBISearchClient:
             )
         return None
 
+    # ---------- Instructions ----------
+
+    async def domain_help(self, domain: str) -> DomainHelp | None:
+        """How to search one domain, from the list of domains; None if the list
+        is unavailable right now."""
+        domain = domain.strip()
+        if not domain:
+            raise InvalidQueryError("Give a domain ID, or leave `domain` out.")
+        catalogue = await self.catalogue(wait_until=self._deadline())
+        if problem := self._check_domain(domain, catalogue):
+            raise InvalidQueryError(problem)
+        info = catalogue.get(domain) if catalogue else None
+        if info is None:
+            return None
+        return DomainHelp(
+            domain=info.id,
+            domain_name=info.name,
+            description=info.description,
+            search_fields=info.search_field_descriptions,
+            cross_reference_fields=info.search_xrefs,
+            entry_fields=info.fields,
+            release=info.release,
+        )
+
     # ---------- Get entries ----------
 
     async def get_entries(
@@ -447,7 +502,8 @@ class EBISearchClient:
         """
         settings = self._settings
         domain = domain.strip()
-        ids = list(dict.fromkeys(entry_id.strip() for entry_id in ids))
+        # A prefixed ID for this domain (uniprot:P42212) is looked up without it.
+        ids = list(dict.fromkeys(resolve_id(domain, i.strip()) for i in ids))
         ids = [entry_id for entry_id in ids if entry_id]
         field = field.strip() if field else None
         if not domain:
@@ -519,6 +575,16 @@ class EBISearchClient:
             start=start,
             notes=notes,
         )
+        result.release = self._release_of(domain, catalogue)
+        hints = _prefix_hints(domain, result.not_found)
+        if not result.entries and not result.not_included:
+            # Asking for records that do not exist is a "not found" error
+            # (guidelines §6), not an empty answer.
+            raise EntriesNotFoundError(
+                f"None of these IDs exist in {domain}: "
+                f"{', '.join(result.not_found)}. {' '.join(hints)}".strip()
+            )
+        result.notes.extend(hints)
         if not notes:
             self._cache_put(key, result)
             if len(ids) == 1 and result.entries and result.entries[0].fields_continued:
@@ -547,7 +613,8 @@ class EBISearchClient:
         settings = self._settings
         domain = domain.strip()
         target_domain = target_domain.strip() if target_domain else None
-        ids = list(dict.fromkeys(entry_id.strip() for entry_id in ids))
+        # A prefixed ID for this domain (uniprot:P42212) is looked up without it.
+        ids = list(dict.fromkeys(resolve_id(domain, i.strip()) for i in ids))
         ids = [entry_id for entry_id in ids if entry_id]
         if not domain:
             raise InvalidQueryError("Give the domain the entries are in.")
@@ -652,6 +719,26 @@ class EBISearchClient:
             else:
                 raise outcome
 
+        hints = _prefix_hints(domain, not_found)
+        if not results:
+            # No entry's links could be given: an error, not an empty answer
+            # (guidelines §6). Failures first, as trying again may help.
+            missing = (
+                f"These IDs do not exist in {domain}: {', '.join(not_found)}."
+                if not_found
+                else ""
+            )
+            if failures:
+                reasons = "; ".join(f"{f.id}: {f.reason.rstrip('.')}" for f in failures)
+                raise AllFailedError(
+                    f"No entry's links could be fetched: {reasons}. {missing}".strip(),
+                    [f.cause for f in failures],
+                )
+            raise EntriesNotFoundError(
+                f"None of these IDs exist in {domain}: "
+                f"{', '.join(not_found)}. {' '.join(hints)}".strip()
+            )
+        notes.extend(hints)
         targets = [r.target for r in results if r.target is not None]
         if target_domain is None or any(t.total_linked == 0 for t in targets):
             notes.append(ONE_WAY_NOTE)
@@ -687,6 +774,9 @@ class EBISearchClient:
             domain=domain,
             target_domain=target_domain,
             target_domain_name=target_name,
+            target_release=(
+                self._release_of(target_domain, catalogue) if target_domain else None
+            ),
             field_descriptions=describe_fields(fields, used),
             results=results,
             not_found=not_found,
@@ -921,8 +1011,9 @@ class EBISearchClient:
                             await self._bad_request_reason(response)
                         )
                     if response.status_code == 429:
-                        raise EBISearchUnavailableError(
-                            "EBI Search is receiving too many requests."
+                        raise EBISearchRateLimitedError(
+                            "EBI Search is receiving too many requests.",
+                            _retry_after(response.headers.get("retry-after")),
                         )
                     if response.status_code >= 500:
                         raise EBISearchUnavailableError(

@@ -55,6 +55,12 @@ class Settings(BaseSettings):
     # A request that would wait longer than this for its turn is answered
     # "busy" at once, instead of waiting until the caller gives up.
     max_queue_wait_seconds: float = Field(default=10.0, gt=0, le=120)
+    # Tool calls one caller (internet address) may make per minute, in each
+    # copy of the server; 0 means no limit. docs/rate-limits.md explains 30.
+    rate_limit_per_minute: int = Field(default=30, ge=0)
+    # Addresses or networks never limited, e.g. ["10.42.28.188",
+    # "10.42.0.0/16"]: this project's own test machines (docs/rate-limits.md).
+    rate_limit_exempt: list[str] = []
     max_query_length: int = Field(default=500, ge=1)
     max_response_bytes: int = Field(default=1_000_000, ge=1)
     cache_ttl_seconds: int = Field(default=60, ge=0)

@@ -31,6 +31,11 @@ settings:
   MAX_CONCURRENT_REQUESTS: "10"
   MAX_CONCURRENT_GLOBAL_SEARCHES: "3"
   MAX_QUEUE_WAIT_SECONDS: "10"
+  # Tool calls per minute for each caller, in each copy of the server; "0" for
+  # no limit. Exempt: addresses or networks never limited (our test machines),
+  # as a JSON list. See docs/rate-limits.md.
+  RATE_LIMIT_PER_MINUTE: "30"
+  RATE_LIMIT_EXEMPT: "[]"
   MAX_QUERY_LENGTH: "500"
   MAX_RESPONSE_BYTES: "1000000"
   CACHE_TTL_SECONDS: "60"

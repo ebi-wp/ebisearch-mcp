@@ -8,6 +8,7 @@
 // shows up as a slow server, and a busy server never as a slow EBI Search.
 
 import http from "k6/http";
+import { Counter } from "k6/metrics";
 
 // Each request's time, and its parts.
 export const PARTS = ["total", "ebi_search", "queue", "our_server", "network"];
@@ -19,6 +20,39 @@ export const PARTS = ["total", "ebi_search", "queue", "our_server", "network"];
 // A request our server turned away because too many were waiting for EBI Search
 // is "busy": the server protecting EBI Search, not a failure.
 const CAUSE_KEY = "ebisearch-mcp/cause";
+const CODE_KEY = "ebisearch-mcp/code";
+// A call refused by a rate limit: our server's own (the caller made too many
+// calls; our test machines should be exempt, see docs/rate-limits.md) or EBI
+// Search's. Counted separately, never as our tool failing.
+const RATE_LIMIT_CODES = ["rate_limited", "ebi_search_rate_limited"];
+
+// Service impact (WG guidelines §3.5), counted for every test using callTool:
+// requests that reached EBI Search (not answered from the server's memory), and
+// calls refused by a rate limit.
+const reachedEbiSearch = new Counter("reached_ebi_search");
+const rateLimitEvents = new Counter("rate_limit_events");
+
+// How every service test calls the server, recorded with its results (WG
+// guidelines §3.5: record run conditions; say which measures are unavailable).
+export const CONDITIONS = {
+  mcp_protocol_version:
+    "not sent: each call is a plain JSON-RPC request with no protocol version, which the server accepts",
+  client_timeout_seconds: 120,
+  retries: 0,
+};
+export const UNAVAILABLE = {
+  server_cpu_memory: "not measured: the server has no resource monitoring yet",
+  data_release: "not recorded here: each answer gives it, in `release`",
+};
+
+// What the service tests record about the server's impact (see the counters above).
+export function serviceImpact(data) {
+  const total = (name) => (data.metrics[name] ? data.metrics[name].values.count : 0);
+  return {
+    requests_reaching_ebi_search: total("reached_ebi_search"),
+    rate_limit_events: total("rate_limit_events"),
+  };
+}
 // No reply from our server: the connection failed (status 0), or a gateway or
 // proxy in between answered instead (HTTP's 502, 503 and 504). Our own server
 // answers 200, with any tool error inside; 500 if it crashes, counted as ours.
@@ -33,7 +67,7 @@ const EBI_SEARCH_FAILURES = [
 
 // Calls one tool, exactly as an AI app does. Returns the request's time in
 // parts (null where unknown), who failed if it failed ("ebi_search", "no_reply",
-// "busy" or "ours"; null if it did not), and the tool's answer.
+// "busy", "rate_limited" or "ours"; null if it did not), and the tool's answer.
 export function callTool(url, name, args) {
   const response = http.post(
     url,
@@ -65,13 +99,17 @@ export function callTool(url, name, args) {
   const result = body && body.result;
   if (!result || result.isError) {
     // A tool error (e.g. EBI Search down) is an answer too, but counts as failed.
-    return { times: { total }, failed: whoseFault(result), answer: null };
+    const failed = whoseFault(result);
+    if (failed === "rate_limited") rateLimitEvents.add(1);
+    if (failed === "ebi_search") reachedEbiSearch.add(1);
+    return { times: { total }, failed, answer: null };
   }
   const answer = result.structuredContent || JSON.parse(result.content[0].text);
   // Servers before version 0.22 do not report it, and before 0.24 not the
   // queue: then only what is reported is known.
   const timing = answer.source.timing;
   if (!timing) return { times: { total }, failed: null, answer };
+  if (timing.ebi_search_ms > 0) reachedEbiSearch.add(1);
   const queue = timing.queue_ms === undefined ? null : timing.queue_ms;
   return {
     times: {
@@ -86,8 +124,11 @@ export function callTool(url, name, args) {
   };
 }
 
-// "ebi_search", "busy" or "ours" for a failed tool call (no result at all: ours).
+// "ebi_search", "busy", "rate_limited" or "ours" for a failed tool call (no
+// result at all: ours).
 function whoseFault(result) {
+  const code = result && result._meta && result._meta[CODE_KEY];
+  if (RATE_LIMIT_CODES.includes(code)) return "rate_limited";
   const cause = result && result._meta && result._meta[CAUSE_KEY];
   if (cause) return cause === "ebi_search" || cause === "busy" ? cause : "ours";
   const text = JSON.stringify(result || "");

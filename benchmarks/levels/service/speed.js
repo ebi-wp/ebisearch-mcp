@@ -23,7 +23,7 @@ import { sleep } from "k6";
 import http from "k6/http";
 import { Rate, Trend } from "k6/metrics";
 
-import { callTool, PARTS, roundAll } from "./mcp.js";
+import { CONDITIONS, callTool, PARTS, roundAll, serviceImpact, UNAVAILABLE } from "./mcp.js";
 
 const URL = __ENV.URL || "https://www.ebi.ac.uk/ebisearch/mcp";
 // Seconds between requests, to keep the extra load on EBI Search small.
@@ -64,6 +64,8 @@ const failedEbiSearch = new Rate("failed_ebi_search");
 const failedOurs = new Rate("failed_ours");
 // Ended without a reply from our server (see mcp.js).
 const failedNoReply = new Rate("failed_no_reply");
+// Refused by a rate limit (see mcp.js): not a failure of our tools.
+const rateLimited = new Rate("rate_limited");
 
 export const options = {
   // One request at a time, each search once: light on EBI Search.
@@ -90,7 +92,7 @@ export default function () {
   ];
   for (const [tool, args] of calls) {
     for (const when of ["first", "repeat"]) {
-      record(`ebisearch_${tool}`, args, `${tool}_${when}`);
+      record(`ebi_ebisearch_${tool}`, args, `${tool}_${when}`);
       sleep(PAUSE);
     }
   }
@@ -105,6 +107,7 @@ function record(name, args, call) {
   failedEbiSearch.add(failed === "ebi_search");
   failedOurs.add(failed === "ours");
   failedNoReply.add(failed === "no_reply");
+  rateLimited.add(failed === "rate_limited");
 }
 
 export function handleSummary(data) {
@@ -133,6 +136,11 @@ export function handleSummary(data) {
     failed_ebi_search: count(data, "failed_ebi_search", "passes"),
     failed_ours: count(data, "failed_ours", "passes"),
     failed_no_reply: count(data, "failed_no_reply", "passes"),
+    rate_limited: count(data, "rate_limited", "passes"),
+    // WG guidelines §3.5: service impact, run conditions, and what is not measured.
+    service_impact: serviceImpact(data),
+    conditions: { ...CONDITIONS, cache: "each request is made twice in a row: first, then repeat" },
+    unavailable: UNAVAILABLE,
   };
   const folder = "benchmarks/levels/service/results/local";
   const path = `${folder}/${runAt.replace(/:/g, "-")}_speed.json`;
@@ -158,7 +166,9 @@ function report(result) {
   lines.push(
     `  failed: ${result.failed_ebi_search} because of EBI Search, ` +
       `${result.failed_ours} because of us, ${result.failed_no_reply} no reply, ` +
-      `of ${result.requests} requests`,
+      `${result.rate_limited} refused by a rate limit, of ${result.requests} requests`,
+    `  reached EBI Search: ${result.service_impact.requests_reaching_ebi_search} requests ` +
+      `(the rest answered from the server's memory)`,
   );
   return lines.join("\n") + "\n";
 }

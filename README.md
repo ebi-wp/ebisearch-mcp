@@ -3,18 +3,19 @@
 An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
-**Status:** early development. Tools available: `ebisearch_global_search`,
-`ebisearch_multi_search`, `ebisearch_get_entries` and
-`ebisearch_get_cross_references`.
+**Status:** early development. Tools available: `ebi_ebisearch_global_search`,
+`ebi_ebisearch_multi_search`, `ebi_ebisearch_get_entries`,
+`ebi_ebisearch_get_cross_references` and `ebi_ebisearch_get_instructions`.
 
 ## Tools
 
 | Tool | What it does |
 |------|--------------|
-| `ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
-| `ebisearch_multi_search` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
-| `ebisearch_get_entries` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
-| `ebisearch_get_cross_references` | Follows links from 1–10 entries to related entries in other domains (e.g. a protein's InterPro domains or AlphaFold model). Without a target domain, lists the linked domains with counts; with one, returns the linked entries as previews, with paging. EBI Search stores links one way only, so when an entry has no links to the target domain, entries there that mention its ID are returned separately as `mentioned_in`. Reports IDs that do not exist. |
+| `ebi_ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
+| `ebi_ebisearch_multi_search` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
+| `ebi_ebisearch_get_entries` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
+| `ebi_ebisearch_get_cross_references` | Follows links from 1–10 entries to related entries in other domains (e.g. a protein's InterPro domains or AlphaFold model). Without a target domain, lists the linked domains with counts; with one, returns the linked entries as previews, with paging. EBI Search stores links one way only, so when an entry has no links to the target domain, entries there that mention its ID are returned separately as `mentioned_in`. Reports IDs that do not exist. |
+| `ebi_ebisearch_get_instructions` | How to use the tools: which to call first, how to write searches, getting more results, what answers and error codes mean, how to cite, and the limits. With a domain, also lists the fields it can be searched by (e.g. `TAXONOMY:9606`), with what each means. For AI apps that ignore the server's instructions (WG guidelines §4.3). |
 
 All are read-only. The suggested flow is global search, then multi-search on
 the domains relevant to the question, then get-entries for the full text of the
@@ -22,6 +23,13 @@ entries needed to answer, and cross-references to follow links between
 entries. The server instructs AI clients to answer only from
 these results and cite entry IDs. Calls to EBI Search that time out or fail on
 EBI's side are retried automatically.
+
+Which ID forms the tools accept and return, including the prefixed IDs (CURIEs)
+such as `uniprot:P42212`, is listed in [docs/identifiers.md](docs/identifiers.md).
+What the server depends on, who runs each part, and how EBI Search is protected is
+in [docs/dependencies.md](docs/dependencies.md).
+What each tool returns when nothing matches, when IDs do not exist, and when part
+or all of a call fails, is in [docs/outcomes.md](docs/outcomes.md).
 
 Built with Python 3.14, [uv](https://docs.astral.sh/uv/) and the official
 [MCP Python SDK](https://py.sdk.modelcontextprotocol.io/) (`MCPServer`, formerly FastMCP),
@@ -40,21 +48,46 @@ The server listens on `http://127.0.0.1:8000`:
 
 | Path      | Purpose                         |
 |-----------|---------------------------------|
-| `/mcp`    | MCP endpoint for AI clients     |
+| `/mcp`    | MCP endpoint for MCP apps       |
 | `/mcp/health` | Health check (used by Kubernetes) |
 
-### Connecting an AI client
+### Connecting an MCP app
 
-Claude Code, running the server locally over stdio:
-
-```
-claude mcp add ebi-search -e TRANSPORT=stdio -- uv --directory /path/to/ebisearch-mcp run ebisearch-mcp
-```
-
-Or, with the server already running over HTTP:
+The server is live at:
 
 ```
-claude mcp add --transport http ebi-search http://127.0.0.1:8000/mcp
+https://www.ebi.ac.uk/ebisearch/mcp
+```
+
+Any MCP app (client) can use it as a remote server with the **Streamable HTTP**
+transport; no account or key is needed. Most apps take a JSON block like this in
+their MCP settings (the exact key names, e.g. `mcpServers` or `servers`, and whether
+a `"type": "http"` line is needed, vary between apps; see the app's documentation):
+
+```json
+{
+  "mcpServers": {
+    "ebi-search": {
+      "url": "https://www.ebi.ac.uk/ebisearch/mcp"
+    }
+  }
+}
+```
+
+To use a copy running on your own computer instead, either point the app at it while
+it runs over HTTP (`"url": "http://127.0.0.1:8000/mcp"`), or let the app start it
+over stdio:
+
+```json
+{
+  "mcpServers": {
+    "ebi-search": {
+      "command": "uv",
+      "args": ["--directory", "/path/to/ebisearch-mcp", "run", "ebisearch-mcp"],
+      "env": { "TRANSPORT": "stdio" }
+    }
+  }
+}
 ```
 
 ### Running in Docker
@@ -91,6 +124,8 @@ clear error. For local overrides, copy `.env.example` to `.env` (never committed
 | `MAX_CONCURRENT_REQUESTS` | `10`                                        | Limit on simultaneous calls to EBI Search           |
 | `MAX_CONCURRENT_GLOBAL_SEARCHES` | `3`                                  | Separate, lower limit for global searches, the heaviest calls |
 | `MAX_QUEUE_WAIT_SECONDS`  | `10`                                        | A call that would wait longer for its turn gets a "busy" answer at once |
+| `RATE_LIMIT_PER_MINUTE`   | `30`                                        | Tool calls one caller (internet address) may make per minute, in each copy of the server; `0` for no limit (dev). See [docs/rate-limits.md](docs/rate-limits.md) |
+| `RATE_LIMIT_EXEMPT`       | `[]`                                        | JSON list of addresses or networks never limited: our own test machines |
 | `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
 | `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
 | `CACHE_TTL_SECONDS`       | `60`                                        | How long identical answers are reused (`0` = off)   |
@@ -301,7 +336,7 @@ being down never shows up as our server failing:
 | No reply | The call ended without a reply from our server, e.g. after about 30 s through www.ebi.ac.uk (cause not confirmed) | No |
 
 This is read, not guessed: every tool error carries its cause, machine-readably, in the
-result's `_meta` under `ebisearch-mcp/cause` (`ebi_search`, `request` or `server`), and so
+result's `_meta` under `ebisearch-mcp/cause` (`ebi_search`, `request`, `server` or `busy`), and so
 does every failed domain or entry in a partial answer (`cause`); see
 [`tools/errors.py`](src/ebisearch_mcp/tools/errors.py). The server answers within
 `TOOL_TIME_LIMIT_SECONDS` (25), well under the ~30 s after which calls through
@@ -310,6 +345,26 @@ www.ebi.ac.uk got no reply in the Nov 2026 runs, so its cause should always come
 server; a crash of the whole server would also end a call without a reply, so a run of
 "no reply" results is worth checking in the server's own log. Results saved before the
 cause tag are sorted by the same rules from what they recorded.
+
+Every tool error also carries a stable code, more precise than the cause, under
+`ebisearch-mcp/code` in `_meta` (guidelines §6). Clients may act on these codes, so
+renaming one is a breaking change:
+
+| Code | Cause | Meaning |
+|---|---|---|
+| `invalid_arguments` | `request` | The arguments do not fit the tool's input schema, e.g. a missing `query` |
+| `unknown_tool` | `request` | No tool has that name; the message lists the tools |
+| `invalid_request` | `request` | The arguments fit, but the request is invalid, e.g. an unknown domain or empty search |
+| `not_found` | `request` | None of the IDs asked for exist in the domain |
+| `rate_limited` | `request` | Too many calls from this caller in the last minute; `ebisearch-mcp/retry_after_seconds` says how long to wait |
+| `ebi_search_rate_limited` | `ebi_search` | EBI Search answered "too many requests"; its wait time, if it gave one, is in `ebisearch-mcp/retry_after_seconds` |
+| `all_failed` | the parts' cause | Every domain (multi search) or every entry (cross-references) failed, so there is no data |
+| `ebi_search_unavailable` | `ebi_search` | EBI Search could not be reached or had a server error |
+| `ebi_search_timeout` | `ebi_search` | EBI Search did not answer in time |
+| `server_busy` | `busy` | Too many requests were waiting for EBI Search, so this one was not sent |
+| `unexpected_response` | `server` | EBI Search's answer was not in the expected format |
+| `response_too_large` | `server` | EBI Search's answer was larger than allowed |
+| `server_error` | `server` | Something else went wrong on this server |
 
 ### Results kept by CI
 
@@ -386,6 +441,41 @@ The type decides the next release version when a merge request reaches `main`:
 | `feat:`    | `feat: SEAR-3: Add global search tool`    | minor (1.4.2 → 1.5.0) |
 | `patch:`   | `patch: SEAR-20: Fix timeout handling`    | patch (1.4.2 → 1.4.3) |
 
+What counts is the **merge request's title**: GitLab copies it into the merge commit,
+and that is the commit CI reads (see [`gitlab-ci/bump-version.sh`](gitlab-ci/bump-version.sh)).
+So give every merge request a title in the same form, e.g.
+`feat: SEAR-48: Give every tool error a code`. A title without a type, such as
+GitLab's default made from the branch name, counts as `feat:`.
+
+**Changelog.** Every merge request adds what it changes for users to
+[`CHANGELOG.md`](CHANGELOG.md), under `## Unreleased`, in plain words. After the
+release, the next merge request renames that heading to the version and date
+(e.g. `## 0.28.0 — 2026-12-03`, from the tags page) and starts a new
+`## Unreleased`. A change that breaks existing clients (`feat!:`) says so in the
+changelog and follows the breaking-changes policy below.
+
+### Breaking changes
+
+Clients and AI apps depend on the tools' names, inputs and answers, so these never
+change overnight (WG guidelines §7).
+
+**What counts as breaking:** removing or renaming a tool, an argument, a field in
+an answer or an error code; changing what one of them means or its type; making an
+optional argument required; or lowering a limit (e.g. fewer IDs per call).
+**Not breaking:** adding a tool, an optional argument, a field in an answer or an
+error code; raising a limit; rewording a description or message.
+
+**How a breaking change is made:**
+
+1. **Announce it.** Add the new form alongside the old one, in a `feat:` release.
+   The changelog lists the old form under `### Deprecated`, with what replaces it
+   and the date it will be removed. The old tool or argument says it is deprecated
+   in its description, so AI apps see it too.
+2. **Keep both for at least 3 months.** Both forms work. The server's logs show
+   whether the old form is still used.
+3. **Remove the old form**, in a `feat!:` release (a new major version). The
+   changelog lists it under `### Removed`.
+
 ## CI/CD
 
 Defined in [`.gitlab-ci.yml`](.gitlab-ci.yml).
@@ -456,3 +546,10 @@ helm upgrade --install ebisearch-mcp deploy/ebisearch-mcp \
   -f deploy/ebisearch-mcp/values.<env>.yaml \
   --set image.tag=<version>
 ```
+
+## Licence
+
+The code is under the [Apache License 2.0](LICENSE). Data found through the server
+comes from EBI Search and the databases behind it, under the
+[EMBL-EBI terms of use](https://www.ebi.ac.uk/about/terms-of-use/) and each
+database's own licence (see each answer's `source` and `release`).

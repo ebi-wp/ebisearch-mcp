@@ -1,4 +1,4 @@
-"""Tests for the ebisearch_get_entries tool, as an AI client sees it."""
+"""Tests for the ebi_ebisearch_get_entries tool, as an AI client sees it."""
 
 import logging
 from collections.abc import Callable
@@ -11,6 +11,7 @@ from mcp import Client
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
 from ebisearch_mcp.server import create_server
+from ebisearch_mcp.tools.errors import CODE_KEY
 from ebisearch_mcp.tools.get_entries import TOOL_NAME
 
 pytestmark = pytest.mark.anyio
@@ -47,6 +48,46 @@ async def test_returns_whole_entries_and_ids_not_found(fake_ebi: FakeEBI) -> Non
     assert entry["fields_continued"] == {}
     assert len(entry["fields"]["description"]) > 300
     assert data["not_found"] == ["NOTREAL1"]
+
+
+async def test_a_prefixed_id_finds_the_same_entry(fake_ebi: FakeEBI) -> None:
+    result = await call(fake_ebi(), {"domain": "uniprot", "ids": ["uniprot:P38398"]})
+
+    data = result.structured_content
+    [entry] = data["entries"]
+    assert entry["id"] == "P38398"
+    assert entry["curie"] == "uniprot:P38398"
+    assert data["not_found"] == []
+
+
+async def test_a_prefix_of_another_database_is_explained(fake_ebi: FakeEBI) -> None:
+    result = await call(fake_ebi(), {"domain": "uniprot", "ids": ["pdb:1JM7"]})
+
+    assert result.is_error is True
+    assert result.meta[CODE_KEY] == "not_found"
+    assert "belongs to the domain pdbe" in result.content[0].text
+
+
+async def test_some_ids_missing_is_not_an_error(fake_ebi: FakeEBI) -> None:
+    result = await call(
+        fake_ebi(), {"domain": "uniprot", "ids": ["P38398", "pdb:1JM7"]}
+    )
+
+    data = result.structured_content
+    assert result.is_error is False
+    assert data["not_found"] == ["pdb:1JM7"]
+    assert any("pdbe" in note for note in data["notes"])
+
+
+async def test_no_ids_found_is_a_not_found_error(fake_ebi: FakeEBI) -> None:
+    # Asking for records that do not exist is an error (guidelines §6).
+    result = await call(fake_ebi(), {"domain": "uniprot", "ids": ["NOPE1", "NOPE2"]})
+
+    assert result.is_error is True
+    assert result.meta[CODE_KEY] == "not_found"
+    assert result.content[0].text.startswith(
+        "None of these IDs exist in uniprot: NOPE1, NOPE2."
+    )
 
 
 async def test_long_text_can_be_read_to_the_end_in_parts(fake_ebi: FakeEBI) -> None:

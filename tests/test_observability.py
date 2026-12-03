@@ -6,12 +6,14 @@ import time
 
 import pytest
 
+from ebisearch_mcp.config import Settings
 from ebisearch_mcp.observability import (
     VERSION,
     JsonFormatter,
     call_timing,
     log_tool_call,
     outcome_of,
+    setup_logging,
     waiting_for_ebi_search,
     waiting_in_queue,
 )
@@ -38,7 +40,7 @@ def test_successful_tool_call_is_logged(caplog: pytest.LogCaptureFixture) -> Non
     [record] = caplog.records
     assert record.levelno == logging.INFO
     assert record.tool == "some_tool"
-    assert record.arguments == {"query": "brca1"}
+    assert record.arguments == {"query_length": 5, "query_fields": []}
     assert record.outcome == "success"
     assert record.result_count == 3
     assert record.duration_ms >= 0
@@ -125,7 +127,9 @@ def test_time_waiting_in_the_queue_is_measured_apart_from_ebi_search(
 
     assert 50 <= timing.queue_ms < 100
     assert 50 <= timing.ebi_search_ms < 100
-    assert timing.queue_ms + timing.ebi_search_ms <= timing.server_ms
+    # Each is rounded to the nearest millisecond on its own, so the parts can
+    # add up to 1 ms more than the whole.
+    assert timing.queue_ms + timing.ebi_search_ms <= timing.server_ms + 1
     [record] = caplog.records
     assert record.queue_ms >= 50
 
@@ -140,3 +144,30 @@ def test_queueing_while_another_request_waits_for_ebi_search_counts_once() -> No
 
     assert 50 <= timing.ebi_search_ms < 100
     assert timing.queue_ms == 0
+
+
+def test_search_text_is_never_logged(caplog: pytest.LogCaptureFixture) -> None:
+    # It can contain people's names (guidelines §9.4: no personal data in
+    # logs). Its length and the fields it names are kept; IDs and domains too.
+    query = "AUTHORS:Example AND title:proteomics"
+    with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
+        with log_tool_call("some_tool", query=query, domains=["europepmc"]):
+            pass
+
+    [record] = caplog.records
+    assert record.arguments == {
+        "query_length": len(query),
+        "query_fields": ["AUTHORS", "title"],
+        "domains": ["europepmc"],
+    }
+    assert "Example" not in json.dumps(JsonFormatter("test").format(record))
+
+
+@pytest.mark.parametrize("level", ["DEBUG", "INFO"])
+def test_request_addresses_with_search_text_are_never_logged(level: str) -> None:
+    # The HTTP library logs each request's address, search text included.
+    setup_logging(Settings(log_level=level))
+
+    for name in ("httpx2", "httpcore2"):
+        assert not logging.getLogger(name).isEnabledFor(logging.INFO)
+    assert logging.getLogger("httpx2").isEnabledFor(logging.WARNING)

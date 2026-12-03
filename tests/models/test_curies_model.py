@@ -1,8 +1,11 @@
 """Tests for prefixed IDs (CURIEs), e.g. uniprot:P42212."""
 
+import re
+from pathlib import Path
+
 import pytest
 
-from ebisearch_mcp.models.curies import curie
+from ebisearch_mcp.models.curies import _PREFIXES, curie, prefix_hint, resolve_id
 from ebisearch_mcp.models.entries import EBIEntry, build_entry
 from ebisearch_mcp.models.get_entries import entries_result_from_ebi
 
@@ -76,3 +79,57 @@ def test_whole_entries_carry_their_curie() -> None:
     )
 
     assert result.entries[0].curie == "uniprot:P42212"
+
+
+def test_the_identifiers_page_lists_exactly_the_prefixes_in_the_code() -> None:
+    # The guidelines (§10.1) require the ID forms to be documented; this keeps
+    # docs/identifiers.md from going out of date when a prefix is added.
+    page = Path(__file__).parents[2] / "docs" / "identifiers.md"
+    rows = re.findall(r"^\| `([^`]+)` \| `([^`]+)` \|$", page.read_text(), re.M)
+
+    assert dict(rows) == {domain: prefix for domain, (prefix, _) in _PREFIXES.items()}
+    assert len(rows) == len(_PREFIXES)
+
+
+@pytest.mark.parametrize(
+    ("domain", "given", "used"),
+    [
+        # The domain's own prefix is taken off, in any case.
+        ("uniprot", "uniprot:P42212", "P42212"),
+        ("uniprot", "UniProt:P42212", "P42212"),
+        ("pdbe", "pdb:1jm7", "1jm7"),
+        ("chebi", "chebi:CHEBI:15377", "CHEBI:15377"),
+        # IDs whose own form has a prefix stay as they are.
+        ("chebi", "CHEBI:15377", "CHEBI:15377"),
+        ("go", "GO:0008150", "GO:0008150"),
+        # Anything else is left for EBI Search to look up.
+        ("uniprot", "P42212", "P42212"),
+        ("uniprot", "pdb:1JM7", "pdb:1JM7"),
+        ("uniprot", "mystery:P42212", "mystery:P42212"),
+        ("europepmc", "pmc:PMC123", "pmc:PMC123"),
+    ],
+)
+def test_a_prefixed_id_for_the_domain_is_looked_up_without_its_prefix(
+    domain: str, given: str, used: str
+) -> None:
+    assert resolve_id(domain, given) == used
+
+
+def test_a_prefix_of_another_database_says_which_domain_to_use() -> None:
+    hint = prefix_hint("uniprot", "pdb:1JM7")
+
+    assert hint is not None
+    assert "'pdb:1JM7'" in hint
+    assert "pdbe" in hint
+
+
+def test_an_unknown_prefix_says_to_give_the_id_without_it() -> None:
+    hint = prefix_hint("uniprot", "mystery:P42212")
+
+    assert hint is not None
+    assert "'mystery:'" in hint
+    assert "without" in hint
+
+
+def test_an_id_without_a_prefix_needs_no_hint() -> None:
+    assert prefix_hint("uniprot", "P99999") is None

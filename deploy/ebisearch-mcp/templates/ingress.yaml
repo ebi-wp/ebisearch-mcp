@@ -11,6 +11,11 @@ metadata:
     nginx.ingress.kubernetes.io/backend-protocol: "HTTP"
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
     nginx.ingress.kubernetes.io/force-ssl-redirect: "true"
+    # Every call from one address goes to the same copy of the server, so that
+    # copy sees all of them and the rate limit per caller is exact however many
+    # copies run (docs/rate-limits.md). $remote_addr is the caller's real
+    # address: the ingress takes it from EBI's front door (X-Forwarded-For).
+    nginx.ingress.kubernetes.io/upstream-hash-by: "$remote_addr"
 spec:
   ingressClassName: {{ .Values.ingress.className }}
   rules:

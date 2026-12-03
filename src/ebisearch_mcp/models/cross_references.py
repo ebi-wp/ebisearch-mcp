@@ -14,12 +14,17 @@ from ebisearch_mcp.exceptions import Cause, UnexpectedResponseError
 from ebisearch_mcp.models.catalogue import Catalogue
 from ebisearch_mcp.models.entries import EBIEntry, Entry, build_entry
 from ebisearch_mcp.models.multi_search import EBI_MAX_RETRIEVABLE
-from ebisearch_mcp.models.source import Source
+from ebisearch_mcp.models.source import (
+    STATUS_DESCRIPTION,
+    DomainRelease,
+    Source,
+    Status,
+)
 
 ONE_WAY_NOTE = (
     "Cross-references are stored in one direction only: entries in domains not "
     "listed here may still link to these entries. To find them, search that "
-    "domain for the entry ID with ebisearch_multi_search."
+    "domain for the entry ID with ebi_ebisearch_multi_search."
 )
 MENTIONS_NOTE = (
     "`mentioned_in` lists entries whose text mentions the ID, found by searching "
@@ -60,7 +65,7 @@ class TargetLinks(BaseModel):
     )
     mentions_total: int = Field(
         description="How many entries in the target domain mention the ID; "
-        "ebisearch_multi_search pages through them. Exact when all of them are in "
+        "ebi_ebisearch_multi_search pages through them. Exact when all of them are in "
         "`mentioned_in`; otherwise EBI Search's count of matches, which can count "
         "an entry more than once (e.g. once per PDBe chain)."
     )
@@ -94,6 +99,12 @@ class CrossReferencesResult(BaseModel):
     """Links from entries in one domain to entries in other domains."""
 
     # First, so the AI reads it first.
+    status: Status = Field(
+        default="ok",
+        description=STATUS_DESCRIPTION.format(
+            missing="IDs in `not_found`, entries in `failures`"
+        ),
+    )
     cite: str | None = Field(
         default=None,
         description="How to cite the entries in this answer, with an example. "
@@ -104,6 +115,12 @@ class CrossReferencesResult(BaseModel):
         description="Domain the links were followed into, if one was given."
     )
     target_domain_name: str | None = Field(description="Its readable name.")
+    target_release: DomainRelease | None = Field(
+        default=None,
+        description="Which release of the target domain's data was searched, its "
+        "date, and the database's home page (for its licence and citation); null "
+        "when EBI Search gives none.",
+    )
     field_descriptions: dict[str, str] = Field(
         description="What each field of the returned entries means, as described "
         "by EBI Search."
@@ -123,6 +140,10 @@ class CrossReferencesResult(BaseModel):
         default_factory=Source.now,
         description="Where this answer came from, and when.",
     )
+
+    def is_partial(self) -> bool:
+        """Whether some IDs were not found or failed (see `status`)."""
+        return bool(self.not_found or self.failures)
 
 
 def linked_domains_from_ebi(

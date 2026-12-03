@@ -176,3 +176,39 @@ def test_short_description_is_the_first_sentence_within_the_limit(
 def test_unexpected_catalogue_is_rejected() -> None:
     with pytest.raises(UnexpectedResponseError):
         Catalogue.from_ebi_response({"no": "domains"})
+
+
+def test_domains_give_the_release_ebi_search_has(catalogue: Catalogue) -> None:
+    # Provenance (guidelines §5.3): which version of the data was searched.
+    release = catalogue.get("uniprot").release
+
+    assert release is not None
+    assert release.model_dump() == {
+        "version": "2026_04",
+        "date": "2026-11-04",
+        "updated": "2026-12-02",
+        "home_page": "https://www.uniprot.org",
+    }
+
+
+def test_a_domain_without_release_facts_has_no_release() -> None:
+    data = {"domains": [{"id": "pdbe", "name": "PDBe"}]}
+
+    assert Catalogue.from_ebi_response(data).get("pdbe").release is None
+
+
+def test_release_dates_in_another_form_are_left_out() -> None:
+    infos = [
+        {"name": "Release version", "value": "1.0"},
+        {"name": "Release date", "value": "4 November 2026"},
+        {"name": "Last modification date", "value": "Thu Sep 10 14:27:00 BST 2026"},
+    ]
+    data = {"domains": [{"id": "dgva", "name": "DGVa", "indexInfos": infos}]}
+
+    release = Catalogue.from_ebi_response(data).get("dgva").release
+
+    assert (release.version, release.date, release.updated) == (
+        "1.0",
+        None,
+        "2026-09-10",
+    )

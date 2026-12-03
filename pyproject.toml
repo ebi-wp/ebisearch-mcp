@@ -4,6 +4,8 @@ name = "ebisearch-mcp"
 version = "0.0.0"
 description = "MCP server giving AI agents access to EBI Search"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 authors = [
     { name = "Winifred Esomonu", email = "esomonu@ebi.ac.uk" }
 ]

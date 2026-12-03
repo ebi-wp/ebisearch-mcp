@@ -29,6 +29,7 @@ import tempfile
 import time
 import urllib.request
 from datetime import UTC, datetime
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
@@ -39,6 +40,7 @@ from ebisearch_mcp.tools import (
     cross_references,
     get_entries,
     global_search,
+    instructions,
     multi_search,
 )
 
@@ -72,6 +74,8 @@ _EBI_UNAVAILABLE = (
 # the AI. An answer can also come back "partial" (EBI Search failed for part of
 # it) or "empty" (nothing found).
 TOOL_CHECKS: list[tuple[str, dict[str, Any], str]] = [
+    (instructions.TOOL_NAME, {"domain": "uniprot"}, "answer"),
+    (instructions.TOOL_NAME, {"domain": "not_a_domain"}, "error"),
     (global_search.TOOL_NAME, {"query": "green fluorescent protein"}, "answer"),
     (global_search.TOOL_NAME, {"query": ""}, "error"),
     (
@@ -121,6 +125,15 @@ def main() -> int:
             exit_code = _run_conformance(url, raw, not_applicable)
             summary = _summarise(raw, url, server_version, server_code, not_applicable)
         tools_listed, summary["tool_checks"] = asyncio.run(_check_tools(url))
+        # WG guidelines §3.5: record versions and conditions; say what is not.
+        summary["conditions"] = {
+            "server_protocol_versions": _protocol_versions(url),
+            "tool_checks_client": f"the mcp library {version('mcp')}",
+            "tool_checks_data": "the real EBI Search, at run_at",
+        }
+        summary["unavailable"] = {
+            "official_test_protocol_version": "not recorded by the official test",
+        }
     finally:
         if server is not None:
             server.terminate()
@@ -211,6 +224,37 @@ def _run_conformance(url: str, output_dir: Path, not_applicable: set[str]) -> in
         str(output_dir),
     ]
     return subprocess.run(command, check=False).returncode
+
+
+def _protocol_versions(url: str) -> list[str] | None:
+    """The MCP versions the server says it supports (server/discover), or None
+    if it does not answer that request."""
+    body = {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "server/discover",
+        "params": {
+            "_meta": {
+                "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                "io.modelcontextprotocol/clientCapabilities": {},
+            }
+        },
+    }
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(body).encode(),
+        headers={
+            "Content-Type": "application/json",
+            "Accept": "application/json, text/event-stream",
+            "MCP-Protocol-Version": "2026-07-28",
+            "Mcp-Method": "server/discover",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            return json.load(response)["result"]["supportedVersions"]
+    except OSError, ValueError, KeyError:
+        return None
 
 
 async def _check_tools(url: str) -> tuple[set[str], list[dict[str, Any]]]:

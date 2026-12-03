@@ -1,4 +1,4 @@
-"""Tests for the ebisearch_get_cross_references tool, as an AI client sees it."""
+"""Tests for the ebi_ebisearch_get_cross_references tool, as an AI client sees it."""
 
 import logging
 from collections.abc import Callable
@@ -50,6 +50,14 @@ async def test_returns_linked_domains_then_linked_entries(fake_ebi: FakeEBI) -> 
     assert target["linked_entries"][0]["url"] == (
         "https://www.ebi.ac.uk/ebisearch/search?query=P38398&db=uniprot"
     )
+
+
+async def test_a_prefixed_id_finds_the_same_links(fake_ebi: FakeEBI) -> None:
+    result = await call(fake_ebi, {"domain": "uniprot", "ids": ["uniprot:P38398"]})
+
+    [links] = result.structured_content["results"]
+    assert links["id"] == "P38398"
+    assert result.structured_content["not_found"] == []
 
 
 async def test_with_no_links_entries_mentioning_the_id_are_returned(

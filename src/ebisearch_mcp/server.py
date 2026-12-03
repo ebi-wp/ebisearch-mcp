@@ -9,9 +9,14 @@ import html
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Any
 
 from mcp.server import MCPServer
+from mcp.server.mcpserver.context import Context
+from mcp.server.mcpserver.exceptions import ToolError, UnexpectedToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import CallToolResult, InputRequiredResult
+from pydantic import ValidationError
 from starlette.applications import Starlette
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse
@@ -19,9 +24,17 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from ebisearch_mcp.client import EBISearchClient
 from ebisearch_mcp.config import Settings
+from ebisearch_mcp.exceptions import (
+    EBISearchError,
+    InvalidArgumentsError,
+    RateLimitedError,
+    UnknownToolError,
+)
 from ebisearch_mcp.models.source import EBI_SEARCH_URL, EBI_TERMS_OF_USE_URL
-from ebisearch_mcp.observability import VERSION
+from ebisearch_mcp.observability import VERSION, log_tool_call
+from ebisearch_mcp.rate_limit import RateLimiter, caller_address
 from ebisearch_mcp.tools import register_tools
+from ebisearch_mcp.tools.errors import tool_error
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +51,26 @@ misspelt, unusual or meaningless: it may be a name or ID you do not know, and
 only EBI Search can tell whether it exists. Ask what the user meant only after
 searching.
 
-Typical use: ebisearch_global_search to see which domains have results,
-then ebisearch_multi_search on the domains relevant to the question, then
-ebisearch_get_entries for the full text of the entries needed to answer.
-Choose domains from ebisearch_global_search's results, not from prior
+Typical use: ebi_ebisearch_global_search to see which domains have results,
+then ebi_ebisearch_multi_search on the domains relevant to the question, then
+ebi_ebisearch_get_entries for the full text of the entries needed to answer.
+Choose domains from ebi_ebisearch_global_search's results, not from prior
 knowledge. To find entries related to one you have (e.g. a protein's domains
-or structures), use ebisearch_get_cross_references."""
+or structures), use ebi_ebisearch_get_cross_references. For the full guide, and a
+domain's search fields, call ebi_ebisearch_get_instructions."""
+
+
+def instructions(settings: Settings) -> str:
+    """INSTRUCTIONS, plus the rate limit (guidelines §9.3: document limits in
+    tool descriptions and server instructions)."""
+    if not settings.rate_limit_per_minute:
+        return INSTRUCTIONS
+    return (
+        f"{INSTRUCTIONS}\n\nEach caller may make at most "
+        f"{settings.rate_limit_per_minute} tool calls a minute; above that, a call "
+        "is refused with the number of seconds to wait. Each tool's description "
+        "ends with its other limits."
+    )
 
 
 # What a person sees on opening the MCP address in a browser, instead of the
@@ -174,6 +201,84 @@ class StopWhenCallerLeaves:
             watcher.cancel()
 
 
+class EBISearchMCPServer(MCPServer):
+    """The MCP library's server, with a limit on each caller's tool calls per
+    minute (see rate_limit.py), and clearer errors for calls that never reach a
+    tool: too many calls, wrong arguments, an unknown tool, or a crash.
+
+    The library answers these with its own text (e.g. a pydantic error with a
+    web link) and no code. Here they get a short message, a cause and a code,
+    like every other failure (see tools/errors.py), and a log line.
+    """
+
+    rate_limiter: RateLimiter | None = None
+
+    async def call_tool(
+        self,
+        name: str,
+        arguments: dict[str, Any],
+        context: Context[Any, Any] | None = None,
+    ) -> CallToolResult | InputRequiredResult:
+        problem: EBISearchError
+        if (wait := self._rate_limit_wait(context)) is not None:
+            limit = self.rate_limiter.per_minute if self.rate_limiter else 0
+            problem = RateLimitedError(
+                f"Too many calls from your address: at most {limit} tool calls a "
+                "minute.",
+                retry_after=wait,
+            )
+        else:
+            try:
+                return await super().call_tool(name, arguments, context)
+            except UnexpectedToolError:
+                logger.exception("tool %r crashed", name)
+                problem = EBISearchError(
+                    f"Something went wrong in {name} on the server."
+                )
+            except ToolError as exc:
+                if isinstance(exc.__cause__, ValidationError):
+                    problem = InvalidArgumentsError(
+                        invalid_arguments_message(name, exc.__cause__)
+                    )
+                elif name not in {tool.name for tool in await self.list_tools()}:
+                    tools = ", ".join(tool.name for tool in await self.list_tools())
+                    problem = UnknownToolError(
+                        f"There is no tool called {name}. The tools are: {tools}."
+                    )
+                else:
+                    raise
+        # One log line, like any tool call. The arguments are added here, not
+        # as keywords, as the caller may have sent any names.
+        with log_tool_call(name) as details:
+            details["arguments"] = arguments
+            return tool_error(problem, details)
+
+    def _rate_limit_wait(self, context: Context[Any, Any] | None) -> float | None:
+        """Count this call against its caller's limit: None if it may go ahead,
+        else the seconds to wait. Calls not over HTTP (stdio) are not limited."""
+        if self.rate_limiter is None or context is None:
+            return None
+        try:
+            request = context.request_context.request
+        except ValueError:  # no request in progress, e.g. a direct call
+            return None
+        return self.rate_limiter.wait_for(caller_address(request))
+
+
+def invalid_arguments_message(tool: str, error: ValidationError) -> str:
+    """What was wrong with each argument, naming it but not the library."""
+    problems = []
+    for item in error.errors():
+        field = ".".join(str(part) for part in item["loc"])
+        if item["type"] == "missing":
+            problems.append(f"`{field}` is required")
+        elif item["type"] == "extra_forbidden":
+            problems.append(f"`{field}` is not an argument of this tool")
+        else:
+            problems.append(f"`{field}`: {item['msg']}")
+    return f"Wrong arguments for {tool}: {'; '.join(problems)}."
+
+
 def create_server(
     settings: Settings, client: EBISearchClient | None = None
 ) -> MCPServer:
@@ -194,10 +299,10 @@ def create_server(
             shared_client.start_loading_catalogue()
             yield shared_client
 
-    server = MCPServer(
+    server = EBISearchMCPServer(
         SERVER_NAME,
         version=VERSION,
-        instructions=INSTRUCTIONS,
+        instructions=instructions(settings),
         log_level=settings.log_level,
         lifespan=lifespan,
     )
@@ -206,11 +311,22 @@ def create_server(
         f"{settings.mcp_path}/health", methods=["GET"], include_in_schema=False
     )
     async def health(request: Request) -> JSONResponse:
-        """Tell Kubernetes the server is up."""
+        """Tell Kubernetes the server is up, and callers which address the rate
+        limit counts them as (to find a test machine's address for
+        RATE_LIMIT_EXEMPT: docs/rate-limits.md). Only the caller's own address
+        is shown, and it is not logged."""
         return JSONResponse(
-            {"status": "ok", "version": VERSION, "environment": settings.environment}
+            {
+                "status": "ok",
+                "version": VERSION,
+                "environment": settings.environment,
+                "your_address": caller_address(request),
+            }
         )
 
+    server.rate_limiter = RateLimiter(
+        settings.rate_limit_per_minute, settings.rate_limit_exempt
+    )
     register_tools(server, settings)
     remove_unused_features(server)
     return server

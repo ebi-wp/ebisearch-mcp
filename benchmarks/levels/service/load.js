@@ -57,7 +57,7 @@ import exec from "k6/execution";
 import http from "k6/http";
 import { Counter, Rate, Trend } from "k6/metrics";
 
-import { callTool, PARTS, roundAll } from "./mcp.js";
+import { CONDITIONS, callTool, PARTS, roundAll, serviceImpact, UNAVAILABLE } from "./mcp.js";
 
 const URL = __ENV.URL || "https://wwwdev.ebi.ac.uk/ebisearch/mcp";
 if (URL.startsWith("https://www.ebi.ac.uk") && __ENV.ALLOW_PROD !== "1") {
@@ -146,6 +146,8 @@ const failedOurs = new Rate("failed_ours");
 const failedNoReply = new Rate("failed_no_reply");
 // Turned away at once by our server because too many were waiting.
 const busy = new Rate("busy");
+// Refused by a rate limit (see mcp.js): not a failure of our tools.
+const rateLimited = new Rate("rate_limited");
 // Global searches answered without hit counts: the server lists every domain
 // instead (a success to the AI, so not counted above). Either it was busy
 // (the search waited MAX_QUEUE_WAIT_SECONDS for its turn and was not sent) or
@@ -215,7 +217,7 @@ function currentStep() {
 // Calls one tool and records its time, split into parts. Returns its answer.
 function record(tool, args) {
   const tags = TEST === "stress" ? { step: String(currentStep()) } : {};
-  const { times: parts, failed, answer } = callTool(URL, `ebisearch_${tool}`, args);
+  const { times: parts, failed, answer } = callTool(URL, `ebi_ebisearch_${tool}`, args);
   for (const [part, ms] of Object.entries(parts)) {
     if (ms === null) continue;
     times[`${tool}_${part}`].add(ms);
@@ -225,7 +227,8 @@ function record(tool, args) {
   failedOurs.add(failed === "ours", tags);
   failedNoReply.add(failed === "no_reply", tags);
   busy.add(failed === "busy", tags);
-  if (failed && failed !== "busy") failedRequests.add(1);
+  rateLimited.add(failed === "rate_limited", tags);
+  if (failed && failed !== "busy" && failed !== "rate_limited") failedRequests.add(1);
   return answer;
 }
 
@@ -281,6 +284,11 @@ export function handleSummary(data) {
     failed_ours: count(data, "failed_ours", "passes"),
     failed_no_reply: count(data, "failed_no_reply", "passes"),
     busy: count(data, "busy", "passes"),
+    rate_limited: count(data, "rate_limited", "passes"),
+    // WG guidelines §3.5: service impact, run conditions, and what is not measured.
+    service_impact: serviceImpact(data),
+    conditions: { ...CONDITIONS, cache: "not controlled: searches repeat at random, so some are answered from the server's memory" },
+    unavailable: UNAVAILABLE,
     // Global searches answered with every domain but no hit counts (see above).
     global_search_no_counts: {
       busy: count(data, "no_counts_busy", "passes"),
@@ -337,7 +345,9 @@ function report(result) {
     `  ${result.answers} answers, ${result.requests} requests (${result.requests_per_second} a second), ` +
       `${result.answers_not_started} answers not started in time`,
     `  failed: ${result.failed_ebi_search} because of EBI Search, ${result.failed_ours} because of us, ` +
-      `${result.failed_no_reply} no reply; ${result.busy} turned away as busy`,
+      `${result.failed_no_reply} no reply; ${result.busy} turned away as busy; ` +
+      `${result.rate_limited} refused by a rate limit`,
+    `  reached EBI Search: ${result.service_impact.requests_reaching_ebi_search} requests`,
     `  global searches without counts: ${result.global_search_no_counts.busy} because our server was busy, ` +
       `${result.global_search_no_counts.ebi_search} because EBI Search could not count ` +
       `(out of ${result.global_search_no_counts.out_of})`,

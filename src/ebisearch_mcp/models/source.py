@@ -7,7 +7,7 @@ compared later.
 """
 
 from datetime import UTC, datetime
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field
 
@@ -16,6 +16,20 @@ from ebisearch_mcp.observability import VERSION, call_timing
 EBI_SEARCH_NAME = "EBI Search"
 EBI_SEARCH_URL = "https://www.ebi.ac.uk/ebisearch/"
 EBI_TERMS_OF_USE_URL = "https://www.ebi.ac.uk/about/terms-of-use/"
+# The publication EBI Search asks to be cited ("How to cite", on its About page).
+EBI_SEARCH_CITATION = (
+    "Pearce M, Basutkar P, Neto RCJ, Subramoniam VV, Neis K, Tutis I, Hermjakob H. "
+    "(2025) EBI Search: providing discovery tools for biological metadata in 2025. "
+    "Nucleic Acids Research. doi:10.1093/nar/gkaf359"
+)
+
+# Whether an answer is complete (guidelines §5.2). Calls where nothing worked
+# are errors instead, never an answer (see docs/outcomes.md).
+Status = Literal["ok", "partial"]
+STATUS_DESCRIPTION = (
+    "'ok' when everything asked for is answered; 'partial' when part is missing "
+    "from this answer: {missing}. Read those before answering."
+)
 
 
 class Timing(BaseModel):
@@ -33,6 +47,24 @@ class Timing(BaseModel):
     )
 
 
+class DomainRelease(BaseModel):
+    """Which version of a database's data EBI Search searched, as EBI Search
+    publishes it for that database (guidelines §5.3: provenance)."""
+
+    version: str | None = Field(
+        description="The database's release in EBI Search, e.g. '2026_04'; null "
+        "when EBI Search gives none."
+    )
+    date: str | None = Field(description="Date of that release (YYYY-MM-DD).")
+    updated: str | None = Field(
+        description="When EBI Search last updated this database's data (YYYY-MM-DD)."
+    )
+    home_page: str | None = Field(
+        description="The database's own website, which gives its licence and how "
+        "to cite it."
+    )
+
+
 class Source(BaseModel):
     """The service the data came from, and when."""
 
@@ -41,6 +73,10 @@ class Source(BaseModel):
     terms_of_use: str = Field(
         description="The rules for using the data, including how to credit it. "
         "Some databases have their own licence as well, which takes precedence."
+    )
+    cite: str = Field(
+        description="The publication to cite for EBI Search. Each database also "
+        "asks to be cited in its own way: see its `release.home_page`."
     )
     retrieved_at: str = Field(
         description="When the data was fetched from it (UTC). Answers are kept "
@@ -60,17 +96,21 @@ class Source(BaseModel):
             name=EBI_SEARCH_NAME,
             url=EBI_SEARCH_URL,
             terms_of_use=EBI_TERMS_OF_USE_URL,
+            cite=EBI_SEARCH_CITATION,
             retrieved_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
             server_version=VERSION,
         )
 
 
 def with_timing[Result: BaseModel](result: Result) -> Result:
-    """A copy of a tool's result with the timing of the tool call in progress.
+    """A copy of a tool's result with the timing of the tool call in progress,
+    and its status worked out from what it now contains.
 
-    A copy, because results are cached and shared between calls.
+    A copy, because results are cached and shared between calls. The status is
+    set here, last, as results are still added to after they are built.
     """
     source = result.source.model_copy(  # type: ignore[attr-defined]
         update={"timing": Timing(**call_timing()._asdict())}
     )
-    return result.model_copy(update={"source": source})
+    status: Status = "partial" if result.is_partial() else "ok"  # type: ignore[attr-defined]
+    return result.model_copy(update={"source": source, "status": status})

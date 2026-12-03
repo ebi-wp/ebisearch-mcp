@@ -6,7 +6,7 @@ import pytest
 from dashboard_factories import QUESTIONS, agent, conformance, load, result_file, speed
 
 from benchmarks.dashboard.results import check_all
-from benchmarks.dashboard.summary import Dashboard, summarise
+from benchmarks.dashboard.summary import Dashboard, summarise, tool_name
 
 
 def build(*files, questions: str | None = QUESTIONS) -> Dashboard:
@@ -148,3 +148,13 @@ def test_an_empty_dashboard_still_builds() -> None:
 
     assert dashboard.conformance == [] and dashboard.agent == []
     assert dashboard.speed == {}
+
+
+@pytest.mark.parametrize(
+    "tool",
+    ["ebi_ebisearch_multi_search", "ebisearch_multi_search"],
+)
+def test_tools_are_named_as_people_say_them_by_new_and_old_names(tool: str) -> None:
+    # The tools were renamed to ebi_ebisearch_... in December 2026; saved
+    # results keep the names they had.
+    assert tool_name(tool) == "multi search"

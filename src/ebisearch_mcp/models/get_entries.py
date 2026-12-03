@@ -18,7 +18,12 @@ from ebisearch_mcp.models.entries import (
     cite_note,
     describe_fields,
 )
-from ebisearch_mcp.models.source import Source
+from ebisearch_mcp.models.source import (
+    STATUS_DESCRIPTION,
+    DomainRelease,
+    Source,
+    Status,
+)
 
 CONTINUED_NOTE = (
     "Some text is not shown yet (see fields_continued). To answer from the whole "
@@ -55,6 +60,12 @@ class GetEntriesResult(BaseModel):
     """Whole entries from one EBI Search domain."""
 
     # First, so the AI reads it first.
+    status: Status = Field(
+        default="ok",
+        description=STATUS_DESCRIPTION.format(
+            missing="IDs in `not_found`, entries in `not_included`"
+        ),
+    )
     cite: str | None = Field(
         default=None,
         description="How to cite the entries in this answer, with an example. "
@@ -62,6 +73,12 @@ class GetEntriesResult(BaseModel):
     )
     domain: str = Field(description="Domain ID, e.g. 'uniprot'.")
     domain_name: str | None = Field(description="Readable name, e.g. 'UniProtKB'.")
+    release: DomainRelease | None = Field(
+        default=None,
+        description="Which release of this domain's data was searched, its date, and "
+        "the database's home page (for its licence and citation); null when EBI "
+        "Search gives none.",
+    )
     field_descriptions: dict[str, str] = Field(
         description="What each field in these entries means, as described by "
         "EBI Search."
@@ -80,6 +97,10 @@ class GetEntriesResult(BaseModel):
         default_factory=Source.now,
         description="Where this answer came from, and when.",
     )
+
+    def is_partial(self) -> bool:
+        """Whether some IDs were not found or left out (see `status`)."""
+        return bool(self.not_found or self.not_included)
 
 
 def entries_result_from_ebi(
