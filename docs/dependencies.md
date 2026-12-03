@@ -1,8 +1,9 @@
 # What the server depends on, and how EBI Search is protected
 
 The EMBL-EBI MCP guidelines ask each server to document the shared services it
-depends on and who is responsible for each (§9.5), and to protect the API underneath
-it, not only the MCP server (§9.3). This page does both for the ebi-search server.
+depends on and who is responsible for each (§9.5), to protect the API underneath
+it, not only the MCP server (§9.3), and to require login for some kinds of operation
+(§9.2). This page covers all three for the ebi-search server.
 Owners marked *to confirm* are taken from names (GitLab groups, cluster names), not
 yet confirmed with the people who run them.
 
@@ -92,3 +93,31 @@ would share one limit. This server already limits its own callers.
 
 If such a limit is added, this server already handles it: a "too many requests"
 answer from EBI Search is passed on with its wait time (`ebi_search_rate_limited`).
+
+## Why callers do not log in
+
+The guidelines (§9.2) require login, and records of each attempt, only for
+operations that *"change data or other state, access controlled, embargoed,
+personal or otherwise sensitive data, or consume significant computing resources
+or incur significant financial costs"*. They add: *"Public, read-only operations
+outside these categories MAY remain available without authentication where
+effective rate limiting and abuse controls are in place."*
+
+None of this server's operations is in those categories:
+
+- **Every tool only reads** public data that EBI Search already serves to anyone;
+  nothing is changed or stored for the caller.
+- **No controlled, embargoed, personal or sensitive data** is reachable: only what
+  EBI Search makes public.
+- **No financial cost** to the caller or to EMBL-EBI beyond running the service.
+- **No significant computing**, in the EBI Search team's judgement: each tool call
+  is one or a few ordinary EBI Search queries, the same as a person using the EBI
+  Search website. The heaviest, a global search, is capped (at most 3 at once per
+  copy of the server, and its answers are kept for 6 hours), and every caller is
+  limited to 30 calls a minute (see "Calls through this server", above).
+
+So the server stays open without login, with the rate limit and abuse controls
+above, and no login or accounting records are kept. If the working group defines
+"significant computing resources" (an open question in the guidelines, §11) in a
+way that includes these calls, this will be revisited.
+
