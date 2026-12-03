@@ -71,7 +71,10 @@ def build_entry(
     return Entry(
         domain=domain,
         id=entry_id,
-        curie=curie(domain, entry_id),
+        # The ID as shown (acc) usually fits the prefix; where it does not,
+        # EBI Search's plain ID may: IntEnz shows "EC 1.1.1.1" for 1.1.1.1,
+        # Rhea "RHEA:10000" for 10000.
+        curie=curie(domain, entry_id) or curie(domain, entry.id),
         fields=fields,
         fields_shortened=shortened,
         url=entry_url(domain, entry_id),

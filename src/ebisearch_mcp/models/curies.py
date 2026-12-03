@@ -4,23 +4,22 @@ A CURIE names the database inside the ID, so it cannot be confused with the
 same ID in another database, and https://identifiers.org/<curie> opens it.
 
 Only domains whose IDs were checked against real EBI Search entries are
-listed. An ID is given a CURIE only when it matches the prefix's pattern from
-identifiers.org, so an unexpected ID never gets a wrong one. Not listed yet:
-Europe PMC, whose IDs are PubMed IDs only for some articles; Reactome, whose
-EBI Search IDs are not Reactome's own; PaxDb and IMGT/HLA, whose IDs fit a
-prefix that means something else (a protein, not a dataset; an allele name,
-not an accession); and domains whose IDs fit no prefix, e.g. PRIDE and IntEnz.
+listed (all 187 domains were checked on 2026-12-03). An ID is given a CURIE only
+when it matches the prefix's pattern from identifiers.org, so an unexpected ID
+never gets a wrong one. Why the other domains have none: docs/identifiers.md.
 """
 
 import re
 
 # EBI Search domain -> identifiers.org prefix and the pattern its IDs match.
-# Copied from the identifiers.org registry on 2026-11-10 and 2026-11-16.
+# Copied from the identifiers.org registry on 2026-11-10, 2026-11-16 and
+# 2026-12-03.
 _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
     domain: (prefix, re.compile(pattern))
     for domain, prefix, pattern in [
         ("atlas-experiments", "gxa.expt", r"^[AEP]-\w{4}-\d+$"),
         ("atlas-genes", "gxa.gene", r"^\w+$"),
+        ("bioimages", "biostudies", r"^S-[A-Z]{4}[\-\_A-Z\d]+$"),
         ("biomodels", "biomodels.db", r"^((BIOMD|MODEL)\d{10})|(BMID\d{12})$"),
         ("biosamples", "biosample", r"^SAM[NED](\w)?\d+$"),
         ("biosamples-covid19", "biosample", r"^SAM[NED](\w)?\d+$"),
@@ -30,6 +29,8 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
         ("biotools", "biotools", r"^[-A-Za-z0-9\_]*$"),
         ("cellosaurus", "cellosaurus", r"^CVCL_[A-Z0-9]{4}(\.txt)?$"),
         ("chebi", "chebi", r"^CHEBI:\d+$"),
+        ("chembl-assay", "chembl", r"^CHEMBL\d+$"),
+        ("chembl-document", "chembl", r"^CHEMBL\d+$"),
         ("chembl-molecule", "chembl.compound", r"^CHEMBL\d+$"),
         ("chembl-target", "chembl.target", r"^CHEMBL\d+$"),
         (
@@ -40,7 +41,28 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
         ),
         ("complex-portal", "complexportal", r"^CPX-[0-9]+$"),
         ("dbgap", "dbgap", r"^phs[0-9]{6}(.v\d+.p\d+)?$"),
+        ("earlycause-molecular-sequences", "bioproject", r"^PRJ[DEN][A-Z]\d+$"),
         ("efo", "efo", r"^\d{7}$"),
+        ("ega", "ega.dataset", r"^EGAD\d{11}$"),
+        ("ega-bycovid", "ega.dataset", r"^EGAD\d{11}$"),
+        (
+            "embl-covid19",
+            "insdc",
+            r"^([A-Z]\d{5}|[A-Z]{2}\d{6}|[A-Z]{4,6}\d{8,10}|[A-J][A-Z]{2}\d{5})"
+            r"(\.\d+)?$",
+        ),
+        (
+            "embl-pathogen",
+            "insdc",
+            r"^([A-Z]\d{5}|[A-Z]{2}\d{6}|[A-Z]{4,6}\d{8,10}|[A-J][A-Z]{2}\d{5})"
+            r"(\.\d+)?$",
+        ),
+        (
+            "emblcon",
+            "insdc",
+            r"^([A-Z]\d{5}|[A-Z]{2}\d{6}|[A-Z]{4,6}\d{8,10}|[A-J][A-Z]{2}\d{5})"
+            r"(\.\d+)?$",
+        ),
         (
             "emblstandard",
             "insdc",
@@ -55,20 +77,31 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
             r"^((ENS[FPTG]\d{11}(\.\d+)?)|(FB\w{2}\d{7})|(Y[A-Z]{2}\d{3}[a-zA-Z](\-[A-Z])?)"
             r"|([A-Z_a-z0-9]+(\.)?(t)?(\d+)?([a-z])?))$",
         ),
+        ("eva", "bioproject", r"^PRJ[DEN][A-Z]\d+$"),
         ("eva_studies", "bioproject", r"^PRJ[DEN][A-Z]\d+$"),
         ("genome_assembly", "insdc.gca", r"^GCA_[0-9]{9}(\.[0-9]+)?$"),
         ("geo", "geo", r"^G(PL|SM|SE|DS)\d+$"),
         ("geo_datasets", "geo", r"^G(PL|SM|SE|DS)\d+$"),
+        ("gnps", "massive", r"^MSV\d+$"),
         ("go", "go", r"^GO:\d{7}$"),
         ("gpcrdb", "gpcrdb", r"^\w+$"),
         ("gpmdb", "gpmdb", r"^GPM\d+$"),
+        ("gwas_catalog", "gcst", r"^GCST\d{6}\d*$"),
         ("hgnc", "hgnc", r"^((HGNC|hgnc):)?\d{1,5}$"),
+        ("hpa-covid19", "hpa", r"^ENSG\d{11}$"),
+        (
+            "intenz",
+            "ec-code",
+            r"^\d+\.-\.-\.-|\d+\.\d+\.-\.-|\d+\.\d+\.\d+\.-|\d+\.\d+\.\d+\.(n)?\d+$",
+        ),
         ("interpro7_active-site", "interpro", r"^IPR\d{6}$"),
         ("interpro7_binding-site", "interpro", r"^IPR\d{6}$"),
         ("interpro7_conserved-site", "interpro", r"^IPR\d{6}$"),
         ("interpro7_domain", "interpro", r"^IPR\d{6}$"),
         ("interpro7_ptm", "interpro", r"^IPR\d{6}$"),
         ("interpro7_repeat", "interpro", r"^IPR\d{6}$"),
+        ("iprox", "px", r"^(R)?PXD\d{6}$"),
+        ("jpost", "px", r"^(R)?PXD\d{6}$"),
         ("lincs", "lincs.data", r"^[EL]D[SG]-\d+$"),
         ("lrg", "lrg", r"^LRG_\d+$"),
         ("massive", "massive", r"^MSV\d+$"),
@@ -77,21 +110,40 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
         ("mesh", "mesh", r"^(C|D|M)\d{6,9}$"),
         ("metabolights", "metabolights", r"^MTBL[CS]\d+$"),
         ("metabolights_dataset", "metabolights", r"^MTBL[CS]\d+$"),
+        ("metabolomics_workbench", "mw.study", r"^ST[0-9]{6}$"),
         ("metagenomics_projects", "mgnify.proj", r"^[A-Z]+[0-9]+$"),
         ("omim", "mim", r"^[*#+%^]?\d{6}$"),
+        ("panorama", "px", r"^(R)?PXD\d{6}$"),
         ("pdbe", "pdb", r"^[0-9][A-Za-z0-9]{3}$"),
         ("pdbechem", "pdb-ccd", r"^(\w{5}|\w{1,3})$"),
         ("pfam_entries", "pfam", r"^PF\d{5}$"),
+        ("pride", "pride.project", r"^P(X|R|A)D\d{6}$"),
         ("project", "bioproject", r"^PRJ[DEN][A-Z]\d+$"),
         ("rfam", "rfam", r"^RF\d{5}$"),
         ("rhea", "rhea", r"^\d{5}$"),
         ("rnacentral", "rnacentral", r"^URS[0-9A-F]{10}(\_\d+)?$"),
         ("sc-experiments", "gxa.expt", r"^[AEP]-\w{4}-\d+$"),
         ("sra-analysis", "insdc.sra", r"^[SED]R[APRSXZ]\d+$"),
+        ("sra-analysis-covid19", "insdc.sra", r"^[SED]R[APRSXZ]\d+$"),
+        ("sra-analysis-mpox", "insdc.sra", r"^[SED]R[APRSXZ]\d+$"),
         ("sra-experiment", "insdc.sra", r"^[SED]R[APRSXZ]\d+$"),
         ("sra-run", "insdc.sra", r"^[SED]R[APRSXZ]\d+$"),
+        ("sra-sample", "biosample", r"^SAM[NED](\w)?\d+$"),
         ("sra-study", "insdc.sra", r"^[SED]R[APRSXZ]\d+$"),
+        ("sra-submission", "insdc.sra", r"^[SED]R[APRSXZ]\d+$"),
         ("taxonomy", "taxonomy", r"^\d+$"),
+        (
+            "tls_masters",
+            "insdc",
+            r"^([A-Z]\d{5}|[A-Z]{2}\d{6}|[A-Z]{4,6}\d{8,10}|[A-J][A-Z]{2}\d{5})"
+            r"(\.\d+)?$",
+        ),
+        (
+            "tsa_masters",
+            "insdc",
+            r"^([A-Z]\d{5}|[A-Z]{2}\d{6}|[A-Z]{4,6}\d{8,10}|[A-J][A-Z]{2}\d{5})"
+            r"(\.\d+)?$",
+        ),
         ("uniparc", "uniparc", r"^UPI[A-F0-9]{10}$"),
         (
             "uniprot",
@@ -124,6 +176,12 @@ _PREFIXES: dict[str, tuple[str, re.Pattern[str]]] = {
             "uniref",
             r"^UniRef(100|90|50)_([OPQ][0-9][A-Z0-9]{3}[0-9]|"
             r"[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2}|UPI[A-F0-9]{10})$",
+        ),
+        (
+            "wgs_masters",
+            "insdc",
+            r"^([A-Z]\d{5}|[A-Z]{2}\d{6}|[A-Z]{4,6}\d{8,10}|[A-J][A-Z]{2}\d{5})"
+            r"(\.\d+)?$",
         ),
     ]
 }

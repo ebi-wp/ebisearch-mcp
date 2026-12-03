@@ -25,6 +25,21 @@ from ebisearch_mcp.models.get_entries import entries_result_from_ebi
         ("biostudies-arrayexpress", "E-MTAB-1898", "arrayexpress:E-MTAB-1898"),
         ("uniref50", "UniRef50_Q08209", "uniref:UniRef50_Q08209"),
         ("merops_id", "A01.001", "merops:A01.001"),
+        # Added on 2026-12-03, after checking every domain's real IDs.
+        ("pride", "PXD077433", "pride.project:PXD077433"),
+        ("jpost", "PXD041499", "px:PXD041499"),
+        ("intenz", "1.1.1.1", "ec-code:1.1.1.1"),
+        ("ega", "EGAD00001003698", "ega.dataset:EGAD00001003698"),
+        ("gwas_catalog", "GCST90238578", "gcst:GCST90238578"),
+        ("sra-sample", "SAMEA5467137", "biosample:SAMEA5467137"),
+        ("sra-submission", "ERA28320257", "insdc.sra:ERA28320257"),
+        ("metabolomics_workbench", "ST001633", "mw.study:ST001633"),
+        ("gnps", "MSV000078812", "massive:MSV000078812"),
+        ("chembl-document", "CHEMBL1121978", "chembl:CHEMBL1121978"),
+        ("hpa-covid19", "ENSG00000005007", "hpa:ENSG00000005007"),
+        ("bioimages", "S-BIAD465", "biostudies:S-BIAD465"),
+        ("eva", "PRJEB6930", "bioproject:PRJEB6930"),
+        ("wgs_masters", "CDEVXG010000000.1", "insdc:CDEVXG010000000.1"),
     ],
 )
 def test_ids_get_their_identifiers_org_prefix(
@@ -50,6 +65,9 @@ def test_an_id_that_already_has_its_prefix_keeps_it_once(
         # Their IDs fit a prefix that means something else.
         ("paxdb", "723550849"),
         ("imgt-hla", "HLA00036"),
+        # No prefix fits.
+        ("alphafold", "AF-V6M9D6-F1"),
+        ("coding_wgs_1", "MBG7273021"),
     ],
 )
 def test_a_domain_without_a_prefix_gets_no_curie(domain: str, entry_id: str) -> None:
@@ -66,6 +84,23 @@ def test_entries_carry_their_curie() -> None:
 
     assert entry.id == "P42212"
     assert entry.curie == "uniprot:P42212"
+
+
+@pytest.mark.parametrize(
+    ("domain", "acc", "entry_id", "expected"),
+    [
+        ("intenz", "EC 1.1.1.1", "1.1.1.1", "ec-code:1.1.1.1"),
+        ("rhea", "RHEA:10000", "10000", "rhea:10000"),
+    ],
+)
+def test_when_the_shown_id_does_not_fit_the_plain_id_gives_the_curie(
+    domain: str, acc: str, entry_id: str, expected: str
+) -> None:
+    entry = build_entry(domain, EBIEntry(id=entry_id, acc=acc))
+
+    # The entry is still shown as the database shows it.
+    assert entry.id == acc
+    assert entry.curie == expected
 
 
 def test_whole_entries_carry_their_curie() -> None:

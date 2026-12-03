@@ -14,6 +14,22 @@ benchmarks, CI and deployment are listed too, for the team.
 ## Unreleased
 
 ### Added
+- Prefixed IDs (CURIEs) for 26 more EBI Search domains, 90 in all, e.g.
+  `pride.project:PXD077433` (PRIDE), `ec-code:1.1.1.1` (IntEnz),
+  `ega.dataset:EGAD00001003698` (EGA), `gcst:GCST90238578` (GWAS Catalog) and
+  `px:PXD041499` (jPOST, iProX, PanoramaPublic). All 187 domains were checked
+  against identifiers.org with real IDs; docs/identifiers.md says why each other
+  domain has none (WG guidelines §10.1). An ID that does not fit its prefix still
+  gets no CURIE.
+
+### Fixed
+- Rhea entries get their CURIE (e.g. `rhea:10000`). They never had one: EBI
+  Search shows them as `RHEA:10000`, which the prefix's pattern does not accept,
+  so the plain ID is now tried as well.
+
+## 0.29.1 — 2026-12-03
+
+### Added
 - The code is public on GitHub, https://github.com/ebi-wp/ebisearch-mcp, a
   read-only mirror of GitLab updated after every merge (WG guidelines checklist:
   public repository, published on GitHub). The README, CONTRIBUTING.md and
