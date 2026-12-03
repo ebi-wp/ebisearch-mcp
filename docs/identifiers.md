@@ -56,8 +56,8 @@ the table below has `curie: null`, for one of these reasons:
 
 - **No prefix fits:** identifiers.org has no prefix for the database's IDs, e.g.
   AlphaFold DB (`AF-V6M9D6-F1`), IPD-KIR (`KIR00001`), IPD-MHC (`NHP00001`) and
-  CancerModels.org (`SIDM00995_CMP`); nor has Bioregistry. These are to be reported
-  to identifiers.org as gaps (WG guidelines §10.1).
+  CancerModels.org (`SIDM00995_CMP`); nor has Bioregistry. These were reported to
+  identifiers.org (see "Gaps reported to identifiers.org", below).
 - **The prefix does not cover every ID form:** e.g. MGnify analysis IDs, which
   carry a pipeline version (`MGYA00484974_4.1`). In `emblcon`, scaffold IDs such as
   `ALWZ05S0379616` get no CURIE, while its other IDs do.
@@ -184,8 +184,8 @@ For these domains identifiers.org has no prefix, so Bioregistry's is used
 (copied on 3 December 2026), as the guidelines allow (§10.1). In each case the
 ID is the database's own accession, the prefix means the same thing, and 100 real
 IDs from EBI Search were checked against it. `https://bioregistry.io/<curie>`
-opens them; `https://identifiers.org/<curie>` does not yet. Each is to be
-reported to identifiers.org; once it adds the prefix, it replaces this one.
+opens them; `https://identifiers.org/<curie>` does not yet. Each was reported to
+identifiers.org (below); once it adds the prefix, it replaces this one.
 
 | Domain | Bioregistry prefix | What the ID is | ID form | Opens at |
 |---|---|---|---|---|
@@ -198,3 +198,24 @@ reported to identifiers.org; once it adds the prefix, it replaces this one.
 MEROPS clans have no ID pattern in Bioregistry: we accept two capital letters
 (e.g. `AA`), which leaves out the placeholders for peptidases in no clan (e.g.
 `A-`), so they get no CURIE.
+
+### Gaps reported to identifiers.org
+
+The guidelines ask teams to report the gaps they find back to identifiers.org
+(§10.1). On 3 December 2026 we sent its maintainers this list, each with a real
+EBI Search ID:
+
+- **No prefix in identifiers.org or Bioregistry:** AlphaFold DB (`AF-V6M9D6-F1`),
+  IPD-KIR (`KIR00001`), IPD-MHC (`NHP00001`), IPD-IMGT/HLA accessions
+  (`HLA00001`), CancerModels.org (`SIDM00995_CMP`), Single Cell Expression Atlas
+  genes (`ENSG00000286106`), PeptideAtlas experiments (`PAe000360`) and DGVa
+  (`essv22130467`).
+- **Prefixes whose pattern misses real IDs:** `insdc` and `ena.embl` (WGS scaffold
+  IDs, `ALWZ05S0379616`), `insdc.cds` (current ENA protein IDs, `NRP60194`,
+  `MBG7273021`), `mgnify.analysis` (versioned IDs, `MGYA00484974_4.1`) and
+  `cath.superfamily` (Gene3D's form, `G3DSA:1.20.5.70`).
+- **In Bioregistry but not identifiers.org:** `uniprot.proteome`,
+  `uniprot.disease`, `g2p`, `antifam` and `merops.clan` (the 5 above).
+
+When identifiers.org adds or fixes any of these, the domains concerned get a
+CURIE here.

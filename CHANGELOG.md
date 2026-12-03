@@ -21,7 +21,9 @@ benchmarks, CI and deployment are listed too, for the team.
   (InterPro's PANTHER families) and `ena.embl:MBG7273021` (ENA protein IDs, which
   now all get one). For 5 domains identifiers.org has no prefix, so Bioregistry's
   is used, e.g. `uniprot.proteome:UP000240834`; docs/identifiers.md lists them,
-  with why, and `https://bioregistry.io/<curie>` opens every CURIE. All 187 domains were checked
+  with why, and `https://bioregistry.io/<curie>` opens every CURIE. The gaps found
+  were reported to identifiers.org, and docs/identifiers.md lists them (WG
+  guidelines §10.1). All 187 domains were checked
   against identifiers.org with real IDs; docs/identifiers.md says why each other
   domain has none (WG guidelines §10.1). An ID that does not fit its prefix still
   gets no CURIE.
