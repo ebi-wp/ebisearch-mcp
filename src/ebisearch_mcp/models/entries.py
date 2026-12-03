@@ -23,7 +23,9 @@ class Entry(BaseModel):
     id: str = Field(description="Accession or identifier of the entry.")
     curie: str | None = Field(
         description="The ID with its database's prefix, e.g. 'uniprot:P42212', "
-        "as registered at identifiers.org; null if there is none."
+        "as registered at identifiers.org (or, for a few domains, only at "
+        "Bioregistry); https://bioregistry.io/<curie> opens any of them. Null if "
+        "there is none."
     )
     fields: dict[str, str] = Field(
         description="The entry's information, by field ID. What each field "
@@ -71,7 +73,10 @@ def build_entry(
     return Entry(
         domain=domain,
         id=entry_id,
-        curie=curie(domain, entry_id),
+        # The ID as shown (acc) usually fits the prefix; where it does not,
+        # EBI Search's plain ID may: IntEnz shows "EC 1.1.1.1" for 1.1.1.1,
+        # Rhea "RHEA:10000" for 10000.
+        curie=curie(domain, entry_id) or curie(domain, entry.id),
         fields=fields,
         fields_shortened=shortened,
         url=entry_url(domain, entry_id),
