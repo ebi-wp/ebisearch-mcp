@@ -1,4 +1,4 @@
-"""The answer of ebisearch_get_instructions: how to use the tools, and
+"""The answer of ebi_ebisearch_get_instructions: how to use the tools, and
 optionally what one domain can be searched by (guidelines §4.3)."""
 
 from pydantic import BaseModel, Field

@@ -1,4 +1,4 @@
-"""The ebisearch_get_instructions tool: how to use the tools (guidelines §4.3).
+"""The ebi_ebisearch_get_instructions tool: how to use the tools (guidelines §4.3).
 
 The same guidance as the server's instructions, and more, as a tool: some AI
 apps ignore server instructions, but any can call a tool (WG meeting, 19 October
@@ -23,7 +23,7 @@ from ebisearch_mcp.observability import log_tool_call
 from ebisearch_mcp.tools.errors import tool_error
 from ebisearch_mcp.tools.limits import with_limits
 
-TOOL_NAME = "ebisearch_get_instructions"
+TOOL_NAME = "ebi_ebisearch_get_instructions"
 
 DESCRIPTION = """\
 How to use the EBI Search tools: which to call first, how to write searches, how
@@ -48,28 +48,28 @@ def guide(settings: Settings) -> str:
         else ""
     )
     return f"""\
-1. Find where results are: ebisearch_global_search with the user's words. It lists
+1. Find where results are: ebi_ebisearch_global_search with the user's words. It lists
    the EBI Search domains (databases) that have results, with how many and what
    each domain contains.
-2. Get entries: ebisearch_multi_search on the few domains relevant to the question
+2. Get entries: ebi_ebisearch_multi_search on the few domains relevant to the question
    (usually 1-5), chosen by what they contain, not by how many results they have.
-3. Read whole entries: ebisearch_get_entries, for the entries needed to answer, or
+3. Read whole entries: ebi_ebisearch_get_entries, for the entries needed to answer, or
    when the question gives an entry ID.
-4. Follow links between databases: ebisearch_get_cross_references, e.g. a
+4. Follow links between databases: ebi_ebisearch_get_cross_references, e.g. a
    protein's structures or domains.
 
 Writing searches
 - Words as typed: brca1. A phrase in double quotes: "green fluorescent protein".
 - AND, OR and NOT in capitals: insulin AND human.
 - A field and a value narrow the search: TAXONOMY:9606 (human). Field names differ
-  between domains and are case-sensitive: call ebisearch_get_instructions with
+  between domains and are case-sensitive: call ebi_ebisearch_get_instructions with
   `domain` to see them.
 - Search even when the text looks misspelt or meaningless: it may be a name or ID
   only EBI Search knows. Ask what the user meant only after searching.
 
 Getting more
 - Multi search and cross-references return one page: `next_start` gets the next.
-- Multi search shortens long text (`fields_shortened`); ebisearch_get_entries gives
+- Multi search shortens long text (`fields_shortened`); ebi_ebisearch_get_entries gives
   it in full. Very long entries come in parts (`not_included`, `fields_continued`).
 
 Entry IDs
@@ -105,7 +105,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             read_only_hint=True, idempotent_hint=True, open_world_hint=False
         ),
     )
-    async def ebisearch_get_instructions(
+    async def ebi_ebisearch_get_instructions(
         ctx: Context,
         domain: Annotated[
             str | None,

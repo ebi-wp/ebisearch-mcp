@@ -38,21 +38,25 @@ async def test_every_tool_declares_its_status(fake_ebi: FakeEBI) -> None:
 @pytest.mark.parametrize(
     ("tool", "arguments", "expected"),
     [
-        ("ebisearch_multi_search", {"query": "brca1", "domains": ["uniprot"]}, "ok"),
+        (
+            "ebi_ebisearch_multi_search",
+            {"query": "brca1", "domains": ["uniprot"]},
+            "ok",
+        ),
         # One domain is unknown, the other answers.
         (
-            "ebisearch_multi_search",
+            "ebi_ebisearch_multi_search",
             {"query": "brca1", "domains": ["uniprot", "uniprotkb"]},
             "partial",
         ),
-        ("ebisearch_get_entries", {"domain": "uniprot", "ids": ["P38398"]}, "ok"),
+        ("ebi_ebisearch_get_entries", {"domain": "uniprot", "ids": ["P38398"]}, "ok"),
         (
-            "ebisearch_get_entries",
+            "ebi_ebisearch_get_entries",
             {"domain": "uniprot", "ids": ["P38398", "NOPE1"]},
             "partial",
         ),
         (
-            "ebisearch_get_cross_references",
+            "ebi_ebisearch_get_cross_references",
             {"domain": "uniprot", "ids": ["P38398"]},
             "ok",
         ),
@@ -71,11 +75,13 @@ async def test_global_search_is_partial_when_some_domains_were_not_counted(
         return lambda request: httpx2.Response(200, json=response)
 
     complete = await status_of(
-        fake_ebi(answer(brca1_response)), "ebisearch_global_search", {"query": "brca1"}
+        fake_ebi(answer(brca1_response)),
+        "ebi_ebisearch_global_search",
+        {"query": "brca1"},
     )
     partial = await status_of(
         fake_ebi(answer(p53_partial_response)),
-        "ebisearch_global_search",
+        "ebi_ebisearch_global_search",
         {"query": "p53"},
     )
 

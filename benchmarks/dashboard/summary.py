@@ -187,8 +187,9 @@ def not_completed_reason(outcome: str, seconds: float | None) -> str:
 
 
 def tool_name(tool: str) -> str:
-    """A tool as people say it: ebisearch_multi_search -> multi search."""
-    return tool.removeprefix("ebisearch_").replace("_", " ")
+    """A tool as people say it: ebi_ebisearch_multi_search, or its name before
+    December 2026, ebisearch_multi_search -> multi search."""
+    return tool.removeprefix("ebi_").removeprefix("ebisearch_").replace("_", " ")
 
 
 def conformance_row(item: Checked) -> ConformanceRow:

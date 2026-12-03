@@ -1,4 +1,4 @@
-"""Tests for the ebisearch_get_cross_references tool, as an AI client sees it."""
+"""Tests for the ebi_ebisearch_get_cross_references tool, as an AI client sees it."""
 
 import logging
 from collections.abc import Callable

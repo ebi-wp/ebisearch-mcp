@@ -27,18 +27,18 @@ ebi-search server.
 
 ## Per tool
 
-### `ebisearch_global_search`
+### `ebi_ebisearch_global_search`
 
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|
 | Matches found | `domains`, with hit counts | No | — |
 | Nothing matches | `domains: []`, `total_hits: 0` | No | Try other words |
-| EBI Search could not count some domains | Those domains in `unavailable_domains` | No, *partial* | They may still have results: search them with `ebisearch_multi_search` |
+| EBI Search could not count some domains | Those domains in `unavailable_domains` | No, *partial* | They may still have results: search them with `ebi_ebisearch_multi_search` |
 | EBI Search could not count at all, or this server is busy | `counts_available: false`, every domain in `unavailable_domains`, and a note saying why | No, *partial* | Choose domains by their descriptions and search them |
 | EBI Search is down and the domain list is not available either | Code `ebi_search_unavailable` or `ebi_search_timeout` | Yes | Try again in a moment |
 | Empty or too long search text | Code `invalid_request` | Yes | Fix the search text |
 
-### `ebisearch_multi_search`
+### `ebi_ebisearch_multi_search`
 
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|
@@ -48,7 +48,7 @@ ebi-search server.
 | **Every** domain failed | Code `all_failed`, with each domain's reason | Yes | Fix the request, or try again if EBI Search failed |
 | Empty search text, or no domains | Code `invalid_request` | Yes | Fix the request |
 
-### `ebisearch_get_entries`
+### `ebi_ebisearch_get_entries`
 
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|
@@ -58,7 +58,7 @@ ebi-search server.
 | The answer would be too long | `not_included` lists the entries left out; `fields_continued` the text that continues | No, *partial* | Ask for them in another call, or read on with `field` and `start` |
 | Unknown domain, or no IDs | Code `invalid_request` | Yes | Fix the request |
 
-### `ebisearch_get_cross_references`
+### `ebi_ebisearch_get_cross_references`
 
 | Situation | What you get | Error? | What to do |
 |---|---|---|---|

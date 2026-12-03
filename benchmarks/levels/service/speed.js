@@ -92,7 +92,7 @@ export default function () {
   ];
   for (const [tool, args] of calls) {
     for (const when of ["first", "repeat"]) {
-      record(`ebisearch_${tool}`, args, `${tool}_${when}`);
+      record(`ebi_ebisearch_${tool}`, args, `${tool}_${when}`);
       sleep(PAUSE);
     }
   }

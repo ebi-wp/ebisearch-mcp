@@ -33,8 +33,8 @@ def down(request: httpx2.Request) -> httpx2.Response:
 @pytest.mark.parametrize(
     ("tool", "arguments"),
     [
-        ("ebisearch_global_search", {"query": "brca1"}),
-        ("ebisearch_get_entries", {"domain": "uniprot", "ids": ["P38398"]}),
+        ("ebi_ebisearch_global_search", {"query": "brca1"}),
+        ("ebi_ebisearch_get_entries", {"domain": "uniprot", "ids": ["P38398"]}),
     ],
 )
 async def test_ebi_search_being_down_is_tagged_as_its_fault(
@@ -52,9 +52,9 @@ async def test_ebi_search_being_down_is_tagged_as_its_fault(
 @pytest.mark.parametrize(
     ("tool", "arguments"),
     [
-        ("ebisearch_global_search", {"query": " "}),
-        ("ebisearch_get_entries", {"domain": "uniprotkb", "ids": ["P38398"]}),
-        ("ebisearch_multi_search", {"query": "", "domains": ["uniprot"]}),
+        ("ebi_ebisearch_global_search", {"query": " "}),
+        ("ebi_ebisearch_get_entries", {"domain": "uniprotkb", "ids": ["P38398"]}),
+        ("ebi_ebisearch_multi_search", {"query": "", "domains": ["uniprot"]}),
     ],
 )
 async def test_an_invalid_request_is_tagged_as_the_requests_fault(
@@ -75,7 +75,7 @@ async def test_each_failed_domain_says_whose_fault_it_was(fake_ebi: FakeEBI) -> 
 
     result = await call(
         fake_ebi(uniprot_down),
-        "ebisearch_multi_search",
+        "ebi_ebisearch_multi_search",
         {"query": "brca1", "domains": ["uniprot", "pdbe", "not_a_domain"]},
     )
 
@@ -143,7 +143,7 @@ def test_every_kind_of_failure_has_its_own_stable_code() -> None:
 async def test_wrong_input_gets_a_clear_error_with_a_code(
     fake_ebi: FakeEBI, arguments: dict[str, Any], field: str
 ) -> None:
-    result = await call(fake_ebi(), "ebisearch_multi_search", arguments)
+    result = await call(fake_ebi(), "ebi_ebisearch_multi_search", arguments)
 
     text = result.content[0].text
     assert result.is_error is True
@@ -162,7 +162,7 @@ async def test_an_unknown_tool_gets_an_error_with_a_code(fake_ebi: FakeEBI) -> N
     assert result.is_error is True
     assert result.meta[CAUSE_KEY] == "request"
     assert result.meta[CODE_KEY] == "unknown_tool"
-    assert "ebisearch_global_search" in result.content[0].text
+    assert "ebi_ebisearch_global_search" in result.content[0].text
 
 
 async def test_wrong_input_is_logged_without_the_search_text(
@@ -171,7 +171,7 @@ async def test_wrong_input_is_logged_without_the_search_text(
     with caplog.at_level(logging.INFO, logger="ebisearch_mcp"):
         await call(
             fake_ebi(),
-            "ebisearch_multi_search",
+            "ebi_ebisearch_multi_search",
             {"query": "Jane Example-Name", "domains": "europepmc"},
         )
 
@@ -187,7 +187,7 @@ async def test_ebi_searchs_wait_hint_is_passed_on(fake_ebi: FakeEBI) -> None:
 
     result = await call(
         fake_ebi(too_many),
-        "ebisearch_get_entries",
+        "ebi_ebisearch_get_entries",
         {"domain": "uniprot", "ids": ["P1"]},
     )
 

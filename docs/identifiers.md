@@ -8,7 +8,7 @@ server. A test (`tests/models/test_curies_model.py`) fails if it and the code di
 
 | Argument | Form | Example |
 |---|---|---|
-| `domains`, `domain`, `target_domain` | An EBI Search domain ID, as listed by `ebisearch_global_search` (its `id`) | `uniprot`, `ensembl_gene` |
+| `domains`, `domain`, `target_domain` | An EBI Search domain ID, as listed by `ebi_ebisearch_global_search` (its `id`) | `uniprot`, `ensembl_gene` |
 | `ids` | Entry IDs in that domain's own form, as EBI Search lists them, or with the domain's prefix | `P42212` or `uniprot:P42212` in `uniprot`; `1JM7` or `pdb:1JM7` in `pdbe`; `CHEBI:15377` in `chebi` |
 | `query` | Free text, EBI Search's query syntax | `brca1`, `hemoglobin AND TAXONOMY:9606` |
 

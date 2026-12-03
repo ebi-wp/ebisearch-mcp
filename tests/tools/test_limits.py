@@ -39,10 +39,10 @@ async def test_the_limits_follow_the_settings(fake_ebi: FakeEBI) -> None:
     )
     text = await descriptions(settings, fake_ebi)
 
-    assert "up to 7 domains" in text["ebisearch_multi_search"]
-    assert "at most 40 (and at most 200 in all" in text["ebisearch_multi_search"]
-    assert "up to 12 IDs" in text["ebisearch_get_entries"]
-    assert "at most 25 tool calls a minute" in text["ebisearch_global_search"]
+    assert "up to 7 domains" in text["ebi_ebisearch_multi_search"]
+    assert "at most 40 (and at most 200 in all" in text["ebi_ebisearch_multi_search"]
+    assert "up to 12 IDs" in text["ebi_ebisearch_get_entries"]
+    assert "at most 25 tool calls a minute" in text["ebi_ebisearch_global_search"]
 
 
 async def test_inputs_state_their_default_and_maximum(fake_ebi: FakeEBI) -> None:
@@ -53,13 +53,13 @@ async def test_inputs_state_their_default_and_maximum(fake_ebi: FakeEBI) -> None
         return tools[tool].input_schema["properties"][argument]["description"]
 
     assert "(default 10, at most 50)" in described(
-        "ebisearch_multi_search", "entries_per_domain"
+        "ebi_ebisearch_multi_search", "entries_per_domain"
     )
-    assert "(at most 10)" in described("ebisearch_multi_search", "domains")
-    assert "at most 20" in described("ebisearch_get_entries", "ids")
-    assert "at most 10" in described("ebisearch_get_cross_references", "ids")
+    assert "(at most 10)" in described("ebi_ebisearch_multi_search", "domains")
+    assert "at most 20" in described("ebi_ebisearch_get_entries", "ids")
+    assert "at most 10" in described("ebi_ebisearch_get_cross_references", "ids")
     assert "(default 10, at most 50)" in described(
-        "ebisearch_get_cross_references", "entries_per_page"
+        "ebi_ebisearch_get_cross_references", "entries_per_page"
     )
 
 

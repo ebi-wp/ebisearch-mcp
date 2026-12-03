@@ -3,19 +3,19 @@
 An [MCP](https://modelcontextprotocol.io) server, named **`ebi-search`**, that gives AI agents
 access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 
-**Status:** early development. Tools available: `ebisearch_global_search`,
-`ebisearch_multi_search`, `ebisearch_get_entries`,
-`ebisearch_get_cross_references` and `ebisearch_get_instructions`.
+**Status:** early development. Tools available: `ebi_ebisearch_global_search`,
+`ebi_ebisearch_multi_search`, `ebi_ebisearch_get_entries`,
+`ebi_ebisearch_get_cross_references` and `ebi_ebisearch_get_instructions`.
 
 ## Tools
 
 | Tool | What it does |
 |------|--------------|
-| `ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
-| `ebisearch_multi_search` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
-| `ebisearch_get_entries` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
-| `ebisearch_get_cross_references` | Follows links from 1–10 entries to related entries in other domains (e.g. a protein's InterPro domains or AlphaFold model). Without a target domain, lists the linked domains with counts; with one, returns the linked entries as previews, with paging. EBI Search stores links one way only, so when an entry has no links to the target domain, entries there that mention its ID are returned separately as `mentioned_in`. Reports IDs that do not exist. |
-| `ebisearch_get_instructions` | How to use the tools: which to call first, how to write searches, getting more results, what answers and error codes mean, how to cite, and the limits. With a domain, also lists the fields it can be searched by (e.g. `TAXONOMY:9606`), with what each means. For AI apps that ignore the server's instructions (WG guidelines §4.3). |
+| `ebi_ebisearch_global_search` | Finds which EBI Search domains have results for a search, and how many. Returns every domain with hits (most first, with its name, description and category), plus any domains EBI Search could not count at that moment. If EBI Search cannot count at all, it lists every domain (without counts) to choose from by description. |
+| `ebi_ebisearch_multi_search` | Gets entries from 1–10 chosen domains, searched in parallel: each entry has an ID, the domain's own fields (with EBI Search's description of each field) and a link. Long text is shortened and marked. Supports paging (`start`), more entries per domain when needed, and reports domains that could not be searched alongside the results. |
+| `ebi_ebisearch_get_entries` | Gets whole entries from one domain by ID, with full text. Very long answers come in parts: entries that did not fit are listed in `not_included`, and a long field says where it continues, so it can be read to the end (`field`, `start`). Reports IDs that do not exist. |
+| `ebi_ebisearch_get_cross_references` | Follows links from 1–10 entries to related entries in other domains (e.g. a protein's InterPro domains or AlphaFold model). Without a target domain, lists the linked domains with counts; with one, returns the linked entries as previews, with paging. EBI Search stores links one way only, so when an entry has no links to the target domain, entries there that mention its ID are returned separately as `mentioned_in`. Reports IDs that do not exist. |
+| `ebi_ebisearch_get_instructions` | How to use the tools: which to call first, how to write searches, getting more results, what answers and error codes mean, how to cite, and the limits. With a domain, also lists the fields it can be searched by (e.g. `TAXONOMY:9606`), with what each means. For AI apps that ignore the server's instructions (WG guidelines §4.3). |
 
 All are read-only. The suggested flow is global search, then multi-search on
 the domains relevant to the question, then get-entries for the full text of the

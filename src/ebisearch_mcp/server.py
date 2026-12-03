@@ -51,13 +51,13 @@ misspelt, unusual or meaningless: it may be a name or ID you do not know, and
 only EBI Search can tell whether it exists. Ask what the user meant only after
 searching.
 
-Typical use: ebisearch_global_search to see which domains have results,
-then ebisearch_multi_search on the domains relevant to the question, then
-ebisearch_get_entries for the full text of the entries needed to answer.
-Choose domains from ebisearch_global_search's results, not from prior
+Typical use: ebi_ebisearch_global_search to see which domains have results,
+then ebi_ebisearch_multi_search on the domains relevant to the question, then
+ebi_ebisearch_get_entries for the full text of the entries needed to answer.
+Choose domains from ebi_ebisearch_global_search's results, not from prior
 knowledge. To find entries related to one you have (e.g. a protein's domains
-or structures), use ebisearch_get_cross_references. For the full guide, and a
-domain's search fields, call ebisearch_get_instructions."""
+or structures), use ebi_ebisearch_get_cross_references. For the full guide, and a
+domain's search fields, call ebi_ebisearch_get_instructions."""
 
 
 def instructions(settings: Settings) -> str:

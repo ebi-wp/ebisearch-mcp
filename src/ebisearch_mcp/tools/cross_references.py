@@ -1,4 +1,4 @@
-"""The ebisearch_get_cross_references tool: links from entries to other domains."""
+"""The ebi_ebisearch_get_cross_references tool: links from entries to other domains."""
 
 from typing import Annotated
 
@@ -16,7 +16,7 @@ from ebisearch_mcp.observability import log_tool_call, outcome_of
 from ebisearch_mcp.tools.errors import tool_error
 from ebisearch_mcp.tools.limits import with_limits
 
-TOOL_NAME = "ebisearch_get_cross_references"
+TOOL_NAME = "ebi_ebisearch_get_cross_references"
 
 DESCRIPTION = """\
 Follow links from EMBL-EBI entries to related entries in other domains.
@@ -27,7 +27,7 @@ same protein in other species. Without `target_domain`, it lists the
 domains each entry links to, with counts; call again with one of them
 as `target_domain` to get the linked entries, each with an ID, the
 domain's own fields and a link for citing. Long text is shortened;
-ebisearch_get_entries returns the full text.
+ebi_ebisearch_get_entries returns the full text.
 
 Links are stored in one direction only, so a domain that is not
 listed may still have entries linking to these ones. When an entry
@@ -60,7 +60,7 @@ def register(server: MCPServer, settings: Settings) -> None:
             read_only_hint=True, idempotent_hint=True, open_world_hint=True
         ),
     )
-    async def ebisearch_get_cross_references(
+    async def ebi_ebisearch_get_cross_references(
         domain: Annotated[
             str,
             Field(description="Domain ID the entries are in, e.g. 'uniprot'."),

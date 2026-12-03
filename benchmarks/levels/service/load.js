@@ -217,7 +217,7 @@ function currentStep() {
 // Calls one tool and records its time, split into parts. Returns its answer.
 function record(tool, args) {
   const tags = TEST === "stress" ? { step: String(currentStep()) } : {};
-  const { times: parts, failed, answer } = callTool(URL, `ebisearch_${tool}`, args);
+  const { times: parts, failed, answer } = callTool(URL, `ebi_ebisearch_${tool}`, args);
   for (const [part, ms] of Object.entries(parts)) {
     if (ms === null) continue;
     times[`${tool}_${part}`].add(ms);

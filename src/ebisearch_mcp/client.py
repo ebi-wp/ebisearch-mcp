@@ -82,7 +82,7 @@ _FALLBACK_NOTE = (
 _TOO_LARGE_NOTE = (
     "EBI Search's answer with every field was too large for {}, so only the "
     "common fields (name, description) were requested there. "
-    "ebisearch_get_entries returns every field of chosen entries."
+    "ebi_ebisearch_get_entries returns every field of chosen entries."
 )
 # Longest entry ID accepted; real accessions are far shorter.
 _MAX_ID_LENGTH = 100

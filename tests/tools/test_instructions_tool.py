@@ -1,4 +1,4 @@
-"""Tests for the ebisearch_get_instructions tool (guidelines §4.3)."""
+"""Tests for the ebi_ebisearch_get_instructions tool (guidelines §4.3)."""
 
 from collections.abc import Callable
 from typing import Any
@@ -33,10 +33,10 @@ async def test_the_guide_covers_order_searches_answers_and_citing(
     assert data["status"] == "ok"
     assert data["domain_help"] is None
     for expected in (
-        "ebisearch_global_search",
-        "ebisearch_multi_search",
-        "ebisearch_get_entries",
-        "ebisearch_get_cross_references",
+        "ebi_ebisearch_global_search",
+        "ebi_ebisearch_multi_search",
+        "ebi_ebisearch_get_entries",
+        "ebi_ebisearch_get_cross_references",
         "TAXONOMY:9606",
         "next_start",
         "uniprot:P42212",
@@ -83,4 +83,4 @@ async def test_without_the_domain_list_the_answer_is_partial(
 async def test_the_server_instructions_point_to_the_tool(fake_ebi: FakeEBI) -> None:
     server = create_server(Settings(), client=fake_ebi())
 
-    assert "ebisearch_get_instructions" in server.instructions
+    assert "ebi_ebisearch_get_instructions" in server.instructions

@@ -183,7 +183,7 @@ def test_without_counts_every_domain_is_listed_by_description(
     assert uniprot.description
     assert "did not answer in time" in result.notes[0]
     assert "does not mean there are no results" in result.notes[0]
-    assert "ebisearch_multi_search" in result.notes[0]
+    assert "ebi_ebisearch_multi_search" in result.notes[0]
 
 
 def test_the_note_comes_before_the_counts_and_domains() -> None:

@@ -51,10 +51,10 @@ class DomainInfo(BaseModel):
     search_field_descriptions: dict[str, str] = {}
     """The fields a query can name, with EBI Search's description of each,
     leaving out EBI Search's internal ones and cross-references (for
-    ebisearch_get_instructions)."""
+    ebi_ebisearch_get_instructions)."""
     search_xrefs: list[str] = []
     """Other databases a query can name to find entries linked to one of their
-    IDs, e.g. TAXONOMY:9606 (for ebisearch_get_instructions)."""
+    IDs, e.g. TAXONOMY:9606 (for ebi_ebisearch_get_instructions)."""
 
     @property
     def is_searchable(self) -> bool:

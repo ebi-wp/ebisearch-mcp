@@ -31,7 +31,7 @@ class Entry(BaseModel):
     )
     fields_shortened: list[str] = Field(
         description="Fields whose text was too long and was cut, ending in '…'. "
-        "ebisearch_get_entries returns the full text."
+        "ebi_ebisearch_get_entries returns the full text."
     )
     url: str = Field(description="Link to the entry in EBI Search, for citing.")
 

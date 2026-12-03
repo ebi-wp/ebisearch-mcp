@@ -26,7 +26,7 @@ benchmarks, CI and deployment are listed too, for the team.
 - README: how to connect any MCP app, with the live address and the usual JSON
   config block, instead of one app's commands; and `CITATION.cff`, saying how to cite
   this server and EBI Search (WG guidelines checklist).
-- `ebisearch_get_instructions`: how to use the tools, as a tool, for AI apps that
+- `ebi_ebisearch_get_instructions`: how to use the tools, as a tool, for AI apps that
   ignore the server's instructions; with a domain, also the fields it can be
   searched by and what each means (WG guidelines §4.3).
 - [docs/dependencies.md](docs/dependencies.md): what the server depends on and who
@@ -59,6 +59,13 @@ benchmarks, CI and deployment are listed too, for the team.
   return, and which of the 64 domains get a prefixed ID (CURIE) (WG guidelines §10.1).
 
 ### Changed
+- **The tools are renamed** to the guidelines' Institute_Service_Tool pattern:
+  `ebi_ebisearch_global_search`, `ebi_ebisearch_multi_search`,
+  `ebi_ebisearch_get_entries`, `ebi_ebisearch_get_cross_references` and
+  `ebi_ebisearch_get_instructions` (WG guidelines §4.2). The old names are not kept:
+  the server is not yet in use outside this project, so this is its first naming,
+  not a change for users. The benchmark question set and tests use the new names;
+  the dashboard shows saved results under either.
 - docs/dependencies.md: the EBI Search API has no rate limit (confirmed by the EBI
   Search team and EBI's front door rules), how one could be added at the front
   door, and which front door and cluster the server uses.
@@ -71,11 +78,11 @@ benchmarks, CI and deployment are listed too, for the team.
   and the HTTP library no longer logs the address of each request to EBI Search
   (which contains the search text) (WG guidelines §9.4).
 - **Calls where nothing worked are now errors**, not empty answers (WG guidelines
-  §6): `ebisearch_multi_search` when every domain failed, and
-  `ebisearch_get_cross_references` when every entry failed (code `all_failed`);
-  `ebisearch_get_entries` and `ebisearch_get_cross_references` when none of the IDs
+  §6): `ebi_ebisearch_multi_search` when every domain failed, and
+  `ebi_ebisearch_get_cross_references` when every entry failed (code `all_failed`);
+  `ebi_ebisearch_get_entries` and `ebi_ebisearch_get_cross_references` when none of the IDs
   exist (code `not_found`). Calls that partly worked are unchanged.
-- `ebisearch_get_entries` and `ebisearch_get_cross_references` accept prefixed IDs
+- `ebi_ebisearch_get_entries` and `ebi_ebisearch_get_cross_references` accept prefixed IDs
   for the domain, e.g. `uniprot:P42212`, as well as `P42212`. A prefixed ID that is
   not found gets a note saying which domain it belongs to, or to give it without
   an unknown prefix (WG guidelines §10.1).
