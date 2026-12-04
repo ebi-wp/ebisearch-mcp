@@ -68,9 +68,12 @@ class Settings(BaseSettings):
     # much for one app in testing. Above this, entries are left out and the
     # rest is one call away (models/answer_size.py).
     answer_max_chars: int = Field(default=30_000, ge=5_000)
-    cache_ttl_seconds: int = Field(default=60, ge=0)
-    # Global search counts only change when EBI Search's data is updated, so
-    # they are kept longer. CACHE_TTL_SECONDS=0 still turns all caching off.
+    # How long answers are reused. EBI Search's data changes about once a day,
+    # so 6 hours keeps answers current while sparing EBI Search repeated work.
+    # At most 500 answers are kept per copy of the server (oldest dropped first),
+    # about 30-65 MB measured in December 2026. 0 turns all caching off.
+    cache_ttl_seconds: int = Field(default=21_600, ge=0)
+    # Global search counts, the heaviest work for EBI Search; also 6 hours.
     global_search_cache_ttl_seconds: int = Field(default=21_600, ge=0)
 
     # Domain catalogue (names and descriptions of EBI Search domains)

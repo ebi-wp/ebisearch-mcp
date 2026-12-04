@@ -6,9 +6,22 @@ access to [EBI Search](https://www.ebi.ac.uk/ebisearch/).
 **Code:** public at https://github.com/ebi-wp/ebisearch-mcp, a read-only mirror of
 EBI's GitLab, where it is developed (https://gitlab.ebi.ac.uk/ebi-wp/ebisearch-mcp).
 
-**Status:** early development. Tools available: `ebi_ebisearch_get_matching_domains`,
-`ebi_ebisearch_get_matching_entries`, `ebi_ebisearch_get_entries_by_id`,
-`ebi_ebisearch_get_cross_references` and `ebi_ebisearch_get_instructions`.
+**Status:** live, following the EMBL-EBI MCP guidelines (v0.4). Tools:
+`ebi_ebisearch_get_matching_domains`, `ebi_ebisearch_get_matching_entries`,
+`ebi_ebisearch_get_entries_by_id`, `ebi_ebisearch_get_cross_references` and
+`ebi_ebisearch_get_instructions`.
+
+**Resources:**
+- Live server: https://www.ebi.ac.uk/ebisearch/mcp ([health](https://www.ebi.ac.uk/ebisearch/mcp/health));
+  dev and test copies at `wwwdev.ebi.ac.uk` and `wwwint.ebi.ac.uk` on the same path
+- Benchmark dashboard: https://www.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/
+- Docs: [identifiers](docs/identifiers.md) (accepted and returned IDs, CURIEs),
+  [outcomes](docs/outcomes.md) (empty, partial and failed answers),
+  [rate limits](docs/rate-limits.md), [dependencies and protection](docs/dependencies.md),
+  [changelog](CHANGELOG.md)
+- Registries: the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.ebi-wp/ebisearch-mcp)
+  (`io.github.ebi-wp/ebisearch-mcp`); [BioContextAI](https://biocontext.ai/registry)
+  (submitted)
 
 ## Tools
 
@@ -137,18 +150,18 @@ names, so that no deployment has to change.
 | `MAX_QUERY_LENGTH`        | `500`                                       | Longest search text accepted                        |
 | `MAX_RESPONSE_BYTES`      | `1000000`                                   | Largest EBI Search response accepted                |
 | `ANSWER_MAX_CHARS`        | `30000`                                     | Longest answer sent to an app (MCP apps limit how much of one answer they read). Above it, entries are left out and `next_start` gets them; domain lists get shorter descriptions instead |
-| `CACHE_TTL_SECONDS`       | `60`                                        | How long identical answers are reused (`0` = off)   |
+| `CACHE_TTL_SECONDS`       | `21600`                                     | How long identical answers are reused, 6 hours (`0` = off); at most 500 per server copy |
 | `GLOBAL_SEARCH_CACHE_TTL_SECONDS` | `21600`                             | How long global search counts are reused (6 hours) |
 | `CATALOGUE_TTL_SECONDS`   | `86400`                                     | How long the list of domains (names, descriptions, fields) is reused |
 | `CATALOGUE_MAX_BYTES`     | `10000000`                                  | Largest domain list accepted (it is several MB)   |
-| `MULTI_SEARCH_MAX_DOMAINS` | `10`                                     | Most domains per multi-search                     |
+| `MULTI_SEARCH_MAX_DOMAINS` | `10`                                     | Most domains per `get_matching_entries` call       |
 | `MULTI_SEARCH_DEFAULT_ENTRIES` | `10`                                   | Entries per domain when not specified             |
 | `MULTI_SEARCH_MAX_ENTRIES` | `50`                                       | Most entries per domain                           |
-| `MULTI_SEARCH_MAX_TOTAL_ENTRIES` | `200`                                | Most entries per multi-search call                  |
-| `TEXT_MAX_CHARS`          | `300`                                       | Long field text (e.g. abstracts) is shortened to this in multi-search; shortened fields are listed in each entry |
-| `GET_ENTRIES_MAX_IDS`     | `20`                                        | Most entry IDs per get-entries call                |
+| `MULTI_SEARCH_MAX_TOTAL_ENTRIES` | `200`                                | Most entries per `get_matching_entries` call         |
+| `TEXT_MAX_CHARS`          | `300`                                       | Long field text (e.g. abstracts) is shortened to this in `get_matching_entries`; shortened fields are listed in each entry |
+| `GET_ENTRIES_MAX_IDS`     | `20`                                        | Most entry IDs per `get_entries_by_id` call        |
 | `GET_ENTRIES_MAX_CHARS`   | `25000`                                     | Most text per entries-by-ID call, kept below `ANSWER_MAX_CHARS`; the rest comes in further calls |
-| `GET_ENTRIES_MAX_RESPONSE_BYTES` | `10000000`                           | Largest EBI Search answer accepted for get-entries  |
+| `GET_ENTRIES_MAX_RESPONSE_BYTES` | `10000000`                           | Largest EBI Search answer accepted for `get_entries_by_id` |
 | `CROSS_REFERENCES_MAX_IDS` | `10`                                       | Most entry IDs per cross-references call (fetched in parallel) |
 | `CROSS_REFERENCES_DEFAULT_ENTRIES` | `10`                               | Linked entries per entry when not specified         |
 | `CROSS_REFERENCES_MAX_ENTRIES` | `50`                                   | Most linked entries per entry                       |

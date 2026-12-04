@@ -13,6 +13,24 @@ benchmarks, CI and deployment are listed too, for the team.
 
 ## Unreleased
 
+### Changed
+- docs/dependencies.md: the EBI Search API's lack of a rate limit is stated as the
+  service's deliberate position (never needed, none planned), not as a gap to close;
+  this server gives no access beyond the public API and limits its own callers.
+- The README says the server is live, with a list of its resources (server,
+  dashboard, docs, registries); the settings table uses the current tool names.
+
+- **Answers are reused for 6 hours** (was 1 minute), as global search counts
+  already were: EBI Search's data changes about once a day, so repeated questions,
+  from anyone, no longer reach EBI Search again. At most 500 answers are kept per
+  server copy; its memory limit is raised to 384 MiB to make room.
+
+### Added
+- The page shown to browsers at the server's address links to the code and
+  documentation, and to the benchmark dashboard.
+
+## 0.31.1 — 2026-12-03
+
 ### Added
 - docs/dependencies.md says why callers do not log in: every operation is public
   and read-only, and none uses significant computing, so under the WG guidelines

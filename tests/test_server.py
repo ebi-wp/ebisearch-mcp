@@ -166,6 +166,13 @@ def test_only_browsers_get_the_page() -> None:
     assert not wants_web_page("")
 
 
+def test_the_page_links_to_the_code_and_the_dashboard() -> None:
+    page = browser_page("https://www.ebi.ac.uk/ebisearch/mcp")
+
+    assert 'href="https://github.com/ebi-wp/ebisearch-mcp"' in page
+    assert 'href="https://www.ebi.ac.uk/ebisearch/mcp/benchmarks/dashboard/"' in page
+
+
 def test_the_page_cannot_be_used_to_inject_html() -> None:
     # The address comes from the request's Host header, which anyone can set.
     page = browser_page("https://<script>alert(1)</script>/mcp")

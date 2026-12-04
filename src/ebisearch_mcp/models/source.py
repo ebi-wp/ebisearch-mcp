@@ -16,6 +16,8 @@ from ebisearch_mcp.observability import VERSION, call_timing
 EBI_SEARCH_NAME = "EBI Search"
 EBI_SEARCH_URL = "https://www.ebi.ac.uk/ebisearch/"
 EBI_TERMS_OF_USE_URL = "https://www.ebi.ac.uk/about/terms-of-use/"
+# This server's public code and documentation (a read-only mirror of EBI's GitLab).
+REPOSITORY_URL = "https://github.com/ebi-wp/ebisearch-mcp"
 # The publication EBI Search asks to be cited ("How to cite", on its About page).
 EBI_SEARCH_CITATION = (
     "Pearce M, Basutkar P, Neto RCJ, Subramoniam VV, Neis K, Tutis I, Hermjakob H. "
@@ -79,8 +81,8 @@ class Source(BaseModel):
         "asks to be cited in its own way: see its `release.home_page`."
     )
     retrieved_at: str = Field(
-        description="When the data was fetched from it (UTC). Answers are kept "
-        "for a short time, so this can be up to a minute before the call."
+        description="When the data was fetched from it (UTC). Answers are reused "
+        "for up to 6 hours, so this can be earlier than the call."
     )
     server_version: str = Field(description="Version of this MCP server.")
     timing: Timing | None = Field(
