@@ -41,7 +41,7 @@ the EBI Search API itself.
   requests to EBI Search at once; a call that would wait more than 10 seconds for its
   turn is answered "busy" at once (`MAX_CONCURRENT_GLOBAL_SEARCHES`,
   `MAX_CONCURRENT_REQUESTS`, `MAX_QUEUE_WAIT_SECONDS`).
-- **Answers are kept** (global search counts for 6 hours, other answers for a minute),
+- **Answers are kept for 6 hours** (EBI Search's data changes about once a day),
   so repeated questions do not reach EBI Search again.
 - **Work stops when the caller hangs up**, so EBI Search is not asked for answers
   nobody will read.

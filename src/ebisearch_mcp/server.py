@@ -30,7 +30,11 @@ from ebisearch_mcp.exceptions import (
     RateLimitedError,
     UnknownToolError,
 )
-from ebisearch_mcp.models.source import EBI_SEARCH_URL, EBI_TERMS_OF_USE_URL
+from ebisearch_mcp.models.source import (
+    EBI_SEARCH_URL,
+    EBI_TERMS_OF_USE_URL,
+    REPOSITORY_URL,
+)
 from ebisearch_mcp.observability import VERSION, log_tool_call
 from ebisearch_mcp.rate_limit import RateLimiter, caller_address
 from ebisearch_mcp.tools import register_tools
@@ -101,6 +105,12 @@ EMBL-EBI's biological databases using <a href="{ebi_search}">EBI Search</a>.</p>
 Streamable HTTP):</p>
 <pre>{url}</pre>
 <p>Status: <a href="{url}/health">{url}/health</a> (version {version})</p>
+<h2>More</h2>
+<ul>
+<li><a href="{repository}">Code and documentation</a> (public, Apache 2.0)</li>
+<li><a href="{url}/benchmarks/dashboard/">Benchmark dashboard</a>: speed, conformance
+and answer quality over time</li>
+</ul>
 <p>The data is subject to the <a href="{terms}">EMBL-EBI terms of use</a>.</p>
 </body>
 </html>
@@ -114,6 +124,7 @@ def browser_page(url: str) -> str:
         version=html.escape(VERSION),
         ebi_search=EBI_SEARCH_URL,
         terms=EBI_TERMS_OF_USE_URL,
+        repository=REPOSITORY_URL,
     )
 
 
