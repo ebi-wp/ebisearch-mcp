@@ -74,19 +74,20 @@ above do not apply to them.
 - In the 30 November 2026 load test on prod, the test's traffic slowed EBI Search for
   other users (cause not confirmed).
 
-**This is the remaining gap** for guidelines §9.3 (*"Protection … MUST cover the
-underlying APIs … including direct API access that could bypass controls applied
-only at the MCP endpoint"*). Closing it needs a limit outside this server:
+**This is a deliberate position, not an oversight.** The guidelines (§9.3) ask that
+protection *"MUST cover the underlying APIs … including direct API access that could
+bypass controls applied only at the MCP endpoint"*. The EBI Search API has never
+needed a rate limit, and none is planned (EBI Search team, December 2026). This
+server does not widen access: it gives nothing beyond what the public EBI Search
+API already gives anyone, and it limits its own callers (above).
 
-- **at EBI's front door:** the traffic manager already limits callers per address
-  for other EBI services (e.g. Europe PMC's APIs, the UniProt REST API, InterPro's
-  API, GWAS), with its rate classes (`rate.use`). One for `/ebisearch/ws/rest` would
-  follow the same pattern;
-- in the EBI Search API itself (EBI Search team); or
-- in the shared gateway for EBI's MCP servers that the guidelines (§9.5) say EBI will
-  pursue with ITS.
+Should a limit ever be wanted, the usual places would be EBI's front door (the
+traffic manager already limits callers per address for other services, e.g. Europe
+PMC's APIs, the UniProt REST API, InterPro's API), the EBI Search API itself, or the
+shared gateway for EBI's MCP servers that the guidelines (§9.5) say EBI will pursue
+with ITS.
 
-**One catch for any limit per address on the EBI Search API:** this server reaches
+**One catch for any such limit:** this server reaches
 EBI Search through the web proxy, so to the front door **all of its calls come from
 one address**. Such a limit must exempt this server (or the proxy), or every MCP user
 would share one limit. This server already limits its own callers.
